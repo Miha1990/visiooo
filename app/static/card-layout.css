@@ -1,4 +1,10 @@
 /* Sizes flow in rows instead of storing screen coordinates. */
+.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons.has-icon-buttons{display:flex!important;flex-wrap:wrap;align-items:flex-start;gap:8px!important}
+.contact-card.layout-custom[data-button-layout=tiles] .has-icon-buttons>.builder-contact-button{flex:0 0 calc((100% + 8px)*var(--button-span,4)/12 - 8px);width:calc((100% + 8px)*var(--button-span,4)/12 - 8px)!important;box-sizing:border-box}
+.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons>.builder-contact-button[data-size-shape=icon]{flex:0 0 28px!important;width:28px!important;height:28px!important;min-width:28px!important;min-height:28px!important;max-width:28px!important;aspect-ratio:1!important;padding:0!important;border:0!important;gap:0!important;background:transparent!important;box-shadow:none!important;overflow:visible}
+.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-button[data-size-shape=icon]>img{display:block;width:28px!important;height:28px!important;max-width:none!important;flex:none;object-fit:contain}
+.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-button[data-size-shape=icon]>span:not(.size-handle):not(.block-move-grip){display:none!important}
+.shape-tools .shape-example-icon{width:15px;height:15px;border:0;border-radius:50%;background:currentColor;box-shadow:0 0 0 4px #2457db1a}
 .card-logo-frame{position:absolute;top:14px;left:14px;width:52px;height:52px;z-index:3}.card-logo-frame>.card-logo{position:static;width:100%;height:100%;box-sizing:border-box}
 .contact-card.has-header .contact-cover>.card-logo-frame{position:absolute;top:14px;left:14px}
 .contact-card.layout-custom .contact-body{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:flex-start;gap:12px!important}
