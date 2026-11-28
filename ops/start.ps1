@@ -17,7 +17,7 @@ $env:ENVIRONMENT = 'local'
 if ($SQLite) {
     $env:DATABASE_URL = ''
 } else {
-    docker compose up -d --wait db
+    docker compose up -d --wait db icons
     if ($LASTEXITCODE -ne 0) { throw 'Start Docker Desktop or use -SQLite for local development.' }
     $dbPassword = if ($env:POSTGRES_PASSWORD) { $env:POSTGRES_PASSWORD } else { 'local-vizitka-only' }
     $dbEncodedPassword = [Uri]::EscapeDataString($dbPassword)

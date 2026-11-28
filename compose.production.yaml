@@ -1,5 +1,20 @@
 name: visiooo
 services:
+  icons:
+    build:
+      context: .
+      dockerfile: ops/iconify/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${ICONS_PORT:-18082}:3000'
+    volumes:
+      - iconify_cache:/var/cache/iconify
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/collections').then(r=>{if(!r.ok)process.exit(1);return r.json()}).then(d=>{if(!d.lucide)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      start_period: 60s
+      retries: 10
   db:
     image: postgres:17
     restart: unless-stopped
@@ -21,12 +36,15 @@ services:
     env_file: app/.env
     environment:
       SERVE_STATIC: 'true'
+      ICONIFY_API_URL: ${ICONIFY_API_URL:-http://icons:3000}
     ports:
       - '127.0.0.1:${WEB_PORT:-18081}:8000'
     volumes:
       - private_media:/srv/visiooo/app/private-media
     depends_on:
       db:
+        condition: service_healthy
+      icons:
         condition: service_healthy
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; r=urllib.request.Request('http://127.0.0.1:8000/health/ready', headers={'Host':'visiooo.ru','X-Forwarded-Proto':'https'}); urllib.request.urlopen(r, timeout=5)"]
@@ -43,5 +61,6 @@ services:
       web:
         condition: service_healthy
 volumes:
+  iconify_cache:
   postgres_data:
   private_media:

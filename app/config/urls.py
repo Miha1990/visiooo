@@ -10,6 +10,7 @@ from cards import asset_views
 from cards import physical_views
 from cards import examples
 from cards import address_search
+from cards import icon_views
 from cards import studio_views as studio
 from cards import visual_views as visual
 from cards import client_content
@@ -21,6 +22,13 @@ from . import seo
 from . import analytics
 
 urlpatterns = [
+    path('app/icons/config', icon_views.config, name='icon_config'),
+    path('app/icons/search', icon_views.search, name='icon_search'),
+    path('app/icons/resolve', icon_views.resolve, name='icon_resolve'),
+    path('app/cards/<uuid:pk>/icons/upload', icon_views.upload, name='button_icon_upload'),
+    path('app/icon-assets/<uuid:asset_id>', icon_views.preview_asset, name='button_icon_preview'),
+    path('c/<str:public_id>/icon-assets/<uuid:asset_id>', icon_views.public_asset, name='button_icon_public'),
+    path('button-icons/<str:name>.svg', icon_views.library, name='button_icon_library'),
     path('app/address-search', address_search.search, name='address_search'),
     path('app/cards/<uuid:pk>/content-media', client_content.media, name='card_content_media'),
     path('app/cards/<uuid:pk>/design', visual.edit, name='visual_card'),

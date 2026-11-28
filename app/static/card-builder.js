@@ -85,6 +85,28 @@
   appearance.append(node('option',{value:'framed'},'Обычное оформление'),node('option',{value:'plain'},'Только логотип — без фона'));
   sizePanel.before(node('label',{for:appearance.id},'Оформление кнопки'),appearance,node('p',{class:'helptext'},'Без обрамления: только логотип, без фона, рамки и подписи. Название сохраняется.'));
   let editing=-1,kind='link';
+  let draftIcon=null,iconTimer,iconSerial=0;
+  const iconRow=node('div',{class:'icon-settings-row'}),iconMini=button('',()=>openIconSettings(),'icon-mini-preview'),iconOpen=button('Настроить иконку',()=>openIconSettings(),'button secondary');iconMini.setAttribute('aria-label','Выбрать и настроить иконку');iconRow.append(iconMini,iconOpen);edit.insertBefore(iconRow,caption);
+  function iconItem(){return {kind,label:caption.value.trim(),value:kind==='email'?target.value.trim():window.CardButtons.normalize(kind,target.value)||target.value.trim(),...(draftIcon?{icon:draftIcon}:{})};}
+  function previewIcon(){
+    const item=iconItem(),fallback=iconBase+(types.get(kind)?.icon||'link')+'.svg';iconMini.replaceChildren();
+    const picture=draftIcon?window.ButtonIcon.create(item,fallback):image(kind);if(picture)iconMini.append(picture);
+    const anchor=!editingDaisy&&editing>=0?editor.querySelector(`[data-layout-button="${editing}"]`):null;
+    if(anchor&&draftIcon){window.ButtonIcon.apply(anchor,item,fallback);anchor.style.setProperty('--button-icon-size',draftIcon.size+'px');}
+  }
+  async function prepareAutoIcon(){
+    previewIcon();if(!draftIcon||draftIcon.source!=='auto')return;
+    const serial=++iconSerial,name=window.ButtonIcon.detect(iconItem())[0];try{await window.ButtonIcon.resolve(name);if(serial===iconSerial&&edit.open)previewIcon();}catch{}
+  }
+  async function openIconSettings(){
+    iconOpen.disabled=true;
+    try{await window.IconSettings.open({item:iconItem(),icon:draftIcon,fallback:iconBase+(types.get(kind)?.icon||'link')+'.svg',uploadUrl:editor.dataset.cardId?`/app/cards/${editor.dataset.cardId}/icons/upload`:null,csrf:field('csrfmiddlewaretoken').value,
+      onChange:config=>{draftIcon=config;iconSize.min=config?12:16;iconSize.max=config?48:64;if(config)iconSize.value=config.size;else source.dispatchEvent(new Event('input',{bubbles:true}));sizeValue.textContent=iconSize.value+' px';previewIcon();}});}
+    catch{error.textContent='Не удалось открыть настройки иконки. Обновите страницу и повторите.';}finally{iconOpen.disabled=false;}
+  }
+  target.addEventListener('input',()=>{clearTimeout(iconTimer);iconTimer=setTimeout(prepareAutoIcon,300);});
+  iconSize.addEventListener('input',()=>{if(draftIcon){draftIcon.size=Number(iconSize.value);previewIcon();}});
+  edit.addEventListener('close',()=>{clearTimeout(iconTimer);iconSerial++;source.dispatchEvent(new Event('input',{bubbles:true}));});
   const isPhone=()=>['phone','other_phone','whatsapp'].includes(kind);
   function formatPhone(raw){if(raw.startsWith('+')&&!raw.startsWith('+7'))return raw;let digits=raw.replace(/\D/g,'');if(raw.startsWith('+7')||digits.length>10&&/^[78]/.test(digits))digits=digits.slice(1);digits=digits.slice(0,10);if(!digits)return '';return '+7 ('+digits.slice(0,3)+(digits.length>=3?') ':'')+digits.slice(3,6)+(digits.length>6?'-':'')+digits.slice(6,8)+(digits.length>8?'-':'')+digits.slice(8,10);}
   function inputHint(){const rules=window.CardButtons.inputs[kind],full=/^(?:https?:\/\/|www\.)/i.test(target.value)||rules?.hosts.some(host=>target.value.toLowerCase().startsWith(host+'/'));prefix.textContent=rules?.prefix&&!full?rules.prefix:'';prefix.hidden=!prefix.textContent;
@@ -101,6 +123,7 @@
     if(kind!=='email'&&(kind!=='file'||value))value=window.CardButtons.normalize(kind,value);
     if(kind==='file'&&target.value.trim()&&!value){error.textContent='Укажите корректный URL файла или загрузите PDF с устройства.';target.focus();return false;}
     const item={kind,label,value};if(!extension.disabled&&extension.value)item.extension=extension.value;
+    if(draftIcon)item.icon={...draftIcon,size:Number(iconSize.value)};
     if(appearance.value==='plain')item.appearance='plain';
     const href=window.CardButtons.href(item);
     if(kind!=='file'||value){
@@ -131,7 +154,9 @@
     appearance.value=sameKind?item.appearance||'framed':'framed';
     sizePanel.hidden=editingDaisy;
     const currentSize=window.CardLayout.get(editor.querySelector('.contact-card')).buttons?.[index]||{};
-    compact.checked=currentSize.shape==='icon';iconSize.value=currentSize.iconSize||28;sizeValue.textContent=iconSize.value+' px';
+    draftIcon=sameKind&&item.icon?structuredClone(item.icon):index<0?{...window.ButtonIcon.defaults}:null;
+    if(draftIcon&&currentSize.iconSize)draftIcon.size=Math.max(12,Math.min(48,currentSize.iconSize));
+    compact.checked=currentSize.shape==='icon';iconSize.min=draftIcon?12:16;iconSize.max=draftIcon?48:64;iconSize.value=draftIcon?.size||currentSize.iconSize||28;sizeValue.textContent=iconSize.value+' px';
     targetLabel.textContent=isPhone()?'Номер телефона':kind==='email'?'Электронная почта':window.CardButtons.inputs[kind]?.prefix?'Имя пользователя':kind==='file'?'URL файла (или загрузите PDF ниже)':'URL';
     target.type=isPhone()?'tel':'text';target.inputMode=isPhone()?'numeric':kind==='email'?'email':window.CardButtons.inputs[kind]?.prefix?'text':'url';target.autocapitalize='none';target.spellcheck=false;
     target.placeholder=isPhone()?'+7 (___) ___-__-__':kind==='email'?'mail@example.ru':window.CardButtons.inputs[kind]?.prefix?'username':'URL';
@@ -139,7 +164,7 @@
     const rules=window.CardButtons.inputs[kind];if(sameKind&&isPhone()){const number=kind==='whatsapp'?window.CardButtons.normalize(kind,item.value):item.value;if(number){const raw=kind==='whatsapp'?'+'+new URL(number).pathname.slice(1):number;target.value=raw.startsWith('+7')?formatPhone(raw):raw;}}
     else if(sameKind&&rules?.prefix&&target.value.startsWith(rules.prefix)){const tail=target.value.slice(rules.prefix.length).replace(/\/$/,'');if(rules.pattern.test(tail))target.value=tail;}
     inputHint();
-    fileUpload.hidden=kind!=='file'||!media.has('document');edit.showModal();
+    fileUpload.hidden=kind!=='file'||!media.has('document');edit.showModal();prepareAutoIcon();
   }
   let choiceGroup='all',choiceIndex=-1;
   function choose(group='all',index=-1,inDaisy=false){editingDaisy=inDaisy;if(index>=0){editButton(index);return;}choiceGroup=group;choiceIndex=index;search.value='';filter();chooser.showModal();search.focus();}

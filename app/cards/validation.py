@@ -18,6 +18,8 @@ def validate_content(content, workspace=None):
             f'{" / ".join(map(str, error.path))}: {error.message}' for error in errors))
     from .card_features import validate_features
     validate_features(content)
+    from .button_icons import validate_icon_resources
+    validate_icon_resources(content,workspace)
     if content.get('daisy'):
         from .button_builder import clean_buttons
         if clean_buttons(content['daisy']['items']) != content['daisy']['items']:

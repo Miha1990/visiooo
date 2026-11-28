@@ -1,4 +1,5 @@
 /* Customer editor follows the card-shaped fields in the reference. */
+.icon-settings-row{display:flex;align-items:center;gap:12px;margin:12px 0}.icon-mini-preview{display:flex;align-items:center;justify-content:center;width:54px;height:54px;min-width:54px;padding:0;border:1px dashed #bdcbd6;border-radius:10px;background:white}
 .builder-save-choices>.button{display:block;width:100%;margin-top:12px;min-height:44px}
 .client-area:has(.card-builder-active){background:#fff;padding-bottom:0}
 .client-area:has(.card-builder-active)>.client-appbar,.client-area:has(.card-builder-active)>.client-bottom-nav{display:none}

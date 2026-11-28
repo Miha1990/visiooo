@@ -1,5 +1,8 @@
 .git
 .venv
+**/node_modules
+ops/iconify/icons
+ops/iconify/cache
 .artifacts
 **/.env
 **/.env.*

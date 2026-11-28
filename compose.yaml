@@ -1,4 +1,19 @@
 services:
+  icons:
+    build:
+      context: .
+      dockerfile: ops/iconify/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - iconify_cache:/var/cache/iconify
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/collections').then(r=>{if(!r.ok)process.exit(1);return r.json()}).then(d=>{if(!d.lucide)process.exit(1)}).catch(()=>process.exit(1))"]
+      start_period: 60s
+      interval: 15s
+      timeout: 10s
+      retries: 10
   db:
     image: postgres:17
     environment:
@@ -15,4 +30,5 @@ services:
       timeout: 3s
       retries: 20
 volumes:
+  iconify_cache:
   postgres_data:

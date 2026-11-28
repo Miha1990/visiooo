@@ -46,6 +46,7 @@
     if(label&&detail)anchor.append(element('span',{class:'contact-detail'},detail));return anchor;
   }
   function renderContacts(){
+    if(content.buttonLayout==='tiles'){window.CardButtons.render(card,content.buttons||[]);return;}
     const actions=card.querySelector('.contact-actions');actions.replaceChildren();
     if(content.phone)actions.append(action('phone',content.phoneLabel??design.phoneLabel,`tel:${content.phone}`));
     if(content.email)actions.append(action('email',content.emailLabel??design.emailLabel,`mailto:${content.email}`));
@@ -198,7 +199,18 @@
       control('Заголовок',design.socialLabel,value=>design.socialLabel=value);
       if(!data.template)for(const [role,label]of Object.entries(roles).filter(([key])=>!['save','phone','email','link'].includes(key)))control(`Ссылка: ${label}`,role==='website'?content.website||'':content.socials?.[role]||'',value=>{if(role==='website')content.website=value;else{content.socials??={};if(value)content.socials[role]=value;else delete content.socials[role];}renderContacts();},{type:'url'});
     }
-    if(selected==='contacts'){
+    if(selected==='contacts'&&content.buttonLayout==='tiles'&&!data.template){
+      for(const [index,item]of (content.buttons||[]).entries()){
+        control('Название: '+(item.label||item.kind),item.label,value=>{item.label=value;renderContacts();});
+        button('Иконка: '+(item.label||item.kind),async()=>{
+          checkpoint();
+          try{await window.IconSettings.open({item,icon:item.icon||null,fallback:new URL(window.CardButtons.icon(item.kind)+'.svg',iconBase).href,uploadUrl:data.cardId?`/app/cards/${data.cardId}/icons/upload`:null,csrf:form.querySelector('[name=csrfmiddlewaretoken]').value,
+            onChange:icon=>{if(icon){item.icon=icon;if(content.layout?.buttons?.[index])content.layout.buttons[index].iconSize=icon.size;}else delete item.icon;dirty=true;renderContacts();apply();}});}
+          catch{message('Не удалось открыть настройки иконки.',true);}
+        });
+      }
+    }
+    if(selected==='contacts'&&content.buttonLayout!=='tiles'){
       control('Подпись звонка',content.phoneLabel??design.phoneLabel,value=>{design.phoneLabel=value;if(!data.template)content.phoneLabel=value;});control('Подпись письма',content.emailLabel??design.emailLabel,value=>{design.emailLabel=value;if(!data.template)content.emailLabel=value;});
       if(!data.template){
         for(const [key,label]of [['phone','Телефон'],['email','Электронная почта']])control(label,content[key]||'',value=>{content[key]=value;renderContacts();});

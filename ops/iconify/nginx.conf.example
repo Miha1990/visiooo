@@ -1,0 +1,40 @@
+# Install in http{} context, e.g. /etc/nginx/conf.d/visiooo-icons.conf.
+# Use only after issuing the icons.visiooo.ru certificate; the main domain needs no new location.
+proxy_cache_path /var/cache/nginx/visiooo-icons levels=1:2 keys_zone=visiooo_icons:10m max_size=256m inactive=30d;
+limit_req_zone $binary_remote_addr zone=visiooo_icons_rate:10m rate=10r/s;
+map $http_origin $visiooo_icon_origin {
+    default "";
+    "https://visiooo.ru" "https://visiooo.ru";
+    "https://www.visiooo.ru" "https://www.visiooo.ru";
+    "https://icons.visiooo.ru" "https://icons.visiooo.ru";
+}
+server {
+    listen 80;
+    server_name icons.visiooo.ru;
+    location ^~ /.well-known/acme-challenge/ { root /var/lib/myqr-acme; }
+    location / { return 301 https://icons.visiooo.ru$request_uri; }
+}
+server {
+    listen 443 ssl;
+    server_name icons.visiooo.ru;
+    ssl_certificate /etc/letsencrypt/live/icons.visiooo.ru/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/icons.visiooo.ru/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    location ~ ^/(?:collections|collection|search|(?:lucide|tabler|mdi|simple-icons|ph|fa6-brands|fa6-solid|iconoir|bi|ri)(?:\.json|/[a-z0-9-]+\.svg))$ {
+        if ($request_method !~ ^(GET|OPTIONS)$) { return 405; }
+        if ($request_method = OPTIONS) { return 204; }
+        limit_req zone=visiooo_icons_rate burst=60 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:18082;
+        proxy_hide_header Access-Control-Allow-Origin;
+        add_header Access-Control-Allow-Origin $visiooo_icon_origin always;
+        add_header Access-Control-Allow-Methods "GET, OPTIONS" always;
+        add_header Vary Origin always;
+        add_header X-Content-Type-Options nosniff always;
+        proxy_cache visiooo_icons;
+        proxy_cache_valid 200 7d;
+        proxy_cache_lock on;
+        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+    }
+    location / { return 404; }
+}

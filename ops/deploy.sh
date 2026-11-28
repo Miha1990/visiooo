@@ -9,8 +9,8 @@ test -f app/.env || { echo 'Сначала выполните python3 ops/init_p
 git pull --ff-only origin main
 dc=(docker compose --env-file app/.env -f compose.production.yaml)
 "${dc[@]}" config --quiet
-"${dc[@]}" build --pull web
-"${dc[@]}" up -d --wait db
+"${dc[@]}" build --pull web icons
+"${dc[@]}" up -d --wait --wait-timeout 180 db icons
 umask 077
 mkdir -p backups
 backup="backups/database-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"

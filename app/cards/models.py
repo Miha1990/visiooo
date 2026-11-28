@@ -144,6 +144,24 @@ class Asset(models.Model):
         verbose_name_plural = 'Изображения'
 
 
+class LibraryIcon(models.Model):
+    name = models.CharField(max_length=150, primary_key=True)
+    svg = models.TextField()
+    monochrome = models.BooleanField(default=True)
+    license = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ButtonIconAsset(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE)
+    object_key = models.CharField(max_length=240, unique=True)
+    mime = models.CharField(max_length=30)
+    bytes = models.PositiveIntegerField()
+    monochrome = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class PhysicalCard(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name='Идентификатор')
     public_id = models.CharField(max_length=40, unique=True, default=public_id, editable=False, verbose_name='Публичный идентификатор')

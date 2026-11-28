@@ -4,6 +4,7 @@ from config import webapp
 from config import seo
 from cards.studio_views import icon
 from cards.visual_views import photo
+from cards import icon_views
 
 
 def root(request):
@@ -11,6 +12,8 @@ def root(request):
 
 
 urlpatterns = [
+    path('button-icons/<str:name>.svg', icon_views.library, name='button_icon_library'),
+    path('c/<str:public_id>/icon-assets/<uuid:asset_id>', icon_views.public_asset, name='button_icon_public'),
     path('template-photos/<uuid:pk>.webp', photo, name='template_photo'),
     path('template-icons/<uuid:pk>.svg', icon, name='template_icon'),
     path('robots.txt', seo.robots),

@@ -14,5 +14,7 @@ backups/
 *.pem
 *.key
 node_modules/
+ops/iconify/icons/
+ops/iconify/cache/
 .pytest_cache/
 mail-data/

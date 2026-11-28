@@ -41,6 +41,8 @@ def button_items(context, items):
     from django.templatetags.static import static
     from cards.button_builder import TYPES
     result = []
+    from cards.icon_presentation import resources, present
+    libraries,assets=resources(items)
     for index, item in enumerate(items):
         kind = item['kind']; value = item['value']; external = kind not in ('phone','other_phone','email')
         if kind in ('phone','other_phone'): href = 'tel:' + value + (';ext='+item['extension'] if item.get('extension') else '')
@@ -49,7 +51,8 @@ def button_items(context, items):
         else: href = value
         if href:
             result.append({**item, 'index':index, 'href':href, 'icon':static('icons/'+TYPES[kind]['icon']+'.svg'),
-                           'external':external, 'download':kind == 'file', 'accessible_label':item['label'] or TYPES[kind]['label']})
+                           'external':external, 'download':kind == 'file', 'accessible_label':item['label'] or TYPES[kind]['label'],
+                           'icon_view':present(item,context,libraries,assets) if 'icon' in item else None})
     return result
 
 
