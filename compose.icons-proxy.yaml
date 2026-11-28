@@ -1,0 +1,5 @@
+# Optional host access for Nginx on icons.visiooo.ru; not needed by Django.
+services:
+  icons:
+    ports:
+      - '127.0.0.1:${ICONS_PORT:-18082}:3000'

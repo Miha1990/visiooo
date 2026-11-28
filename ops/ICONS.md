@@ -79,12 +79,15 @@ API требует входа и ограничивает поиск 60, resolve
 
 * `ICONIFY_API_URL=http://icons:3000` — production Docker, задано compose по умолчанию.
 * `ICONIFY_API_URL=http://127.0.0.1:3000` — Django на компьютере разработчика.
-* `ICONS_PORT=18082` — необязательный локальный порт production для Nginx.
+* `ICONS_PORT=18082` — локальный порт только при подключении compose.icons-proxy.yaml.
+* `ICONS_NGINX_PROXY=true` — необязательная переменная запуска deploy.sh для отдельного поддомена.
 * `HOST=0.0.0.0`, `PORT=3000`, `ICONIFY_SOURCE=none`, `ALLOW_UPDATE=false`,
   `CACHE_ROOT_DIR=/var/cache/iconify` заданы в образе.
 
 `icons` имеет restart unless-stopped, healthcheck `/collections`, постоянный том
-iconify_cache. Порт опубликован только на 127.0.0.1. Web ждёт исправный icons.
+iconify_cache. По умолчанию порт на сервере не публикуется: Web обращается к
+icons:3000 внутри Docker-сети. Занятый порт 18082 не мешает обновлению.
+Web ждёт исправный icons.
 
 ## Развёртывание
 
@@ -108,7 +111,7 @@ docker compose --env-file app/.env -f compose.production.yaml up -d --wait db ic
 # До migrate сделайте обычную резервную копию БД.
 docker compose --env-file app/.env -f compose.production.yaml run --rm --no-deps web python manage.py migrate --noinput
 docker compose --env-file app/.env -f compose.production.yaml up -d --wait web notifications
-curl --fail http://127.0.0.1:18082/collections
+docker compose --env-file app/.env -f compose.production.yaml exec -T icons node -e "fetch('http://127.0.0.1:3000/collections').then(r=>{if(!r.ok)process.exit(1);return r.json()}).then(d=>console.log(Object.keys(d)))"
 ```
 
 Локально с Docker: `docker compose up -d --wait db icons`, затем обычный запуск Django.
@@ -120,6 +123,10 @@ ICONIFY_SOURCE=none, ALLOW_UPDATE=false, HOST=127.0.0.1, PORT=3000, затем `
 ## Необязательный icons.visiooo.ru: DNS, Nginx, SSL
 
 Действующие production-конфигурации автоматически не переписываются.
+Только для отдельного поддомена запускайте обновления командой
+`ICONS_NGINX_PROXY=true bash ops/deploy.sh`. Она подключает compose.icons-proxy.yaml
+и публикует loopback-порт ICONS_PORT. Если 18082 занят, задайте свободный ICONS_PORT
+в app/.env и такой же порт в proxy_pass отдельного Nginx-конфига.
 1. Создать DNS A `icons.visiooo.ru` на адрес сервера (в ops указан 31.192.110.184;
    перед настройкой убедитесь, что это действующий адрес). AAAA добавлять только
    при работающем IPv6. Дождаться корректного `dig +short icons.visiooo.ru`.

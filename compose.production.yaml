@@ -5,8 +5,6 @@ services:
       context: .
       dockerfile: ops/iconify/Dockerfile
     restart: unless-stopped
-    ports:
-      - '127.0.0.1:${ICONS_PORT:-18082}:3000'
     volumes:
       - iconify_cache:/var/cache/iconify
     healthcheck:
