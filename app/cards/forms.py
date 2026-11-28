@@ -79,9 +79,10 @@ class CardForm(forms.Form):
     pdf_label = forms.CharField(label='Название кнопки PDF', required=False, max_length=100)
     map_address = forms.CharField(label='Адрес', required=False, max_length=300,
         widget=forms.TextInput(attrs={'placeholder':'Город, улица, дом', 'autocomplete':'street-address'}),
-        help_text='Введите полный адрес и нажмите «Показать место на карте». Если место найдено неверно, уточните город, улицу и номер дома. Пустой адрес скрывает карту.')
+        help_text='Начните вводить город, улицу и дом, выберите подсказку или поставьте точку на карте. Пустой адрес скрывает карту.')
     map_latitude = forms.FloatField(required=False, min_value=-90, max_value=90, widget=forms.HiddenInput)
     map_longitude = forms.FloatField(required=False, min_value=-180, max_value=180, widget=forms.HiddenInput)
+    map_point_address = forms.CharField(required=False, max_length=300, widget=forms.HiddenInput)
 
     def __init__(self, *args, card=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -135,7 +136,7 @@ class CardForm(forms.Form):
     @property
     def block_field_names(self):
         return {'video':['video_url','video_title','video_player','video_items'], 'document':['pdf_label'],
-                'map':['map_address','map_latitude','map_longitude']}
+                'map':['map_address','map_latitude','map_longitude','map_point_address']}
 
     @property
     def content_fields(self):
@@ -271,7 +272,7 @@ class CardForm(forms.Form):
             if data.get('map_address'):
                 content['map'] = {'address':data['map_address']}
                 previous_address = self.card.draft.get('map', {}).get('address', '') if self.card else ''
-                if data['map_address'] == previous_address:
+                if data['map_address'] in (previous_address, data.get('map_point_address')):
                     for key in ('latitude','longitude'):
                         if data.get('map_'+key) is not None: content['map'][key] = data['map_'+key]
         if data.get('template') == 'design' and self.design:
@@ -334,7 +335,8 @@ class CardForm(forms.Form):
         initial.update(video_url=first_video.get('url',''), video_title=first_video.get('title',''),
                        video_player=first_video.get('embedUrl',''), pdf_label=card.draft.get('document',{}).get('label',''),
                        map_address=card.draft.get('map',{}).get('address',''), map_latitude=card.draft.get('map',{}).get('latitude'),
-                       map_longitude=card.draft.get('map',{}).get('longitude'))
+                       map_longitude=card.draft.get('map',{}).get('longitude'),
+                       map_point_address=card.draft.get('map',{}).get('address',''))
         return cls(data=data, initial=initial, card=card)
 
 

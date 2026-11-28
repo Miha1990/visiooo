@@ -232,8 +232,8 @@
       content.map??={};
       const address=control('Полный адрес',content.map.address||'',value=>{content.map.address=value;delete content.map.latitude;delete content.map.longitude;});
       address.placeholder='Город, улица, дом';address.autocomplete='street-address';
-      small('Введите город, улицу и дом, затем проверьте место на карте.');
-      window.CardMapEditor.mount(address,inspector,()=>content.map);
+      small('Начните вводить адрес, выберите подсказку или поставьте точку на карте.');
+      window.CardMapEditor.mount(address,inspector,()=>content.map,place=>{checkpoint();content.map=place;address.value=place.address;dirty=true;apply();});
     }
     if(selected==='carousel'){
       control('Заголовок галереи',design.carousel.title||'',value=>{design.carousel.title=value;renderGallery();});

@@ -9,6 +9,7 @@ from cards import views
 from cards import asset_views
 from cards import physical_views
 from cards import examples
+from cards import address_search
 from cards import studio_views as studio
 from cards import visual_views as visual
 from cards import client_content
@@ -20,6 +21,7 @@ from . import seo
 from . import analytics
 
 urlpatterns = [
+    path('app/address-search', address_search.search, name='address_search'),
     path('app/cards/<uuid:pk>/content-media', client_content.media, name='card_content_media'),
     path('app/cards/<uuid:pk>/design', visual.edit, name='visual_card'),
     path('app/cards/<uuid:pk>/design/media', visual.media, name='visual_card_media'),

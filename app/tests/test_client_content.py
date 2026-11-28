@@ -68,6 +68,10 @@ class ClientContentTests(TestCase):
         form = CardForm(data, card=self.card)
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.content['map'], {'address':data['map_address']})
+        data.update(map_latitude=55.757, map_longitude=37.615, map_point_address=data['map_address'])
+        form = CardForm(data, card=self.card)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.content['map'], {'address':data['map_address'], 'latitude':55.757, 'longitude':37.615})
 
     def test_empty_blocks_omitted_from_public_design(self):
         self.layout();publish_card(self.user,self.card.pk,self.card.draft_version)
