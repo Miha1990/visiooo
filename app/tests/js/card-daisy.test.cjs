@@ -36,6 +36,13 @@ test('empty daisy caption keeps only the icon and an accessible name',()=>{
   assert.equal(toggle.querySelectorAll('.daisy-center-icon').length,1);
   assert.ok(toggle.attrs['aria-label']);assert.ok(petals.children[0].attrs['aria-label']);
 });
+test('frameless daisy logos retain their appearance and action after rendering',()=>{
+  const {card,petals,layout}=fixture();
+  layout.setDaisy(card,{label:'Контакты',items:[{kind:'telegram',label:'Написать',value:'https://t.me/person',appearance:'plain'}]});
+  assert.equal(petals.children[0].dataset.buttonAppearance,'plain');
+  assert.equal(petals.children[0].attrs.href,'https://t.me/person');
+  assert.equal(petals.children[0].attrs['aria-label'],'Написать');
+});
 test('a button can shrink to its icon and grow back without retaining a large minimum height',()=>{
   const {layout}=fixture(),size={width:50,height:160,shape:'auto'};
   layout.resizeButton(size,28,320);

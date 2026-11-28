@@ -81,6 +81,9 @@
   sizePanel.append(node('legend',{},'Размер кнопки и значка'),compactLabel,node('label',{for:iconSize.id},'Размер значка'),iconSize,sizeValue,node('p',{class:'helptext'},'В компактном виде остаётся только значок. Название сохраняется и вернётся при увеличении кнопки.'));
   edit.append(sizePanel);
   iconSize.addEventListener('input',()=>{sizeValue.textContent=iconSize.value+' px';});
+  const appearance=node('select',{id:'builder-button-appearance'});
+  appearance.append(node('option',{value:'framed'},'Обычное оформление'),node('option',{value:'plain'},'Только логотип — без фона'));
+  sizePanel.before(node('label',{for:appearance.id},'Оформление кнопки'),appearance,node('p',{class:'helptext'},'Без обрамления: только логотип, без фона, рамки и подписи. Название сохраняется.'));
   let editing=-1,kind='link';
   const isPhone=()=>['phone','other_phone','whatsapp'].includes(kind);
   function formatPhone(raw){if(raw.startsWith('+')&&!raw.startsWith('+7'))return raw;let digits=raw.replace(/\D/g,'');if(raw.startsWith('+7')||digits.length>10&&/^[78]/.test(digits))digits=digits.slice(1);digits=digits.slice(0,10);if(!digits)return '';return '+7 ('+digits.slice(0,3)+(digits.length>=3?') ':'')+digits.slice(3,6)+(digits.length>6?'-':'')+digits.slice(6,8)+(digits.length>8?'-':'')+digits.slice(8,10);}
@@ -98,6 +101,7 @@
     if(kind!=='email'&&(kind!=='file'||value))value=window.CardButtons.normalize(kind,value);
     if(kind==='file'&&target.value.trim()&&!value){error.textContent='Укажите корректный URL файла или загрузите PDF с устройства.';target.focus();return false;}
     const item={kind,label,value};if(!extension.disabled&&extension.value)item.extension=extension.value;
+    if(appearance.value==='plain')item.appearance='plain';
     const href=window.CardButtons.href(item);
     if(kind!=='file'||value){
       if(!href){error.textContent=isPhone()?'Укажите полный номер: +7 (___) ___-__-__.':kind==='email'?'Укажите адрес электронной почты.':window.CardButtons.inputs[kind]?'Проверьте имя пользователя или ссылку на выбранную соцсеть.':'Укажите ссылку, например google.com.';target.focus();return false;}
@@ -124,6 +128,7 @@
   function editButton(index,newKind){
     editing=index;kind=newKind||activeItems()[index]?.kind;const item=activeItems()[index],sameKind=item?.kind===kind;
     caption.value=sameKind?item.label:types.get(kind).label;target.value=sameKind?item.value:'';error.textContent='';remove.hidden=index<0;
+    appearance.value=sameKind?item.appearance||'framed':'framed';
     sizePanel.hidden=editingDaisy;
     const currentSize=window.CardLayout.get(editor.querySelector('.contact-card')).buttons?.[index]||{};
     compact.checked=currentSize.shape==='icon';iconSize.value=currentSize.iconSize||28;sizeValue.textContent=iconSize.value+' px';

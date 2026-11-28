@@ -57,7 +57,7 @@
     "phoneLabel": {"type": "string", "maxLength": 80},
     "logoAssetId": {"type":"string","format":"uuid"},
     "buttonLayout": {"enum":["tiles"]},
-    "buttons": {"type":"array","maxItems":30,"items":{"type":"object","additionalProperties":false,"required":["kind","label","value"],"properties":{"kind":{"type":"string","maxLength":30},"label":{"type":"string","maxLength":80},"value":{"type":"string","maxLength":2048},"extension":{"type":"string","pattern":"^[0-9]{1,8}$"}}}},
+    "buttons": {"type":"array","maxItems":30,"items":{"type":"object","additionalProperties":false,"required":["kind","label","value"],"properties":{"kind":{"type":"string","maxLength":30},"label":{"type":"string","maxLength":80},"value":{"type":"string","maxLength":2048},"appearance":{"enum":["framed","plain"]},"extension":{"type":"string","pattern":"^[0-9]{1,8}$"}}}},
     "emailLabel": {"type": "string", "maxLength": 80},
     "email": {
       "type": "string",

@@ -77,6 +77,7 @@
     const base=new URL('icons/',scriptUrl||location.href);
     for(const item of data.items||[]){const href=window.CardButtons?.href(item,card.dataset.localFileUrl||'');if(!href)continue;
       const a=node('a',{class:'daisy-petal',href,'aria-label':item.label||item.kind,tabindex:'-1','aria-hidden':'true'});
+      a.dataset.buttonAppearance=item.appearance||'framed';
       if(!href.startsWith('tel:')&&!href.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}if(item.kind==='file')a.download='';
       a.append(node('img',{src:new URL(window.CardButtons.icon(item.kind)+'.svg',base).href,width:24,height:24,alt:''}),node('span',{},item.label));list.append(a);
     }

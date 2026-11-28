@@ -119,6 +119,22 @@ class ButtonBuilderTests(TestCase):
         self.assertContains(response,'href="https://t.me/person"')
         self.assertContains(response,'aria-label="Напишите мне"')
 
+    def test_plain_appearance_survives_editing_and_publication_for_buttons_and_daisy(self):
+        button={'kind':'telegram','label':'Написать','value':'t.me/person','appearance':'plain'}
+        data=self.payload([button])
+        data['daisy_data']=json.dumps({'label':'Контакты','items':[button]})
+        self.assertEqual(self.client.post(f'/app/cards/{self.card.pk}/edit',data).status_code,303)
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.draft['buttons'][0]['appearance'],'plain')
+        self.assertEqual(json.loads(CardForm.for_card(self.card)['button_items'].value())[0]['appearance'],'plain')
+        publish_card(self.user,self.card.pk,self.card.draft_version)
+        response=Client().get(f'/c/{self.card.public_id}')
+        self.assertContains(response,'data-button-appearance="plain"',count=2)
+        button['appearance']='framed'
+        self.assertEqual(self.client.post(f'/app/cards/{self.card.pk}/edit',self.payload([button])).status_code,303)
+        self.card.refresh_from_db()
+        self.assertNotIn('appearance',self.card.draft['buttons'][0])
+
     def test_empty_legacy_phone_and_email_titles_do_not_return_on_reopen(self):
         from django.template.loader import render_to_string
         form=CardForm.for_card(self.card)
