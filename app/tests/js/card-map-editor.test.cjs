@@ -12,7 +12,7 @@ class Node {
 }
 function fixture(){
  const input=new Node(),parent=new Node(),saved=[],timers=[];
- let location={address:'Москва'},pending=[],map,marker;
+ let location={address:'Москва'},pending=[],urls=[],map,marker;
  const L={
   map(){map={events:{},on(name,fn){this.events[name]=fn;return this;},setView(p){this.center=p;return this;},invalidateSize(){},remove(){}};return map;},
   tileLayer(){return {addTo(){return this;},on(){return this;}};},divIcon(){return {};},
@@ -22,13 +22,13 @@ function fixture(){
   MutationObserver:class {observe(){}},ResizeObserver:class {observe(){} disconnect(){}},
   AbortController,URLSearchParams,Number,Event,
   setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(id){if(id)timers[id-1]=null;},
-  fetch(){return new Promise(resolve=>pending.push(resolve));}
+  fetch(url){urls.push(url);return new Promise(resolve=>pending.push(resolve));}
  };
  vm.runInNewContext(fs.readFileSync('app/static/card-map-editor.js','utf8'),context);
  input.value=location.address;
- context.window.CardMapEditor.mount(input,parent,()=>location,place=>{location=place;saved.push(place);});
+ context.window.CardMapEditor.mount(input,parent,()=>location,place=>{location=place;input.value=place.address;saved.push(place);});
  const box=parent.children[0],suggestions=box.children[0],show=box.children[1];
- return {input,box,suggestions,show,saved,pending,get map(){return map;},get marker(){return marker;},
+ return {input,box,suggestions,show,saved,pending,urls,get map(){return map;},get marker(){return marker;},
   async search(query){input.value=query;await input.fire('input');const fn=timers.at(-1);if(fn)fn();},
   async respond(index,results){pending[index]({ok:true,json:async()=>({results})});await new Promise(resolve=>setImmediate(resolve));}
  };
@@ -49,4 +49,11 @@ test('old search responses cannot replace newer suggestions and Enter selects th
  await f.respond(0,[{label:'Старый адрес, 1',latitude:20,longitude:10}]);
  assert.equal(f.suggestions.children[0].textContent,'Новый адрес, 1');
  await f.input.fire('keydown',{key:'Enter'});assert.equal(f.saved.at(-1).address,'Новый адрес, 1');
+});
+test('typing a space between street and city preserves it in the field and search query',async()=>{
+ const f=fixture();
+ f.input.value='Зорге ';await f.input.fire('input');assert.equal(f.input.value,'Зорге ');
+ f.input.value+='Ростов';await f.search(f.input.value);
+ assert.equal(f.input.value,'Зорге Ростов');assert.equal(f.saved.at(-1).address,'Зорге Ростов');
+ assert.equal(new URL(f.urls.at(-1),'https://visiooo.ru').searchParams.get('q'),'Зорге Ростов');
 });

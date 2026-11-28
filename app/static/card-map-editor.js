@@ -57,7 +57,8 @@
     }
     input.addEventListener('input',()=>{
       cancel();clearSuggestions();show.disabled=!input.value.trim();
-      if(marker){marker.remove();marker=null;}save({address:input.value.trim()});
+      // The save callback also updates the field: keep a trailing space while typing.
+      if(marker){marker.remove();marker=null;}save({address:input.value});
       const query=input.value.trim(),version=generation;
       message.textContent=query.length<3?'Введите город, улицу и дом.':'Ищем адрес…';
       if(query.length>=3)timer=setTimeout(()=>search(query,version),600);
