@@ -77,6 +77,8 @@ class CardForm(forms.Form):
     video_player = WebLinkField(label='Ссылка плеера (при необходимости)', required=False, max_length=2048, assume_scheme='https',
         help_text='Для ВК: «Поделиться → Экспортировать», адрес src с hash. Для Dailymotion: адрес src с Player ID из кода встраивания. Без HTML.')
     pdf_label = forms.CharField(label='Название кнопки PDF', required=False, max_length=100)
+    map_title = forms.CharField(label='Название блока', required=False, max_length=100,
+        widget=forms.TextInput(attrs={'placeholder':'Как нас найти'}), help_text='Например: «Наш офис» или «Ждём вас здесь». Если оставить пустым — «Как нас найти».')
     map_address = forms.CharField(label='Адрес', required=False, max_length=300,
         widget=forms.TextInput(attrs={'placeholder':'Город, улица, дом', 'autocomplete':'street-address'}),
         help_text='Начните вводить город, улицу и дом, выберите подсказку или поставьте точку на карте. Пустой адрес скрывает карту.')
@@ -136,7 +138,7 @@ class CardForm(forms.Form):
     @property
     def block_field_names(self):
         return {'video':['video_url','video_title','video_player','video_items'], 'document':['pdf_label'],
-                'map':['map_address','map_latitude','map_longitude','map_point_address']}
+                'map':['map_title','map_address','map_latitude','map_longitude','map_point_address']}
 
     @property
     def content_fields(self):
@@ -271,6 +273,7 @@ class CardForm(forms.Form):
             content.pop('map', None)
             if data.get('map_address'):
                 content['map'] = {'address':data['map_address']}
+                if data.get('map_title'): content['map']['title'] = data['map_title']
                 previous_address = self.card.draft.get('map', {}).get('address', '') if self.card else ''
                 if data['map_address'] in (previous_address, data.get('map_point_address')):
                     for key in ('latitude','longitude'):
@@ -334,6 +337,7 @@ class CardForm(forms.Form):
         initial.update({f'social_{key}': url for key, url in card.draft.get('socials', {}).items()})
         initial.update(video_url=first_video.get('url',''), video_title=first_video.get('title',''),
                        video_player=first_video.get('embedUrl',''), pdf_label=card.draft.get('document',{}).get('label',''),
+                       map_title=card.draft.get('map',{}).get('title',''),
                        map_address=card.draft.get('map',{}).get('address',''), map_latitude=card.draft.get('map',{}).get('latitude'),
                        map_longitude=card.draft.get('map',{}).get('longitude'),
                        map_point_address=card.draft.get('map',{}).get('address',''))

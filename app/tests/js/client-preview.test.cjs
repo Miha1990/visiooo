@@ -3,7 +3,7 @@ const fs=require('node:fs');const vm=require('node:vm');const path=require('node
 const CardEmbeds=require('../../static/card-embeds.js');
 const WebLinks=require('../../static/web-links.js');
 function setup(){
- const fields=Object.fromEntries(['phone_label','email_label','bio','video_url','video_player','video_title','map_address','map_latitude','map_longitude','pdf_label'].map(key=>[key,{value:''}]));
+ const fields=Object.fromEntries(['phone_label','email_label','bio','video_url','video_player','video_title','map_title','map_address','map_latitude','map_longitude','pdf_label'].map(key=>[key,{value:''}]));
  const examples={phone:{textContent:''},email:{textContent:''}};
  const wrappers=Object.fromEntries(['bio','contacts','socials','carousel','video','document','map'].map(key=>[key,{dataset:{templateHidden:'false'},hidden:false}]));
  const texts={title:{textContent:''},company:{textContent:''},bio:{textContent:''}},actions={childElementCount:0},socials={childElementCount:0};
@@ -11,7 +11,8 @@ function setup(){
  const embed=()=>({dataset:{embedUrl:''},frame:null,querySelector(selector){return selector==='iframe'?this.frame:button;},querySelectorAll:()=>[button,small]});
  const videoEmbed=embed(),mapEmbed=embed(),title={textContent:''},address={textContent:''},link={hidden:false,href:''};
  const video={querySelector:key=>({'[data-video-title]':title,'[data-external-embed]':videoEmbed,'[data-video-link]':link})[key]};
- const map={querySelector:key=>({'[data-map-address]':address,'[data-external-embed]':mapEmbed})[key]};
+ const mapTitle={textContent:''};
+ const map={querySelector:key=>({'[data-map-title]':mapTitle,'[data-map-address]':address,'[data-external-embed]':mapEmbed})[key]};
  const pdf={href:'',getAttribute(){return this.href;},textContent:''};
  let hasSlides=false;
  const card={dataset:{},querySelector(selector){
@@ -22,12 +23,16 @@ function setup(){
  const events={},form={elements:{namedItem:key=>fields[key]},addEventListener:(key,fn)=>events[key]=fn};
  const document={getElementById:()=>form,querySelector:selector=>selector.startsWith('[data-button-example=')?examples[selector.match(/"(\w+)"/)[1]]:card};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/client-preview.js'),'utf8'),{document,window:{CardEmbeds,WebLinks,CardWidgets:{refresh(){}}}});
- return {fields,examples,wrappers,texts,actions,socials,pdf,videoEmbed,mapEmbed,title,address,update:()=>events.input(),setSlides(value){hasSlides=value;}};
+ return {fields,examples,wrappers,texts,actions,socials,pdf,videoEmbed,mapEmbed,title,address,mapTitle,update:()=>events.input(),setSlides(value){hasSlides=value;}};
 }
 test('button examples show the supplied label and keep markup as plain text',()=>{
  const f=setup();f.fields.phone_label.value='89289091817';f.fields.email_label.value='<b>Write</b>';f.update();
  assert.equal(f.examples.phone.textContent,'89289091817');assert.equal(f.examples.email.textContent,'<b>Write</b>');
  f.fields.phone_label.value='Call';f.update();assert.equal(f.examples.phone.textContent,'Call');
+});
+test('map heading changes live as plain text and clearing restores the default',()=>{
+ const f=setup();f.fields.map_title.value='<b>Наш офис</b>';f.update();assert.equal(f.mapTitle.textContent,'<b>Наш офис</b>');
+ f.fields.map_title.value='';f.update();assert.equal(f.mapTitle.textContent,'Как нас найти');
 });
 test('empty blocks stay hidden, filling and clearing video and address updates visibility',()=>{
  const f=setup();for(const node of Object.values(f.wrappers))assert.equal(node.hidden,true);

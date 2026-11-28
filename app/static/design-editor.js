@@ -83,7 +83,7 @@
       window.CardVideos.render(videoNode,content.videos||(content.video?.url?[content.video]:[]));
     }
     const mapNode=card.querySelector('[data-map-block]');
-    if(mapNode){mapNode.querySelector('[data-map-address]').textContent=location.address||'Укажите адрес';setEmbed(mapNode.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
+    if(mapNode){mapNode.querySelector('[data-map-title]').textContent=location.title||'Как нас найти';mapNode.querySelector('[data-map-address]').textContent=location.address||'Укажите адрес';setEmbed(mapNode.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
     const docNode=card.querySelector('[data-document-block]');
     if(docNode){const link=docNode.querySelector('[data-document-link]');if(data.samplePdfUrl)link.href=data.samplePdfUrl;if(doc.assetId&&urls.has(doc.assetId))link.href=urls.get(doc.assetId);link.hidden=!doc.assetId&&!data.samplePdfUrl;link.textContent=doc.label||'Скачать прайс-лист (PDF)';docNode.querySelector('[data-document-empty]').hidden=Boolean(doc.assetId||data.samplePdfUrl);}
   }
@@ -230,10 +230,11 @@
     }
     if(selected==='map'&&!data.template){
       content.map??={};
+      const mapTitle=control('Название блока',content.map.title||'',value=>{content.map.title=value;});mapTitle.maxLength=100;mapTitle.placeholder='Как нас найти';
       const address=control('Полный адрес',content.map.address||'',value=>{content.map.address=value;delete content.map.latitude;delete content.map.longitude;});
       address.placeholder='Город, улица, дом';address.autocomplete='street-address';
       small('Начните вводить адрес, выберите подсказку или поставьте точку на карте.');
-      window.CardMapEditor.mount(address,inspector,()=>content.map,place=>{checkpoint();content.map=place;address.value=place.address;dirty=true;apply();});
+      window.CardMapEditor.mount(address,inspector,()=>content.map,place=>{checkpoint();content.map={...(content.map.title?{title:content.map.title}:{}),...place};address.value=place.address;dirty=true;apply();});
     }
     if(selected==='carousel'){
       control('Заголовок галереи',design.carousel.title||'',value=>{design.carousel.title=value;renderGallery();});

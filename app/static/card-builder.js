@@ -235,7 +235,7 @@
       if(key==='carousel'){card?.querySelectorAll('.carousel-slide').forEach(el=>el.remove());media.get(key)?.querySelectorAll('figure').forEach(el=>el.remove());}
       else{card?.querySelector('[data-document-link]')?.removeAttribute('href');for(let i=items.length-1;i>=0;i--)if(items[i].kind==='file'&&!items[i].value){window.CardLayout?.removeButton(form,i);items.splice(i,1);}}
     }else{
-      const names=key==='video'?['video_url','video_title','video_player']:key==='map'?['map_address','map_latitude','map_longitude','map_point_address']:key==='bio'?['bio']:key==='primaryAction'?['action_kind','action_label','action_target']:key==='business'?['work_status',...Array.from({length:7},(_,day)=>[`work_${day}_open`,`work_${day}_close`]).flat()]:[];
+      const names=key==='video'?['video_url','video_title','video_player']:key==='map'?['map_title','map_address','map_latitude','map_longitude','map_point_address']:key==='bio'?['bio']:key==='primaryAction'?['action_kind','action_label','action_target']:key==='business'?['work_status',...Array.from({length:7},(_,day)=>[`work_${day}_open`,`work_${day}_close`]).flat()]:[];
       for(const name of names){const input=field(name);if(input)input.value='';}
       if(key==='video'){if(field('video_items'))field('video_items').value='[]';window.CardVideos?.clear();}
     }

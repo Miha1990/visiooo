@@ -42,7 +42,7 @@
       if(value('map_latitude')&&value('map_longitude')){location.latitude=Number(value('map_latitude'));location.longitude=Number(value('map_longitude'));}
       visibility('map',Boolean(address));
       const section=card.querySelector('[data-map-block]');
-      if(section){section.querySelector('[data-map-address]').textContent=address;embed(section.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
+      if(section){section.querySelector('[data-map-title]').textContent=value('map_title')||'Как нас найти';section.querySelector('[data-map-address]').textContent=address;embed(section.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
     }
     const pdf=card.querySelector('[data-document-link]');
     visibility('document',card.dataset.buttonLayout!=='tiles'&&Boolean(pdf?.getAttribute('href')));
