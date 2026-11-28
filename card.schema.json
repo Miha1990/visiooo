@@ -21,7 +21,7 @@
       "buttons":{"type":"object","maxProperties":30,"additionalProperties":false,"patternProperties":{"^(?:[0-9]|[12][0-9])$":{"$ref":"#/$defs/size"}}},
       "carousel":{"type":"object","additionalProperties":false,"properties":{"visible":{"enum":[1,1.5,2,2.5,3,4]},"height":{"type":"integer","minimum":80,"maximum":640},"fit":{"enum":["cover","contain"]},"aspect":{"enum":["custom","landscape","square","portrait"]}}}
     }},
-    "daisy":{"type":"object","additionalProperties":false,"required":["label","items"],"properties":{"label":{"type":"string","minLength":1,"maxLength":40},"items":{"type":"array","maxItems":8,"items":{"$ref":"#/properties/buttons/items"}}}},
+    "daisy":{"type":"object","additionalProperties":false,"required":["label","items"],"properties":{"label":{"type":"string","maxLength":40},"items":{"type":"array","maxItems":8,"items":{"$ref":"#/properties/buttons/items"}}}},
     "motion": {"type":"boolean"},
     "business": {"type":"object","additionalProperties":false,"required":["status","timezone","hours"],"properties":{
       "status":{"type":"string","maxLength":120},
@@ -54,11 +54,11 @@
       "type": "string",
       "pattern": "^\\+[1-9][0-9]{7,14}$"
     },
-    "phoneLabel": {"type": "string", "minLength": 1, "maxLength": 80},
+    "phoneLabel": {"type": "string", "maxLength": 80},
     "logoAssetId": {"type":"string","format":"uuid"},
     "buttonLayout": {"enum":["tiles"]},
-    "buttons": {"type":"array","maxItems":30,"items":{"type":"object","additionalProperties":false,"required":["kind","label","value"],"properties":{"kind":{"type":"string","maxLength":30},"label":{"type":"string","minLength":1,"maxLength":80},"value":{"type":"string","maxLength":2048},"extension":{"type":"string","pattern":"^[0-9]{1,8}$"}}}},
-    "emailLabel": {"type": "string", "minLength": 1, "maxLength": 80},
+    "buttons": {"type":"array","maxItems":30,"items":{"type":"object","additionalProperties":false,"required":["kind","label","value"],"properties":{"kind":{"type":"string","maxLength":30},"label":{"type":"string","maxLength":80},"value":{"type":"string","maxLength":2048},"extension":{"type":"string","pattern":"^[0-9]{1,8}$"}}}},
+    "emailLabel": {"type": "string", "maxLength": 80},
     "email": {
       "type": "string",
       "format": "email",
@@ -133,9 +133,7 @@
         "properties": {
           "label": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 60,
-            "pattern": "\\S"
+            "maxLength": 60
           },
           "url": {
             "type": "string",

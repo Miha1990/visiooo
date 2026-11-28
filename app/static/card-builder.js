@@ -6,7 +6,7 @@
   const source=form.elements.namedItem('button_items');if(!source)return;
   if(editor.querySelector('.contact-card')?.dataset.buttonLayout!=='tiles')form.dataset.pendingBuilder='true';
   let items;try{items=JSON.parse(source.value||'[]');}catch{return;}
-  const daisySource=form.elements.namedItem('daisy_data');let daisy;try{daisy=JSON.parse(daisySource?.value||'{}');}catch{daisy={};}daisy={label:daisy.label||'Контакты',items:daisy.items||[]};let editingDaisy=false;
+  const daisySource=form.elements.namedItem('daisy_data');let daisy;try{daisy=JSON.parse(daisySource?.value||'{}');}catch{daisy={};}daisy={label:daisy.label??'Контакты',items:daisy.items||[]};let editingDaisy=false;
   const activeItems=()=>editingDaisy?daisy.items:items;
   const node=(tag,attrs={},text)=>{const el=document.createElement(tag);for(const [key,value]of Object.entries(attrs))el.setAttribute(key,value);if(text!==undefined)el.textContent=text;return el;};
   const button=(text,fn,cls='')=>{const el=node('button',{type:'button',class:cls},text);if(fn)el.addEventListener('click',fn);return el;};
@@ -75,6 +75,7 @@
   const prefix=node('span',{class:'builder-target-prefix'}),targetRow=node('div',{class:'builder-target-row'}),targetHint=node('p',{class:'builder-target-hint'}),extension=node('input',{type:'text',inputmode:'numeric',maxlength:8,pattern:'[0-9]{0,8}',placeholder:'Добавочный номер',id:'builder-button-extension'}),extensionBox=node('div');
   targetRow.append(prefix,target);extensionBox.append(node('label',{for:extension.id},'Добавочный номер'),extension);
   edit.append(node('label',{for:caption.id},'Название кнопки'),caption,targetLabel,targetRow,targetHint,extensionBox,error);
+  caption.insertAdjacentElement('afterend',node('p',{class:'helptext'},'Оставьте название пустым, чтобы показывать только иконку.'));
   let editing=-1,kind='link';
   const isPhone=()=>['phone','other_phone','whatsapp'].includes(kind);
   function formatPhone(raw){if(raw.startsWith('+')&&!raw.startsWith('+7'))return raw;let digits=raw.replace(/\D/g,'');if(raw.startsWith('+7')||digits.length>10&&/^[78]/.test(digits))digits=digits.slice(1);digits=digits.slice(0,10);if(!digits)return '';return '+7 ('+digits.slice(0,3)+(digits.length>=3?') ':'')+digits.slice(3,6)+(digits.length>6?'-':'')+digits.slice(6,8)+(digits.length>8?'-':'')+digits.slice(8,10);}
@@ -87,7 +88,7 @@
   extension.addEventListener('input',()=>extension.value=extension.value.replace(/[^0-9]/g,''));
   const persist=()=>{source.value=JSON.stringify(items);if(daisySource){daisySource.value=JSON.stringify(daisy.items.length?daisy:{});daisySource.dispatchEvent(new Event('input',{bubbles:true}));}source.dispatchEvent(new Event('input',{bubbles:true}));draw();};
   function commit(){
-    let value=target.value.trim(),label=caption.value.trim()||types.get(kind).label;
+    let value=target.value.trim(),label=caption.value.trim();
     if(!caption.reportValidity())return false;
     if(kind!=='email'&&(kind!=='file'||value))value=window.CardButtons.normalize(kind,value);
     if(kind==='file'&&target.value.trim()&&!value){error.textContent='Укажите корректный URL файла или загрузите PDF с устройства.';target.focus();return false;}
@@ -146,7 +147,7 @@
   search.addEventListener('input',filter);
   const daisySettings=dialog('Ромашка — контакты по кругу',form),daisyLabel=node('input',{type:'text',maxlength:40,id:'builder-daisy-label',value:daisy.label}),daisyGrid=node('div',{class:'builder-choice-socials'});
   daisySettings.append(node('label',{for:daisyLabel.id},'Надпись в центре'),daisyLabel,node('p',{},'До 8 кнопок вокруг центра. Каждую можно настроить отдельно: телефон, почта, ссылка или соцсеть.'),daisyGrid,button('Добавить кнопку вокруг центра',()=>{daisySettings.close();choose('all',-1,true);},'builder-file-upload'),button('Готово',()=>daisySettings.close(),'button'));
-  daisyLabel.addEventListener('input',()=>{daisy.label=daisyLabel.value.trim()||'Контакты';persist();});
+  daisyLabel.addEventListener('input',()=>{daisy.label=daisyLabel.value.trim();persist();});
   const daisySection=node('section',{class:'builder-palette'});daisySection.append(node('h2',{},'Ромашка'),button('Настроить контакты по кругу',()=>daisySettings.showModal(),'builder-content-row'));form.append(daisySection);
   function drawDaisy(){daisyGrid.replaceChildren();daisy.items.forEach((item,index)=>{const b=button('',()=>{daisySettings.close();choose('all',index,true);},'builder-choice');b.append(image(item.kind),node('span',{},item.label));daisyGrid.append(b);});}
   const palette=node('section',{class:'builder-palette','aria-label':'Цветовая гамма'}),accent=field('accent');
@@ -188,13 +189,13 @@
     const primary=items.map((item,index)=>({item,index})).filter(({item})=>types.get(item.kind)?.group!=='Соцсети и мессенджеры');
     for(let i=0;i<primary.length;i++){
       const entry=primary[i],item=entry?.item,b=button('',()=>choose('all',entry?.index??-1),item?'builder-filled-button':'builder-add-button');
-      b.setAttribute('aria-label',item?'Изменить: '+item.label:'Добавить контакт или ссылку');
+      b.setAttribute('aria-label',item?'Изменить: '+(item.label||types.get(item.kind).label):'Добавить контакт или ссылку');
       if(item)b.append(image(item.kind),node('span',{},item.label));else b.append(node('span',{'aria-hidden':'true'},'+'));
       (i<2?tiles:rows).append(b);
     }
     items.forEach((item,index)=>{if(types.get(item.kind)?.group!=='Соцсети и мессенджеры')return;
       const tile=button('',()=>choose('all',index),'builder-social-tile'),face=node('span',{class:'builder-social-face'});
-      tile.setAttribute('aria-label','Изменить: '+item.label);face.append(image(item.kind));
+      tile.setAttribute('aria-label','Изменить: '+(item.label||types.get(item.kind).label));face.append(image(item.kind));
       tile.append(face,node('span',{class:'builder-social-name'},item.label),node('span',{class:'builder-social-value'},item.value.replace(/^https?:\/\//,'')));socialGrid.append(tile);
     });
     socials.hidden=!socialGrid.childElementCount;

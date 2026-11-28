@@ -30,9 +30,10 @@ test('button examples show the supplied label and keep markup as plain text',()=
  assert.equal(f.examples.phone.textContent,'89289091817');assert.equal(f.examples.email.textContent,'<b>Write</b>');
  f.fields.phone_label.value='Call';f.update();assert.equal(f.examples.phone.textContent,'Call');
 });
-test('map heading changes live as plain text and clearing restores the default',()=>{
+test('map heading changes live as plain text and clearing leaves only the icon',()=>{
  const f=setup();f.fields.map_title.value='<b>Наш офис</b>';f.update();assert.equal(f.mapTitle.textContent,'<b>Наш офис</b>');
- f.fields.map_title.value='';f.update();assert.equal(f.mapTitle.textContent,'Как нас найти');
+ assert.equal(f.mapTitle.hidden,false);
+ f.fields.map_title.value='';f.update();assert.equal(f.mapTitle.textContent,'');assert.equal(f.mapTitle.hidden,true);
 });
 test('empty blocks stay hidden, filling and clearing video and address updates visibility',()=>{
  const f=setup();for(const node of Object.values(f.wrappers))assert.equal(node.hidden,true);

@@ -73,7 +73,7 @@ class ClientContentTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual(form.content['map'], {'address':data['map_address'], 'latitude':55.757, 'longitude':37.615})
 
-    def test_custom_map_heading_saves_and_renders_with_default_for_old_cards(self):
+    def test_custom_map_heading_saves_and_empty_title_shows_only_icon(self):
         from django.template.loader import render_to_string
         response = self.client.post(f'/app/cards/{self.card.pk}/edit', self.form_data(
             map_address='Москва, Тверская 1', map_title='Наш офис'))
@@ -81,13 +81,15 @@ class ClientContentTests(TestCase):
         self.card.refresh_from_db()
         self.assertEqual(self.card.draft['map']['title'], 'Наш офис')
         html = render_to_string('cards/media_blocks.html', {'block':'map', 'content':self.card.draft})
-        self.assertIn('<h2 data-map-title>Наш офис</h2>', html)
+        self.assertIn('>Наш офис</span>', html)
         response = self.client.post(f'/app/cards/{self.card.pk}/edit', self.form_data(
             map_address='Москва, Тверская 1', map_title=''))
         self.assertEqual(response.status_code, 303)
         self.card.refresh_from_db()
         html = render_to_string('cards/media_blocks.html', {'block':'map', 'content':self.card.draft})
-        self.assertIn('<h2 data-map-title>Как нас найти</h2>', html)
+        self.assertIn('data-map-title hidden', html)
+        self.assertIn('class="card-map-icon"', html)
+        self.assertNotIn('Как нас найти', html)
 
     def test_empty_blocks_omitted_from_public_design(self):
         self.layout();publish_card(self.user,self.card.pk,self.card.draft_version)

@@ -51,7 +51,7 @@
     for(const [index,item] of items.entries()){
       const url=href(item,card.dataset.localFileUrl||'');if(!url)continue;
       const a=document.createElement('a'),img=document.createElement('img'),label=document.createElement('span');
-      a.className='builder-contact-button';a.dataset.layoutButton=String(index);a.href=url;img.src=base+icon(item.kind)+'.svg';img.width=28;img.height=28;img.alt='';label.textContent=item.label;
+      a.className='builder-contact-button';a.dataset.layoutButton=String(index);a.href=url;img.src=base+icon(item.kind)+'.svg';img.width=28;img.height=28;img.alt='';label.textContent=item.label;label.hidden=!item.label;a.setAttribute('aria-label',item.label||item.kind);
       if(!url.startsWith('tel:')&&!url.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}
       if(item.kind==='file')a.download='';a.append(img,label);target.append(a);
     }

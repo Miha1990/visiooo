@@ -40,12 +40,11 @@ if (form) {
     const add = (label, href, detail, external = false, role = 'link') => {
       const anchor = document.createElement('a');
       anchor.textContent = label;
-      if (designed) {
-        const img = document.createElement('img');
-        img.src = designIcons[role]; img.alt = ''; img.className = 'design-contact-icon'; img.width = 24; img.height = 24;
-        anchor.prepend(img);
-      }
+      const img = document.createElement('img');
+      img.src = designIcons[role] || new URL('icons/'+role+'.svg',document.querySelector('script[src*="/app.js"]').src).href; img.alt = ''; img.className = 'design-contact-icon'; img.width = 24; img.height = 24;
+      anchor.prepend(img);
       anchor.href = href;
+      anchor.setAttribute('aria-label',label||role);
       if (detail) {
         const span = document.createElement('span');
         span.textContent = detail;
@@ -58,8 +57,8 @@ if (form) {
     if (/^[78][0-9]{10}$/.test(phone)) phone = '+7' + phone.slice(1);
     const email = form.elements.namedItem('email').value.trim();
     const phoneLabel = form.elements.namedItem('phone_label'), emailLabel = form.elements.namedItem('email_label');
-    if (/^\+[1-9][0-9]{7,14}$/.test(phone)) add(phoneLabel?.value.trim() || card.dataset.phoneLabel || 'Позвонить', `tel:${phone}`, phoneLabel ? '' : phone, false, 'phone');
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) add(emailLabel?.value.trim() || card.dataset.emailLabel || 'Написать', `mailto:${email}`, emailLabel ? '' : email, false, 'email');
+    if (/^\+[1-9][0-9]{7,14}$/.test(phone)) add(phoneLabel ? phoneLabel.value.trim() : card.dataset.phoneLabel || 'Позвонить', `tel:${phone}`, '', false, 'phone');
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) add(emailLabel ? emailLabel.value.trim() : card.dataset.emailLabel || 'Написать', `mailto:${email}`, '', false, 'email');
     const linkRows = [...form.querySelectorAll('[data-link-row]')];
     const lines = linkRows.length ? linkRows.map(row => `${row.querySelector('[data-link-label]').value} | ${row.querySelector('[data-link-url]').value}`) : (form.elements.namedItem('links')?.value || '').split('\n');
     for (const line of lines.filter(line => line.trim()).slice(0, 10)) {
@@ -67,7 +66,7 @@ if (form) {
       if (divider === -1) continue;
       const label = line.slice(0, divider).trim();
       const url = httpUrl(line.slice(divider + 1));
-      if (label && url) add(label, url, '', true);
+      if (url) add(label, url, '', true);
     }
   };
   for (const key of ['phone', 'email', 'phone_label', 'email_label', 'website', 'links', 'button_items']) form.elements.namedItem(key)?.addEventListener('input', updateActions);

@@ -50,3 +50,5 @@
 .video-track[data-video-multiple=true] .video-slide[data-video-aspect="9/16"] .card-embed{aspect-ratio:9/16;width:min(100%,calc(var(--video-player-height,320px)*9/16))}
 .video-player-sizing{display:grid;gap:8px;margin-bottom:16px}.video-player-sizing input[type=range]{width:100%;min-height:44px;padding:0;accent-color:var(--accent,#315948)}.video-player-sizing output{font-size:14px;font-variant-numeric:tabular-nums}
 .video-editor-row{border:1px solid #dfe2e4;border-radius:12px;padding:14px;margin-bottom:16px;min-width:0}.video-editor-row input{max-width:100%;box-sizing:border-box}.video-editor-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.video-editor-actions button{min-width:44px;min-height:44px}
+.card-media-block .card-map-heading{display:flex;align-items:center;gap:8px}.card-map-icon{flex:none;width:24px;height:24px}.card-map-heading [hidden]{display:none!important}
+.contact-actions a>span:empty,.builder-contact-button>span:empty,.daisy-center-label:empty,.daisy-petal>span:empty,[data-design-label]:empty{display:none}.contact-actions a[aria-label]>img{flex-shrink:0}.builder-contact-button [hidden]{display:none!important}

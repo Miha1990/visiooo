@@ -26,9 +26,9 @@
     {% include 'cards/save_contact.html' %}
     {% if content.buttonLayout == 'tiles' %}{% include 'cards/button_tiles.html' %}{% else %}
     {% if preview or content.phone or content.email or content.links %}<div class="contact-actions" data-content-block="contacts" {% if not content.phone and not content.email and not content.links %}hidden{% endif %}>
-      {% if content.phone %}<a href="tel:{{ content.phone }}">{{ content.phoneLabel|default:'Позвонить' }}{% if not content.phoneLabel %}<span>{{ content.phone }}</span>{% endif %}</a>{% endif %}
-      {% if content.email %}<a href="mailto:{{ content.email }}">{{ content.emailLabel|default:'Написать' }}{% if not content.emailLabel %}<span>{{ content.email }}</span>{% endif %}</a>{% endif %}
-      {% for link in content.links %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.label }}</a>{% endfor %}
+      {% if content.phone %}{% contact_label content 'phone' as phone_label %}<a href="tel:{{ content.phone }}" aria-label="{{ phone_label|default:'Телефон' }}"><img src="{% static 'icons/phone.svg' %}" width="24" height="24" alt="">{% if phone_label %}<span>{{ phone_label }}</span>{% endif %}</a>{% endif %}
+      {% if content.email %}{% contact_label content 'email' as email_label %}<a href="mailto:{{ content.email }}" aria-label="{{ email_label|default:'Электронная почта' }}"><img src="{% static 'icons/email.svg' %}" width="24" height="24" alt="">{% if email_label %}<span>{{ email_label }}</span>{% endif %}</a>{% endif %}
+      {% for link in content.links %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label|default:'Ссылка' }}">{% if link.label %}{{ link.label }}{% else %}<img src="{% static 'icons/link.svg' %}" width="24" height="24" alt="">{% endif %}</a>{% endfor %}
     </div>
     {% endif %}{% with networks=content|social_links %}
     <section class="social-section" aria-label="Соцсети и сайт" {% if not networks %}hidden{% endif %}>

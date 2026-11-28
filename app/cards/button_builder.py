@@ -97,7 +97,7 @@ def clean_buttons(value):
             raise ValidationError('Недопустимый тип кнопки.')
         if not isinstance(item['label'], str) or not isinstance(item['value'], str):
             raise ValidationError('Укажите название и адрес кнопки.')
-        kind = item['kind']; label = item['label'].strip() or TYPES[kind]['label']; target = item['value'].strip()
+        kind = item['kind']; label = item['label'].strip(); target = item['value'].strip()
         if re.search(r'[\x00-\x1f\x7f]',label): raise ValidationError('Название не должно содержать управляющие символы.')
         extension = item.get('extension','')
         if not isinstance(extension,str) or (extension and (kind not in ('phone','other_phone') or not re.fullmatch(r'[0-9]{1,8}',extension))):
@@ -119,11 +119,11 @@ def initial_buttons(content):
     result = []
     design = content.get('design', {})
     for kind in ('phone','email'):
-        if content.get(kind): result.append({'kind':kind,'label':content.get(kind+'Label') or design.get(kind+'Label') or TYPES[kind]['label'],'value':content[kind]})
+        if content.get(kind): result.append({'kind':kind,'label':content.get(kind+'Label', design.get(kind+'Label', TYPES[kind]['label'])),'value':content[kind]})
     result += [{'kind':'link','label':link['label'],'value':link['url']} for link in content.get('links', [])]
     result += [{'kind':kind,'label':TYPES[kind]['label'],'value':url} for kind,url in content.get('socials', {}).items() if kind in TYPES]
     if content.get('website'): result.append({'kind':'website','label':'Сайт','value':content['website']})
-    if content.get('document', {}).get('assetId'): result.append({'kind':'file','label':content['document'].get('label') or 'Скачать файл','value':''})
+    if content.get('document', {}).get('assetId'): result.append({'kind':'file','label':content['document'].get('label', 'Скачать файл'),'value':''})
     return result
 
 

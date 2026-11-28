@@ -19,7 +19,7 @@
 {% elif block == 'map' %}
 {% address_map content as map_url %}
 <section class="card-media-block" data-map-block>
-  <h2 data-map-title>{{ content.map.title|default:'Как нас найти' }}</h2><p data-map-address>{{ content.map.address|default:'Укажите адрес' }}</p>
+  <h2 class="card-map-heading"><svg class="card-map-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" role="img" aria-label="Адрес"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span data-map-title {% if not content.map.title %}hidden{% endif %}>{{ content.map.title|default:'' }}</span></h2><p data-map-address>{{ content.map.address|default:'Укажите адрес' }}</p>
   {% include 'cards/embed.html' with embed_url=map_url embed_title='Карта с адресом' empty_label='Укажите адрес для карты' %}
 </section>
 {% endif %}

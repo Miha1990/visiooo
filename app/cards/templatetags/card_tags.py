@@ -49,8 +49,13 @@ def button_items(context, items):
         else: href = value
         if href:
             result.append({**item, 'index':index, 'href':href, 'icon':static('icons/'+TYPES[kind]['icon']+'.svg'),
-                           'external':external, 'download':kind == 'file'})
+                           'external':external, 'download':kind == 'file', 'accessible_label':item['label'] or TYPES[kind]['label']})
     return result
+
+
+@register.simple_tag
+def contact_label(content, kind):
+    return content.get(kind+'Label', content.get('design', {}).get(kind+'Label', {'phone':'Позвонить','email':'Написать'}[kind]))
 
 
 @register.simple_tag

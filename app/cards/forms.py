@@ -54,12 +54,12 @@ class CardForm(forms.Form):
     company = forms.CharField(label='Компания', max_length=160, required=False)
     bio = forms.CharField(label='О себе', max_length=1000, required=False, widget=forms.Textarea(attrs={'rows': 4}))
     phone_label = forms.CharField(label='Текст на кнопке', max_length=80, required=False,
-        help_text='Например: «Позвонить» или «89289091817». Посетитель увидит только этот текст.')
+        help_text='Например: «Позвонить» или «89289091817». Пустая подпись — только иконка.')
     phone = forms.CharField(label='Номер телефона', required=False, max_length=40,
         widget=forms.TextInput(attrs={'type':'tel','inputmode':'tel','autocomplete':'tel','placeholder':'89289091817'}),
         help_text='Номер для звонка. Можно указать 8 (928) 909-18-17 или +7 928 909-18-17. Пустой номер скрывает кнопку.')
     email_label = forms.CharField(label='Текст на кнопке', max_length=80, required=False,
-        help_text='Например: «Написать письмо». Адрес почты на кнопке не показывается.')
+        help_text='Например: «Написать письмо». Пустая подпись — только иконка.')
     email = forms.EmailField(label='Адрес электронной почты', required=False, max_length=254,
         help_text='На этот адрес откроется письмо. Пустой адрес скрывает кнопку.')
     website = WebLinkField(label='Сайт', required=False, max_length=2048,
@@ -78,7 +78,7 @@ class CardForm(forms.Form):
         help_text='Для ВК: «Поделиться → Экспортировать», адрес src с hash. Для Dailymotion: адрес src с Player ID из кода встраивания. Без HTML.')
     pdf_label = forms.CharField(label='Название кнопки PDF', required=False, max_length=100)
     map_title = forms.CharField(label='Название блока', required=False, max_length=100,
-        widget=forms.TextInput(attrs={'placeholder':'Как нас найти'}), help_text='Например: «Наш офис» или «Ждём вас здесь». Если оставить пустым — «Как нас найти».')
+        widget=forms.TextInput(attrs={'placeholder':'Например: Наш офис'}), help_text='Если оставить пустым, вместо названия будет только иконка адреса.')
     map_address = forms.CharField(label='Адрес', required=False, max_length=300,
         widget=forms.TextInput(attrs={'placeholder':'Город, улица, дом', 'autocomplete':'street-address'}),
         help_text='Начните вводить город, улицу и дом, выберите подсказку или поставьте точку на карте. Пустой адрес скрывает карту.')
@@ -294,7 +294,7 @@ class CardForm(forms.Form):
                 content[key] = data[key]
         for key, fallback in [('phone', 'Позвонить'), ('email', 'Написать')]:
             if data.get(key) or data.get(key+'_label'):
-                content[key+'Label'] = data.get(key+'_label') or (self.design or {}).get(key+'Label') or fallback
+                content[key+'Label'] = data.get(key+'_label', '')
         try:
             if self.data.get('builder_mode') == 'tiles':
                 from .button_builder import clean_buttons, apply_buttons
@@ -332,7 +332,7 @@ class CardForm(forms.Form):
         from .button_builder import initial_buttons
         initial['button_items'] = json.dumps(initial_buttons(card.draft), ensure_ascii=False)
         for key, fallback in [('phone', 'Позвонить'), ('email', 'Написать')]:
-            initial[key+'_label'] = card.draft.get(key+'Label') or card.draft.get('design', {}).get(key+'Label') or fallback
+            initial[key+'_label'] = card.draft.get(key+'Label', card.draft.get('design', {}).get(key+'Label', fallback))
         initial['links'] = '\n'.join(f'{link["label"]} | {link["url"]}' for link in card.draft['links'])
         initial.update({f'social_{key}': url for key, url in card.draft.get('socials', {}).items()})
         initial.update(video_url=first_video.get('url',''), video_title=first_video.get('title',''),

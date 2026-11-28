@@ -40,15 +40,15 @@
   }
   function small(text,parent=inspector){parent.append(element('small',{},text));}
   function action(role,label,href,detail='',external=false){
-    const anchor=element('a',{href,'aria-label':label});
+    const anchor=element('a',{href,'aria-label':label||roles[role]||'Ссылка'});
     if(external){anchor.target='_blank';anchor.rel='noopener noreferrer';}
     anchor.append(element('img',{src:iconUrl(role),alt:'',class:'design-contact-icon','data-design-icon':role,width:24,height:24}),element('span',{},label));
-    if(detail)anchor.append(element('span',{class:'contact-detail'},detail));return anchor;
+    if(label&&detail)anchor.append(element('span',{class:'contact-detail'},detail));return anchor;
   }
   function renderContacts(){
     const actions=card.querySelector('.contact-actions');actions.replaceChildren();
-    if(content.phone)actions.append(action('phone',design.phoneLabel,`tel:${content.phone}`,content.phone));
-    if(content.email)actions.append(action('email',design.emailLabel,`mailto:${content.email}`,content.email));
+    if(content.phone)actions.append(action('phone',content.phoneLabel??design.phoneLabel,`tel:${content.phone}`));
+    if(content.email)actions.append(action('email',content.emailLabel??design.emailLabel,`mailto:${content.email}`));
     for(const link of content.links)actions.append(action('link',link.label,safeUrl(link.url),'',true));
     const links=card.querySelector('.social-links');links.replaceChildren();
     for(const [role,label]of Object.entries(roles)){
@@ -83,7 +83,7 @@
       window.CardVideos.render(videoNode,content.videos||(content.video?.url?[content.video]:[]));
     }
     const mapNode=card.querySelector('[data-map-block]');
-    if(mapNode){mapNode.querySelector('[data-map-title]').textContent=location.title||'Как нас найти';mapNode.querySelector('[data-map-address]').textContent=location.address||'Укажите адрес';setEmbed(mapNode.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
+    if(mapNode){const title=mapNode.querySelector('[data-map-title]');title.textContent=(location.title||'').trim();title.hidden=!title.textContent;mapNode.querySelector('[data-map-address]').textContent=location.address||'Укажите адрес';setEmbed(mapNode.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
     const docNode=card.querySelector('[data-document-block]');
     if(docNode){const link=docNode.querySelector('[data-document-link]');if(data.samplePdfUrl)link.href=data.samplePdfUrl;if(doc.assetId&&urls.has(doc.assetId))link.href=urls.get(doc.assetId);link.hidden=!doc.assetId&&!data.samplePdfUrl;link.textContent=doc.label||'Скачать прайс-лист (PDF)';docNode.querySelector('[data-document-empty]').hidden=Boolean(doc.assetId||data.samplePdfUrl);}
   }
@@ -199,7 +199,7 @@
       if(!data.template)for(const [role,label]of Object.entries(roles).filter(([key])=>!['save','phone','email','link'].includes(key)))control(`Ссылка: ${label}`,role==='website'?content.website||'':content.socials?.[role]||'',value=>{if(role==='website')content.website=value;else{content.socials??={};if(value)content.socials[role]=value;else delete content.socials[role];}renderContacts();},{type:'url'});
     }
     if(selected==='contacts'){
-      control('Подпись звонка',design.phoneLabel,value=>design.phoneLabel=value);control('Подпись письма',design.emailLabel,value=>design.emailLabel=value);
+      control('Подпись звонка',content.phoneLabel??design.phoneLabel,value=>{design.phoneLabel=value;if(!data.template)content.phoneLabel=value;});control('Подпись письма',content.emailLabel??design.emailLabel,value=>{design.emailLabel=value;if(!data.template)content.emailLabel=value;});
       if(!data.template){
         for(const [key,label]of [['phone','Телефон'],['email','Электронная почта']])control(label,content[key]||'',value=>{content[key]=value;renderContacts();});
         content.links.forEach((link,i)=>{control(`Кнопка ${i+1}: название`,link.label,value=>{link.label=value;renderContacts();});control('Адрес ссылки',link.url,value=>{link.url=value;renderContacts();},{type:'url'});button('Убрать эту ссылку',()=>{checkpoint();content.links.splice(i,1);dirty=true;renderContacts();apply();inspectorContent();});});
@@ -230,7 +230,8 @@
     }
     if(selected==='map'&&!data.template){
       content.map??={};
-      const mapTitle=control('Название блока',content.map.title||'',value=>{content.map.title=value;});mapTitle.maxLength=100;mapTitle.placeholder='Как нас найти';
+      const mapTitle=control('Название блока',content.map.title||'',value=>{content.map.title=value.trim();});mapTitle.maxLength=100;mapTitle.placeholder='Например: Наш офис';
+      small('Пустое название — только иконка адреса.');
       const address=control('Полный адрес',content.map.address||'',value=>{content.map.address=value;delete content.map.latitude;delete content.map.longitude;});
       address.placeholder='Город, улица, дом';address.autocomplete='street-address';
       small('Начните вводить адрес, выберите подсказку или поставьте точку на карте.');

@@ -14,6 +14,33 @@ from tests.test_images import photo
 class ButtonBuilderTests(TestCase):
     setUp = fixtures.VisualEditorTests.setUp
 
+    def test_empty_titles_for_every_button_kind_save_publish_and_remain_empty(self):
+        import re
+        from cards.button_builder import TYPES, SOCIAL_INPUTS
+        buttons = []
+        for kind in TYPES:
+            target = '+79289091817' if kind in ('phone','other_phone','whatsapp') else 'person@example.test' if kind == 'email' else 'https://example.com/file.pdf' if kind == 'file' else 'https://example.com/page'
+            rules = SOCIAL_INPUTS.get(kind, {})
+            if rules.get('prefix'): target = rules['prefix'] + 'person'
+            elif rules.get('hosts'): target = 'https://' + rules['hosts'][0] + '/person'
+            buttons.append({'kind':kind, 'label':'   ', 'value':target})
+        data = self.payload(buttons)
+        data['daisy_data'] = json.dumps({'label':'', 'items':buttons[:3]})
+        self.assertEqual(self.client.post(f'/app/cards/{self.card.pk}/edit', data).status_code, 303)
+        self.card.refresh_from_db()
+        self.assertTrue(all(item['label'] == '' for item in self.card.draft['buttons']))
+        self.assertEqual(self.card.draft['daisy']['label'], '')
+        initial = json.loads(CardForm.for_card(self.card)['button_items'].value())
+        self.assertTrue(all(item['label'] == '' for item in initial))
+        publish_card(self.user,self.card.pk,self.card.draft_version)
+        html = Client().get(f'/c/{self.card.public_id}').content.decode()
+        anchors = re.findall(r'<a class="builder-contact-button".*?</a>', html, re.S)
+        self.assertEqual(len(anchors), len(buttons))
+        for anchor in anchors:
+            self.assertIn('<img ', anchor)
+            self.assertIn('aria-label="', anchor)
+            self.assertNotIn('<span', anchor)
+
     def payload(self, buttons):
         form = CardForm.for_card(self.card)
         data = {name:form[name].value() or '' for name in form.fields}
@@ -76,6 +103,24 @@ class ButtonBuilderTests(TestCase):
         response=self.client.get(f'/app/cards/{self.card.pk}/edit')
         self.assertContains(response,'card-builder.js');self.assertContains(response,'builder-options')
         self.card.refresh_from_db();self.assertNotIn('buttonLayout',self.card.draft)
+
+    def test_empty_legacy_phone_and_email_titles_do_not_return_on_reopen(self):
+        from django.template.loader import render_to_string
+        form=CardForm.for_card(self.card)
+        data={name:form[name].value() or '' for name in form.fields}
+        data.update(phone='+79289091817',phone_label='',email='person@example.test',email_label='')
+        self.assertEqual(self.client.post(f'/app/cards/{self.card.pk}/edit',data).status_code,303)
+        self.card.refresh_from_db()
+        reopened=CardForm.for_card(self.card)
+        for kind in ('phone','email'):
+            self.assertEqual(reopened[kind+'_label'].value(),'')
+            self.assertEqual(initial_buttons(self.card.draft)[0 if kind=='phone' else 1]['label'],'')
+        for designed in (False,True):
+            content={**self.card.draft}
+            if designed: content['design']=deepcopy(DEFAULT)
+            html=render_to_string('cards/fragment.html',{'content':content,'card':self.card,'preview':True})
+            self.assertNotIn('class="contact-detail"',html)
+            self.assertIn('aria-label="Телефон"',html)
 
     def test_background_control_and_customer_background_layer_are_removed(self):
         response=self.client.get(f'/app/cards/{self.card.pk}/edit')

@@ -30,9 +30,9 @@
 {% elif block == 'contacts' %}
     {% if content.buttonLayout == 'tiles' %}{% include 'cards/button_tiles.html' %}{% else %}
     <div class="contact-actions">
-      {% if content.phone %}<a href="tel:{{ content.phone }}"><img class="design-contact-icon" data-design-icon="phone" src="{% design_icon content.design 'phone' %}" width="24" height="24" alt=""><span data-design-label="phoneLabel">{{ content.phoneLabel|default:content.design.phoneLabel }}</span>{% if not content.phoneLabel %}<span class="contact-detail">{{ content.phone }}</span>{% endif %}</a>{% endif %}
-      {% if content.email %}<a href="mailto:{{ content.email }}"><img class="design-contact-icon" data-design-icon="email" src="{% design_icon content.design 'email' %}" width="24" height="24" alt=""><span data-design-label="emailLabel">{{ content.emailLabel|default:content.design.emailLabel }}</span>{% if not content.emailLabel %}<span class="contact-detail">{{ content.email }}</span>{% endif %}</a>{% endif %}
-      {% for link in content.links %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer"><img class="design-contact-icon" data-design-icon="link" src="{% design_icon content.design 'link' %}" width="24" height="24" alt=""><span>{{ link.label }}</span></a>{% endfor %}
+      {% if content.phone %}{% contact_label content 'phone' as phone_label %}<a href="tel:{{ content.phone }}" aria-label="{{ phone_label|default:'Телефон' }}"><img class="design-contact-icon" data-design-icon="phone" src="{% design_icon content.design 'phone' %}" width="24" height="24" alt=""><span data-design-label="phoneLabel">{{ phone_label }}</span></a>{% endif %}
+      {% if content.email %}{% contact_label content 'email' as email_label %}<a href="mailto:{{ content.email }}" aria-label="{{ email_label|default:'Электронная почта' }}"><img class="design-contact-icon" data-design-icon="email" src="{% design_icon content.design 'email' %}" width="24" height="24" alt=""><span data-design-label="emailLabel">{{ email_label }}</span></a>{% endif %}
+      {% for link in content.links %}<a href="{{ link.url }}" aria-label="{{ link.label|default:'Ссылка' }}" target="_blank" rel="noopener noreferrer"><img class="design-contact-icon" data-design-icon="link" src="{% design_icon content.design 'link' %}" width="24" height="24" alt=""><span>{{ link.label }}</span></a>{% endfor %}
     </div>
     {% endif %}
 {% elif block == 'socials' %}

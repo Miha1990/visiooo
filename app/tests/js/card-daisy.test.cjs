@@ -28,3 +28,11 @@ test('center keeps its contact icon when the caption changes and opens the socia
   toggle.handlers.click();assert.equal(daisy.dataset.open,'true');assert.equal(toggle.attrs['aria-expanded'],'true');assert.equal(petals.children[0].tabIndex,0);
   toggle.handlers.click();assert.equal(daisy.dataset.open,'false');assert.equal(petals.children[0].tabIndex,-1);
 });
+test('empty daisy caption keeps only the icon and an accessible name',()=>{
+  const {card,toggle,petals,layout}=fixture();
+  layout.setDaisy(card,{label:'',items:[{kind:'email',label:'',value:'test@example.test'}]});
+  assert.equal(toggle.querySelector('.daisy-center-label').textContent,'');
+  assert.equal(toggle.querySelector('.daisy-center-label').hidden,true);
+  assert.equal(toggle.querySelectorAll('.daisy-center-icon').length,1);
+  assert.ok(toggle.attrs['aria-label']);assert.ok(petals.children[0].attrs['aria-label']);
+});

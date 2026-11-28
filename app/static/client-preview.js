@@ -23,7 +23,7 @@
     }
     for(const key of ['phone','email']){
       const example=document.querySelector(`[data-button-example="${key}"]`);
-      if(example)example.textContent=value(key+'_label')||card.dataset[key+'Label']||(key==='phone'?'Позвонить':'Написать');
+      if(example)example.textContent=value(key+'_label');
     }
     for(const key of ['title','company','bio']){const node=card.querySelector(`[data-preview="${key}"]`);if(node)node.hidden=!node.textContent.trim();}
     visibility('bio',Boolean(value('bio')));
@@ -42,7 +42,7 @@
       if(value('map_latitude')&&value('map_longitude')){location.latitude=Number(value('map_latitude'));location.longitude=Number(value('map_longitude'));}
       visibility('map',Boolean(address));
       const section=card.querySelector('[data-map-block]');
-      if(section){section.querySelector('[data-map-title]').textContent=value('map_title')||'Как нас найти';section.querySelector('[data-map-address]').textContent=address;embed(section.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
+      if(section){const title=section.querySelector('[data-map-title]');title.textContent=value('map_title');title.hidden=!title.textContent;section.querySelector('[data-map-address]').textContent=address;embed(section.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
     }
     const pdf=card.querySelector('[data-document-link]');
     visibility('document',card.dataset.buttonLayout!=='tiles'&&Boolean(pdf?.getAttribute('href')));
