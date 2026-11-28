@@ -77,9 +77,11 @@ class CardForm(forms.Form):
     video_player = WebLinkField(label='Ссылка плеера (при необходимости)', required=False, max_length=2048, assume_scheme='https',
         help_text='Для ВК: «Поделиться → Экспортировать», адрес src с hash. Для Dailymotion: адрес src с Player ID из кода встраивания. Без HTML.')
     pdf_label = forms.CharField(label='Название кнопки PDF', required=False, max_length=100)
-    map_address = forms.CharField(label='Адрес', required=False, max_length=300, help_text='Город, улица и дом. Пустой адрес скрывает карту.')
-    map_latitude = forms.FloatField(label='Широта (необязательно)', required=False, min_value=-90, max_value=90)
-    map_longitude = forms.FloatField(label='Долгота (необязательно)', required=False, min_value=-180, max_value=180)
+    map_address = forms.CharField(label='Адрес', required=False, max_length=300,
+        widget=forms.TextInput(attrs={'placeholder':'Город, улица, дом', 'autocomplete':'street-address'}),
+        help_text='Введите полный адрес и нажмите «Показать место на карте». Если место найдено неверно, уточните город, улицу и номер дома. Пустой адрес скрывает карту.')
+    map_latitude = forms.FloatField(required=False, min_value=-90, max_value=90, widget=forms.HiddenInput)
+    map_longitude = forms.FloatField(required=False, min_value=-180, max_value=180, widget=forms.HiddenInput)
 
     def __init__(self, *args, card=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -268,8 +270,10 @@ class CardForm(forms.Form):
             content.pop('map', None)
             if data.get('map_address'):
                 content['map'] = {'address':data['map_address']}
-                for key in ('latitude','longitude'):
-                    if data.get('map_'+key) is not None: content['map'][key] = data['map_'+key]
+                previous_address = self.card.draft.get('map', {}).get('address', '') if self.card else ''
+                if data['map_address'] == previous_address:
+                    for key in ('latitude','longitude'):
+                        if data.get('map_'+key) is not None: content['map'][key] = data['map_'+key]
         if data.get('template') == 'design' and self.design:
             content['design'] = deepcopy(self.design)
             data['template'] = self.card.draft['template']

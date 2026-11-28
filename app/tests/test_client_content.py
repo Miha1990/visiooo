@@ -52,6 +52,23 @@ class ClientContentTests(TestCase):
         self.assertEqual(self.card.draft['map']['address'],'Ростов-на-Дону, Зорге 27')
         self.assertEqual(self.card.draft['document']['label'],'Скачать прайс')
 
+    def test_address_edit_keeps_existing_point_until_address_changes(self):
+        place = {'address':'Ростов-на-Дону, Зорге 27', 'latitude':47.2, 'longitude':39.7}
+        save_card(self.user, self.card.pk, self.card.draft_version, {**self.card.draft, 'map':place})
+        self.card.refresh_from_db()
+        response = self.client.get(f'/app/cards/{self.card.pk}/edit')
+        self.assertNotContains(response, 'Широта')
+        self.assertNotContains(response, 'Долгота')
+        self.assertContains(response, 'card-map-editor.js')
+        data = self.form_data(map_address=place['address'], map_latitude=47.2, map_longitude=39.7)
+        form = CardForm(data, card=self.card)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.content['map'], place)
+        data['map_address'] = 'Москва, Тверская 1'
+        form = CardForm(data, card=self.card)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.content['map'], {'address':data['map_address']})
+
     def test_empty_blocks_omitted_from_public_design(self):
         self.layout();publish_card(self.user,self.card.pk,self.card.draft_version)
         response=Client().get(f'/c/{self.card.public_id}')

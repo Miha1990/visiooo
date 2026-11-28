@@ -230,13 +230,10 @@
     }
     if(selected==='map'&&!data.template){
       content.map??={};
-      control('Полный адрес',content.map.address||'',value=>{content.map.address=value;delete content.map.latitude;delete content.map.longitude;});
-      small('Введите город, улицу и дом. Проверьте найденную точку в предпросмотре. При неоднозначном адресе уточните обе координаты с Яндекс Карт.');
-      for(const [key,label,min,max]of [['latitude','Широта',-90,90],['longitude','Долгота',-180,180]]){
-        const input=control(label,content.map[key]??'',value=>content.map[key]=clamp(value,min,max),{type:'number',min,max,step:.000001});
-        input.addEventListener('input',()=>{if(input.value===''){delete content.map[key];apply();}});
-      }
-      button('Использовать поиск по адресу',()=>{checkpoint();delete content.map.latitude;delete content.map.longitude;dirty=true;apply();inspectorContent();});
+      const address=control('Полный адрес',content.map.address||'',value=>{content.map.address=value;delete content.map.latitude;delete content.map.longitude;});
+      address.placeholder='Город, улица, дом';address.autocomplete='street-address';
+      small('Введите город, улицу и дом, затем проверьте место на карте.');
+      window.CardMapEditor.mount(address,inspector,()=>content.map);
     }
     if(selected==='carousel'){
       control('Заголовок галереи',design.carousel.title||'',value=>{design.carousel.title=value;renderGallery();});
