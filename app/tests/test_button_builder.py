@@ -106,14 +106,15 @@ class ButtonBuilderTests(TestCase):
 
     def test_icon_size_saves_and_publishes_without_losing_caption_or_link(self):
         data=self.payload([{'kind':'telegram','label':'Напишите мне','value':'t.me/person'}])
-        data['layout_data']=json.dumps({'buttons':{'0':{'shape':'icon','height':28}}})
+        data['layout_data']=json.dumps({'buttons':{'0':{'shape':'icon','height':16,'iconSize':16}}})
         self.assertEqual(self.client.post(f'/app/cards/{self.card.pk}/edit',data).status_code,303)
         self.card.refresh_from_db()
-        self.assertEqual(self.card.draft['layout']['buttons']['0'],{'shape':'icon','height':28})
+        self.assertEqual(self.card.draft['layout']['buttons']['0'],{'shape':'icon','height':16,'iconSize':16})
         self.assertEqual(self.card.draft['buttons'][0]['label'],'Напишите мне')
         publish_card(self.user,self.card.pk,self.card.draft_version)
         self.card.refresh_from_db()
         self.assertEqual(self.card.published_revision.content['layout']['buttons']['0']['shape'],'icon')
+        self.assertEqual(self.card.published_revision.content['layout']['buttons']['0']['iconSize'],16)
         response=Client().get(f'/c/{self.card.public_id}')
         self.assertContains(response,'href="https://t.me/person"')
         self.assertContains(response,'aria-label="Напишите мне"')

@@ -209,7 +209,7 @@
         "title": {"type": "string", "maxLength": 100}
       }
     },
-    "size":{"type":"object","additionalProperties":false,"properties":{"width":{"enum":[25,33,50,66,75,100]},"height":{"type":"integer","minimum":0,"maximum":720},"radius":{"type":"integer","minimum":0,"maximum":180},"shape":{"enum":["auto","square","circle","icon"]}}},
+    "size":{"type":"object","additionalProperties":false,"properties":{"width":{"enum":[25,33,50,66,75,100]},"height":{"type":"integer","minimum":0,"maximum":720},"iconSize":{"type":"integer","minimum":16,"maximum":64},"radius":{"type":"integer","minimum":0,"maximum":180},"shape":{"enum":["auto","square","circle","icon"]}}},
     "socialUrl": {
       "type": "string",
       "format": "uri",

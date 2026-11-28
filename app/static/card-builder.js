@@ -76,6 +76,11 @@
   targetRow.append(prefix,target);extensionBox.append(node('label',{for:extension.id},'Добавочный номер'),extension);
   edit.append(node('label',{for:caption.id},'Название кнопки'),caption,targetLabel,targetRow,targetHint,extensionBox,error);
   caption.insertAdjacentElement('afterend',node('p',{class:'helptext'},'Оставьте название пустым, чтобы показывать только иконку.'));
+  const sizePanel=node('fieldset',{class:'builder-button-sizing'}),compact=node('input',{type:'checkbox',id:'builder-button-compact'}),iconSize=node('input',{type:'range',min:16,max:64,step:1,value:28,id:'builder-button-icon-size'}),sizeValue=node('output',{for:iconSize.id},'28 px'),compactLabel=node('label',{for:compact.id});
+  compactLabel.append(compact,node('span',{},'Кнопка размером со значок'));
+  sizePanel.append(node('legend',{},'Размер кнопки и значка'),compactLabel,node('label',{for:iconSize.id},'Размер значка'),iconSize,sizeValue,node('p',{class:'helptext'},'В компактном виде остаётся только значок. Название сохраняется и вернётся при увеличении кнопки.'));
+  edit.append(sizePanel);
+  iconSize.addEventListener('input',()=>{sizeValue.textContent=iconSize.value+' px';});
   let editing=-1,kind='link';
   const isPhone=()=>['phone','other_phone','whatsapp'].includes(kind);
   function formatPhone(raw){if(raw.startsWith('+')&&!raw.startsWith('+7'))return raw;let digits=raw.replace(/\D/g,'');if(raw.startsWith('+7')||digits.length>10&&/^[78]/.test(digits))digits=digits.slice(1);digits=digits.slice(0,10);if(!digits)return '';return '+7 ('+digits.slice(0,3)+(digits.length>=3?') ':'')+digits.slice(3,6)+(digits.length>6?'-':'')+digits.slice(6,8)+(digits.length>8?'-':'')+digits.slice(8,10);}
@@ -104,6 +109,12 @@
     const list=activeItems(),limit=editingDaisy?8:30;
     if(editing<0){if(list.length>=limit){error.textContent='Можно добавить до '+limit+' кнопок.';return false;}list.push(item);editing=list.length-1;}
     else list[editing]=item;
+    if(!editingDaisy){
+      const preview=editor.querySelector('.contact-card'),layout=window.CardLayout.get(preview),config={...layout.buttons?.[editing],iconSize:Number(iconSize.value)};
+      if(compact.checked){config.shape='icon';config.height=config.iconSize;delete config.width;}
+      else if(config.shape==='icon'){config.shape='square';config.height=0;config.width=25;}
+      (layout.buttons??={})[editing]=config;field('layout_data').value=JSON.stringify(layout);window.CardLayout.set(preview,layout);
+    }
     persist();return true;
   }
   const fileUpload=button('Загрузить PDF с устройства',()=>{if(commit()){edit.close();openMedia('document');}},'builder-file-upload');edit.append(fileUpload);
@@ -113,6 +124,9 @@
   function editButton(index,newKind){
     editing=index;kind=newKind||activeItems()[index]?.kind;const item=activeItems()[index],sameKind=item?.kind===kind;
     caption.value=sameKind?item.label:types.get(kind).label;target.value=sameKind?item.value:'';error.textContent='';remove.hidden=index<0;
+    sizePanel.hidden=editingDaisy;
+    const currentSize=window.CardLayout.get(editor.querySelector('.contact-card')).buttons?.[index]||{};
+    compact.checked=currentSize.shape==='icon';iconSize.value=currentSize.iconSize||28;sizeValue.textContent=iconSize.value+' px';
     targetLabel.textContent=isPhone()?'Номер телефона':kind==='email'?'Электронная почта':window.CardButtons.inputs[kind]?.prefix?'Имя пользователя':kind==='file'?'URL файла (или загрузите PDF ниже)':'URL';
     target.type=isPhone()?'tel':'text';target.inputMode=isPhone()?'numeric':kind==='email'?'email':window.CardButtons.inputs[kind]?.prefix?'text':'url';target.autocapitalize='none';target.spellcheck=false;
     target.placeholder=isPhone()?'+7 (___) ___-__-__':kind==='email'?'mail@example.ru':window.CardButtons.inputs[kind]?.prefix?'username':'URL';

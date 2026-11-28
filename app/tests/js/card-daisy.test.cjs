@@ -43,4 +43,7 @@ test('a button can shrink to its icon and grow back without retaining a large mi
   layout.resizeButton(size,110,320);
   assert.equal(size.shape,'square');assert.equal(size.width,33);assert.equal(size.height,0);
   layout.resizeButton(size,42,320);assert.equal(size.shape,'icon');
+  assert.equal(size.iconSize,42);
+  layout.resizeButton(size,16,320);assert.equal(size.iconSize,16);assert.equal(size.height,16);
+  layout.resizeButton(size,-10,320);assert.equal(size.iconSize,16);
 });
