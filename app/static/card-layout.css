@@ -23,7 +23,7 @@
 .contact-card.layout-custom [data-layout-block=map] iframe{min-height:var(--size-height,220px)}
 .contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons{grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:8px!important}
 .contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons>.builder-contact-button{grid-column:span var(--button-span,4)!important;min-height:max(44px,var(--size-height,0px))!important;height:auto!important;aspect-ratio:1;border-radius:var(--size-radius,14px)!important;padding:8px!important;font-size:12px!important}
-.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-button.has-custom-size[data-size-shape=auto]{aspect-ratio:auto!important;flex-direction:row!important}
+.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-button.has-custom-size[data-size-shape=auto]{aspect-ratio:auto!important;flex-direction:column!important}
 .contact-card.layout-custom[data-button-layout=tiles] .builder-contact-button[data-size-shape=square],.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-button[data-size-shape=circle]{aspect-ratio:1!important;min-height:44px!important;flex-direction:column!important}
 .contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons>.builder-contact-button[data-size-width="25"]{font-size:10px!important;padding:5px!important;gap:4px!important}.contact-card.layout-custom .builder-contact-button[data-size-width="25"]>img{width:20px;height:20px}
 .contact-card.layout-custom [data-size-shape=circle]{border-radius:50%!important}.contact-card.layout-custom [data-size-shape=square]:not(.builder-contact-button){aspect-ratio:1}
