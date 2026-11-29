@@ -69,15 +69,43 @@
   // Touch listeners let a normal swipe scroll, but keep the held gesture in the editor.
   let gesture=null,suppressClickUntil=0;
   const clearDrop=()=>card.querySelectorAll('.block-drop-target').forEach(el=>el.classList.remove('block-drop-target'));
+  function startContactPreview(g){
+    if(!g.el.hasAttribute('data-layout-button'))return;
+    g.parent=g.el.parentElement;g.placeholder=g.el.cloneNode(false);g.placeholder.removeAttribute('data-layout-button');g.placeholder.removeAttribute('href');g.placeholder.removeAttribute('id');g.placeholder.setAttribute('aria-hidden','true');g.placeholder.setAttribute('tabindex','-1');g.placeholder.classList.remove('size-selected');g.placeholder.classList.add('contact-insert-placeholder');
+    g.parent.insertBefore(g.placeholder,g.el);g.parent.classList.add('contact-drag-preview');
+    g.placeholder.style.setProperty('outline','2px dashed var(--accent,#2457db)','important');g.placeholder.style.setProperty('outline-offset','-2px','important');
+    const parent=g.parent.getBoundingClientRect(),scale=parent.width/Math.max(1,g.parent.offsetWidth||parent.width);
+    g.dragStyles=new Map();
+    for(const [key,value] of Object.entries({position:'absolute',left:(g.rect.left-parent.left)/scale+'px',top:(g.rect.top-parent.top)/scale+'px',width:g.rect.width/scale+'px',height:g.rect.height/scale+'px',margin:'0'})){
+      g.dragStyles.set(key,[g.el.style.getPropertyValue(key),g.el.style.getPropertyPriority(key)]);g.el.style.setProperty(key,value,'important');
+    }
+    g.previewAnimations=new Map();
+  }
+  function previewContact(g,target,after){
+    if(!g.placeholder||!target)return;
+    const before=after?target.nextSibling:target;if(before===g.placeholder)return;
+    const entries=peers(g.el).filter(el=>el!==g.el),positions=new Map(entries.map(el=>[el,el.getBoundingClientRect()]));
+    g.previewAnimations.forEach(animation=>animation.cancel());g.previewAnimations.clear();
+    g.parent.insertBefore(g.placeholder,before);
+    g.spaces?.forEach(marker=>marker.hidden=true);clearDrop();
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+    const scale=card.getBoundingClientRect().width/Math.max(1,card.offsetWidth||card.getBoundingClientRect().width);
+    for(const el of entries){const old=positions.get(el),next=el.getBoundingClientRect(),dx=(old.left-next.left)/scale,dy=(old.top-next.top)/scale;if((Math.abs(dx)>1||Math.abs(dy)>1)&&el.animate)g.previewAnimations.set(el,el.animate([{translate:`${dx}px ${dy}px`},{translate:'0px 0px'}],{duration:160,easing:'cubic-bezier(.2,.8,.2,1)'}));}
+  }
+  function stopContactPreview(g){
+    g.previewAnimations?.forEach(animation=>animation.cancel());g.placeholder?.remove();g.parent?.classList.remove('contact-drag-preview');
+    g.dragStyles?.forEach(([value,priority],key)=>{if(value)g.el.style.setProperty(key,value,priority);else g.el.style.removeProperty(key);});
+  }
   function endGesture(commit=false){
     commit=commit&&Boolean(gesture?.moved);
     if(commit&&gesture?.active)locate(gesture);
-    const g=gesture;if(!g)return;gesture=null;clearTimeout(g.timer);cancelAnimationFrame(g.frame);clearDrop();g.spaces?.forEach(el=>el.remove());g.el.classList.remove('block-moving');g.el.style.removeProperty('translate');card.classList.remove('block-dragging');
+    const g=gesture;if(!g)return;gesture=null;clearTimeout(g.timer);cancelAnimationFrame(g.frame);clearDrop();g.spaces?.forEach(el=>el.remove());stopContactPreview(g);g.el.classList.remove('block-moving');g.el.style.removeProperty('translate');card.classList.remove('block-dragging');
     if(g.active){suppressClickUntil=Date.now()+500;if(commit&&g.target)reorder(g.el,g.target,g.after,g.overlap,g.avatarX);const current=g.key.startsWith('button:')?card.querySelector(`[data-layout-button="${g.key.slice(7)}"]`):card.querySelector(`[data-layout-block="${g.key}"]`);layout.select(card,current);if(!commit||!g.target)status.textContent='Блок выбран. Тяните за края, чтобы изменить размер.';}
   }
   function locate(g){
+    if(g.placeholder){const r=g.placeholder.getBoundingClientRect();if(g.x>=r.left&&g.x<=r.right&&g.y>=r.top&&g.y<=r.bottom)return;}
     clearDrop();
-    const buttons=g.el.hasAttribute('data-layout-button'),entries=peers(g.el).map(element=>({element,rect:element===g.el?{left:g.rect.left,right:g.rect.right,width:g.rect.width,height:g.rect.height,top:g.rect.top+card.getBoundingClientRect().top-g.cardTop,bottom:g.rect.bottom+card.getBoundingClientRect().top-g.cardTop}:element.getBoundingClientRect()}));
+    const buttons=g.el.hasAttribute('data-layout-button'),entries=peers(g.el).map(element=>({element,rect:element===g.el?(g.placeholder?.getBoundingClientRect()||{left:g.rect.left,right:g.rect.right,width:g.rect.width,height:g.rect.height,top:g.rect.top+card.getBoundingClientRect().top-g.cardTop,bottom:g.rect.bottom+card.getBoundingClientRect().top-g.cardTop}):element.getBoundingClientRect()}));
     const spaces=buttons?window.CardEditorDrag.contactSpaces(entries,g.el.parentElement.getBoundingClientRect(),g.rect.width).filter(space=>space.element!==g.el):[];
     const result=window.CardEditorDrag.destination(entries.filter(entry=>entry.element!==g.el),g.x,g.y,buttons,spaces);
     const bounds=card.getBoundingClientRect(),scale=bounds.width/Math.max(1,card.offsetWidth||bounds.width);g.spaces??=[];
@@ -87,6 +115,7 @@
     if(g.target){
       if(g.key==='avatar'&&keyFor(g.target)==='cover'){const r=g.target.getBoundingClientRect(),photo=g.el.querySelector('.contact-avatar:not(.avatar-photo)')||g.el,p=photo.getBoundingClientRect(),h=p.height||88;g.overlap=Math.round(Math.max(10,Math.min(100,(r.bottom-g.y+h/2)/h*100)));g.avatarX=Math.round(Math.max(0,Math.min(100,(g.x-r.left-p.width/2)/Math.max(1,r.width-p.width)*100)));}
       if(!result?.space){g.target.classList.add('block-drop-target');g.target.dataset.dropSide=g.after?'after':'before';}
+      previewContact(g,g.target,g.after);
     }
   }
   function scrollRoot(el){for(let parent=el.parentElement;parent&&parent!==document.body;parent=parent.parentElement){if(parent.scrollHeight>parent.clientHeight&&/(auto|scroll)/.test(getComputedStyle(parent).overflowY))return parent;}return null;}
@@ -102,7 +131,7 @@
     if(editor.dataset.view==='preview'||!fromGrip&&event.target.closest('.size-handle,.inline-edit-block,.inline-remove-block,.block-move-grip,input,textarea,select,[data-empty-contact],[data-inline-media]'))return;
     const el=event.target.closest('[data-layout-button],[data-layout-block]');if(!el||!peers(el).includes(el))return;endGesture();
     const g=gesture={el,key:keyFor(el),startX:x,startY:y,x,y,id,touch,active:false,target:null};
-    g.activate=()=>{if(gesture!==g||g.active||!el.isConnected)return;clearTimeout(g.timer);g.active=true;g.rect=el.getBoundingClientRect();g.cardTop=card.getBoundingClientRect().top;if(g.key==='avatar')g.photoRect=(el.querySelector('.contact-avatar:not(.avatar-photo)')||el).getBoundingClientRect();g.scrollRoot=scrollRoot(el);g.scrollY=scrollPosition(g);layout.select(card,el);el.classList.add('block-moving');card.classList.add('block-dragging');navigator.vibrate?.(15);status.textContent='Перетаскивайте блок на нужное место.';g.frame=requestAnimationFrame(dragFrame);};if(fromGrip)g.activate();else g.timer=setTimeout(g.activate,350);
+    g.activate=()=>{if(gesture!==g||g.active||!el.isConnected)return;clearTimeout(g.timer);g.active=true;g.rect=el.getBoundingClientRect();g.cardTop=card.getBoundingClientRect().top;if(g.key==='avatar')g.photoRect=(el.querySelector('.contact-avatar:not(.avatar-photo)')||el).getBoundingClientRect();g.scrollRoot=scrollRoot(el);g.scrollY=scrollPosition(g);startContactPreview(g);layout.select(card,el);el.classList.add('block-moving');card.classList.add('block-dragging');navigator.vibrate?.(15);status.textContent='Перетаскивайте блок на нужное место.';g.frame=requestAnimationFrame(dragFrame);};if(fromGrip)g.activate();else g.timer=setTimeout(g.activate,350);
   }
   function moveGesture(event,x,y){const g=gesture;if(!g)return;g.x=x;g.y=y;g.moved=g.moved||Math.hypot(x-g.startX,y-g.startY)>6;if(!g.active){if(Math.hypot(x-g.startX,y-g.startY)>8){if(g.touch){endGesture();return;}g.activate();}if(!g.active)return;}if(event.cancelable)event.preventDefault();if(g.moved)locate(g);}
   card.addEventListener('touchstart',event=>{if(event.touches.length!==1){endGesture();return;}const t=event.touches[0];beginGesture(event,t.clientX,t.clientY,t.identifier,true);},{passive:true});

@@ -53,9 +53,13 @@ test('only gaps wide enough for the dragged icon are offered and empty rows are 
 
 function fixture(contacts=false){
  class Element{
-  constructor(attrs={}){this.attrs={};this.dataset={};this.children=[];this.events={};this.style={setProperty(){},removeProperty(){}};this.hidden=false;this.isConnected=true;this.rect=rect(0);const classes=new Set();this.classList={add:v=>classes.add(v),remove:v=>classes.delete(v),contains:v=>classes.has(v),toggle(v,on){if(on)classes.add(v);else classes.delete(v);}};for(const [key,value]of Object.entries(attrs))this.setAttribute(key,value);}
+  constructor(attrs={}){this.attrs={};this.dataset={};this.children=[];this.events={};this.style={values:{},setProperty(key,value){this.values[key]=value;},removeProperty(key){delete this.values[key];},getPropertyValue(key){return this.values[key]||'';},getPropertyPriority(){return '';}};this.hidden=false;this.isConnected=true;this.rect=rect(0);const classes=new Set();this.classList={add:v=>classes.add(v),remove:v=>classes.delete(v),contains:v=>classes.has(v),toggle(v,on){if(on)classes.add(v);else classes.delete(v);}};for(const [key,value]of Object.entries(attrs))this.setAttribute(key,value);}
   setAttribute(key,value){this.attrs[key]=value;if(key.startsWith('data-'))this.dataset[key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=value;if(key==='class')value.split(' ').forEach(v=>this.classList.add(v));}
   hasAttribute(key){return key in this.attrs;}
+  removeAttribute(key){delete this.attrs[key];if(key.startsWith('data-'))delete this.dataset[key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())];}
+  cloneNode(){const el=new Element(this.attrs);el.rect={...this.rect};return el;}
+  get nextSibling(){const siblings=this.parentElement?.children||[];return siblings[siblings.indexOf(this)+1]||null;}
+  insertBefore(el,before){el.remove();el.parentElement=this;const index=before?this.children.indexOf(before):-1;if(index<0)this.children.push(el);else this.children.splice(index,0,el);}
   append(...children){for(const child of children){child.parentElement=this;this.children.push(child);}}
   prepend(...children){this.append(...children);}
   addEventListener(key,fn){(this.events[key]??=[]).push(fn);}
@@ -70,12 +74,12 @@ function fixture(contacts=false){
  const body=new Element(),editor=new Element(),form=new Element(),card=new Element(),preview=new Element();card.parentElement=body;card.rect=rect(0,1800);
  editor.dataset.view='edit';
  const blocks=['identity','bio','video'].map((key,i)=>{const el=new Element({'data-layout-block':key});el.rect=rect(150+i*300,200);card.append(el);return el;});
- const buttons=contacts?[new Element({'data-layout-button':'0'})]:[];for(const button of buttons){button.rect=rect(150,28,0,28);card.append(button);}
+ const buttons=Array.from({length:contacts===true?1:Number(contacts)||0},(_,index)=>new Element({'data-layout-button':String(index)}));for(const [index,button]of buttons.entries()){button.rect=rect(150,28,index*40,28);card.append(button);}
  const fields={layout_data:{value:'{}',dispatchEvent(){}},map_address:{value:''},daisy_data:{value:'{}'},button_items:{value:'[]'}};
  form.elements={namedItem:key=>fields[key]};
  const originalQuery=card.querySelector.bind(card);
- card.querySelector=selector=>{if(selector.startsWith('[data-layout-block='))return blocks.find(el=>el.dataset.layoutBlock===selector.match(/"(\w+)"/)[1])||null;if(selector.startsWith('[data-layout-button='))return buttons[0]||null;return originalQuery(selector);};
- card.querySelectorAll=selector=>selector.includes('[data-layout-block')?[...blocks,...buttons]:selector===':scope>[data-layout-button]'?buttons:selector.includes('.inline-remove-block')?blocks.flatMap(el=>el.children.filter(c=>c.classList.contains('inline-edit-block')||c.classList.contains('inline-remove-block')||c.classList.contains('block-move-grip'))):[];
+ card.querySelector=selector=>{if(selector.startsWith('[data-layout-block='))return blocks.find(el=>el.dataset.layoutBlock===selector.match(/"(\w+)"/)[1])||null;if(selector.startsWith('[data-layout-button='))return buttons.find(el=>el.dataset.layoutButton===selector.match(/"(\d+)"/)[1])||null;return originalQuery(selector);};
+ card.querySelectorAll=selector=>selector.includes('[data-layout-block')?[...blocks,...buttons]:selector===':scope>[data-layout-button]'?card.children.filter(el=>el.hasAttribute('data-layout-button')):selector.includes('.inline-remove-block')?blocks.flatMap(el=>el.children.filter(c=>c.classList.contains('inline-edit-block')||c.classList.contains('inline-remove-block')||c.classList.contains('block-move-grip'))):[];
  editor.querySelector=selector=>selector==='.phone-preview'?preview:null;preview.querySelector=()=>card;
  const config={},selected=[];let editingOptions;let frame,timer,scroll=0;
  const window={CardEditorDrag:drag,CardBuilder:{isRemoved:()=>false},CardVideos:{fromForm:()=>[{url:'video'}]},CardLayout:{get:()=>config,refresh(){},setEditing(card,value,options){editingOptions={value,...options};},select(card,el){selected.push(el);},set(c,next){Object.assign(config,next);}},scrollY:200,scrollBy({top}){scroll+=top;this.scrollY+=top;},events:{},addEventListener(key,fn){(this.events[key]??=[]).push(fn);}};
@@ -132,4 +136,28 @@ test('contact icons have no overlay symbols and a long press selects them in sim
  assert.equal(f.selected.at(-1),icon);
  f.fire('touchend',{...event,changedTouches:[touch]});
  assert.equal(f.selected.at(-1),icon);
+});
+
+test('dragging previews the insertion slot before release and only then persists order',()=>{
+ const f=fixture(3),icon=f.buttons[2],down={...f.event(icon),clientX:94,clientY:164};
+ f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientX:4});
+ const slot=f.card.children.find(el=>el.classList.contains('contact-insert-placeholder'));
+ assert.ok(slot);assert.equal(f.card.children.indexOf(slot)+1,f.card.children.indexOf(f.buttons[0]));
+ assert.equal(icon.style.values.position,'absolute');assert.equal(f.config.buttonOrder,undefined);
+ assert.equal(f.fields.layout_data.value,'{}');
+ // Once the pointer enters the new slot, keep it stable even as neighbours move.
+ slot.rect=rect(150,28,0,28);f.runFrame();
+ f.fire('pointerup',{...down,clientX:4});
+ assert.deepEqual(Array.from(f.config.buttonOrder),[2,0,1]);
+ assert.equal(f.card.children.includes(slot),false);assert.equal(icon.style.values.position,undefined);
+});
+
+test('cancelling a live insertion restores the original flow without saving',()=>{
+ const f=fixture(3),icon=f.buttons[2],down={...f.event(icon),clientX:94,clientY:164};
+ f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientX:4});
+ assert.ok(f.card.children.some(el=>el.classList.contains('contact-insert-placeholder')));
+ f.fire('pointercancel',down);
+ assert.equal(f.card.children.some(el=>el.classList.contains('contact-insert-placeholder')),false);
+ assert.equal(icon.style.values.position,undefined);assert.equal(f.config.buttonOrder,undefined);
+ assert.deepEqual(f.card.children.filter(el=>el.hasAttribute('data-layout-button')).map(el=>el.dataset.layoutButton),['0','1','2']);
 });
