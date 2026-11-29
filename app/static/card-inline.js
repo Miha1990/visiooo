@@ -121,11 +121,11 @@
   card.addEventListener('click',event=>{if(advanced()||editor.dataset.view==='preview'||event.target.closest('[data-inline-edit],[data-inline-media],.block-move-grip,.size-handle,input,textarea,select'))return;const block=event.target.closest('[data-layout-button],[data-layout-block]');if(!block)return;event.preventDefault();event.stopImmediatePropagation();edit(block.dataset.layoutBlock,block.dataset.layoutButton);},true);
   // Suppress the synthetic click after a hold, before the layout click handler sees it.
   form.addEventListener('click',event=>{if(Date.now()<suppressClickUntil&&card.contains(event.target)){event.preventDefault();event.stopImmediatePropagation();}},true);
-  function grip(el){
-    if(el.querySelector(':scope>.block-move-grip'))return;
-    const button=node('span',{class:'block-move-grip',role:'button',tabindex:'0','aria-label':'Переместить '+(labels[keyFor(el)]||'контакт')},'⠿');el.append(button);
-    button.addEventListener('keydown',event=>{if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const key=keyFor(el),list=peers(el),i=list.indexOf(el),direction=['ArrowUp','ArrowLeft'].includes(event.key)?-1:1;reorder(el,list[i+direction],direction>0);const next=key.startsWith('button:')?card.querySelector(`[data-layout-button="${key.split(':')[1]}"]`):card.querySelector(`[data-layout-block="${key}"]`);next?.querySelector('.block-move-grip')?.focus();});
-    button.addEventListener('pointerdown',event=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();button.setPointerCapture?.(event.pointerId);beginGesture(event,event.clientX,event.clientY,event.pointerId,false,true);});
+  function moveKeys(el){
+    if(el.dataset.moveKeysBound)return;el.dataset.moveKeysBound='true';
+    if(!el.hasAttribute('tabindex'))el.setAttribute('tabindex','0');
+    el.setAttribute('aria-keyshortcuts','Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight');
+    el.addEventListener('keydown',event=>{if(event.target!==el||!event.altKey||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();const key=keyFor(el),list=peers(el),i=list.indexOf(el),direction=['ArrowUp','ArrowLeft'].includes(event.key)?-1:1;reorder(el,list[i+direction],direction>0);const next=key.startsWith('button:')?card.querySelector(`[data-layout-button="${key.split(':')[1]}"]`):card.querySelector(`[data-layout-block="${key}"]`);next?.focus?.();});
   }
 
   function controls(editing){
@@ -134,13 +134,13 @@
       if(el.hidden||el.closest('[hidden]'))continue;if(el.hasAttribute('data-layout-button')||el.dataset.layoutBlock==='contacts'&&el.querySelector('[data-layout-button]'))continue;const key=keyFor(el);if(['logo','cover','avatar'].includes(key)){
         const slot=key==='cover'?'header':key;
         if(editor.querySelector(`[data-image-slot="${slot}"] .avatar-remove`))addRemove(el,key);
-        if(key!=='logo'&&peers(el).includes(el))grip(el);continue;
+        if(key!=='logo'&&peers(el).includes(el))moveKeys(el);continue;
       }
       if(!(advanced()&&(el.hasAttribute('data-layout-button')||['cover','avatar'].includes(key)))&&!el.querySelector(':scope>.inline-edit-block')){const button=node('button',{type:'button',class:'inline-edit-block','data-inline-edit':key,'aria-label':'Изменить '+(labels[key]||'контакт')},'Изменить');button.addEventListener('click',event=>{event.stopPropagation();edit(el.dataset.layoutBlock,el.dataset.layoutButton);});el.append(button);}
       if(el.hasAttribute('data-layout-button')||['bio','business','carousel','video','map','document','daisy'].includes(key)){
         addRemove(el,key);
       }
-      if(peers(el).includes(el))grip(el);
+      if(peers(el).includes(el))moveKeys(el);
     }
   }
   function addRemove(el,key){

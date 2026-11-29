@@ -97,19 +97,15 @@ test('simple mode drags a newly added bottom block to the top and persists its o
  assert.deepEqual(JSON.parse(f.fields.layout_data.value).order,['video','identity','bio']);
 });
 
-test('the visible move handle starts dragging immediately in simple mode',()=>{
- const f=fixture(),handle=f.blocks[2].querySelector(':scope>.block-move-grip');
- assert.ok(handle);
- const down=f.event(handle);handle.fire('pointerdown',down);
- f.fire('pointermove',{...down,clientY:90});
- f.fire('pointerup',{...down,clientY:90});
- assert.deepEqual(Array.from(f.config.order),['video','identity','bio']);
+test('all blocks stay free of six-dot drag handles',()=>{
+ const f=fixture();
+ for(const block of f.blocks)assert.equal(block.querySelector(':scope>.block-move-grip'),null);
 });
 
-test('clicking the move handle without dragging leaves the order unchanged',()=>{
- const f=fixture(),handle=f.blocks[2].querySelector(':scope>.block-move-grip'),down=f.event(handle);
- handle.fire('pointerdown',down);f.runFrame();f.fire('pointerup',down);
- assert.equal(f.config.order,undefined);assert.equal(f.scroll,0);
+test('blocks remain movable with Alt and arrow keys without an extra drag icon',()=>{
+ const f=fixture(),block=f.blocks[2];
+ block.fire('keydown',{target:block,altKey:true,key:'ArrowUp',preventDefault(){}});
+ assert.deepEqual(Array.from(f.config.order),['identity','video','bio']);
 });
 
 test('holding a block on touch moves it while a regular swipe keeps scrolling',()=>{

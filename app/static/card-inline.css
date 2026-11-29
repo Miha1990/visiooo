@@ -79,3 +79,4 @@
 .inline-builder .contact-card.size-editing [data-layout-button]>.size-handle:not([data-resize=se]){display:none!important}
 .inline-builder .contact-card.size-editing [data-layout-button]>.size-handle[data-resize=se]{width:36px!important;height:36px!important;right:-14px!important;bottom:-14px!important;opacity:1!important;touch-action:none}
 .inline-builder .contact-card.size-editing [data-layout-button]>.size-handle[data-resize=se]:after{inset:auto!important;right:12px!important;bottom:12px!important;width:13px!important;height:13px!important;border:0!important;border-right:3px solid var(--accent,#2457db)!important;border-bottom:3px solid var(--accent,#2457db)!important;border-radius:0 0 5px 0!important;background:transparent!important;box-shadow:none!important}
+.inline-builder .contact-card .block-move-grip{display:none!important}
