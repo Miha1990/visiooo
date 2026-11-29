@@ -28,6 +28,29 @@ test('the add-contact tile fills the remaining space in a row',()=>{
  assert.equal(drag.contactGap([1,1,1],4),1);
 });
 
+test('free contact spaces are detected in every row, including before wrapped buttons',()=>{
+ const entries=[{element:'first',rect:rect(100,80,0,140)},{element:'second',rect:rect(200,80,0,210)}];
+ const spaces=drag.contactSpaces(entries,{left:0,right:300},40);
+ assert.equal(spaces.length,2);
+ assert.deepEqual(spaces.map(s=>[s.element,s.after,s.rect.left,s.rect.right]),[['first',true,148,300],['second',true,218,300]]);
+ const drop=drag.destination(entries,155,140,true,spaces);
+ assert.equal(drop.element,'first');assert.equal(drop.after,true);assert.equal(drop.space,spaces[0]);
+});
+
+test('empty space wins near the row edge instead of pushing an occupied contact',()=>{
+ const entries=[{element:'contact',rect:rect(100,80,0,140)}],spaces=drag.contactSpaces(entries,{left:0,right:300},28);
+ assert.equal(drag.destination(entries,144,140,true,spaces).space,spaces[0]);
+ assert.equal(drag.destination(entries,60,140,true,spaces).space,undefined);
+ assert.equal(drag.contactSpaces(entries,{left:0,right:160},28).length,0);
+});
+
+test('only gaps wide enough for the dragged icon are offered and empty rows are safe',()=>{
+ const entries=[{element:'a',rect:rect(100,60,0,28)},{element:'b',rect:rect(100,60,72,28)}];
+ const spaces=drag.contactSpaces(entries,{left:0,right:140},28);
+ assert.deepEqual(spaces.map(s=>[s.element,s.after,s.rect.left]),[['b',false,36],['b',true,108]]);
+ assert.equal(drag.contactSpaces([],{left:0,right:300},28).length,0);
+});
+
 function fixture(){
  class Element{
   constructor(attrs={}){this.attrs={};this.dataset={};this.children=[];this.events={};this.style={setProperty(){},removeProperty(){}};this.hidden=false;this.isConnected=true;this.rect=rect(0);const classes=new Set();this.classList={add:v=>classes.add(v),remove:v=>classes.delete(v),contains:v=>classes.has(v),toggle(v,on){if(on)classes.add(v);else classes.delete(v);}};for(const [key,value]of Object.entries(attrs))this.setAttribute(key,value);}

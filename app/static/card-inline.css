@@ -60,6 +60,10 @@
 .inline-builder .block-drop-target[data-drop-side=before]{box-shadow:0 -4px 0 #2457db!important}
 .inline-builder .block-drop-target[data-drop-side=after]{box-shadow:0 4px 0 #2457db!important}
 .inline-builder .block-dragging iframe{pointer-events:none!important}
+.inline-builder .block-dragging{position:relative}
+.inline-builder .contact-drop-space{position:absolute;z-index:70;display:grid;place-items:center;box-sizing:border-box;pointer-events:none;border:2px dashed #8aa8db;border-radius:10px;background:#2457db0c;color:#6688ba;font:500 24px/1 system-ui}
+.inline-builder .contact-drop-space-active{border-style:solid;border-color:#2457db;background:#2457db24;color:#2457db;box-shadow:inset 0 0 0 2px #2457db22}
+.inline-builder .contact-drop-space[hidden]{display:none}
 .inline-builder .contact-card [data-layout-button]>.block-move-grip{opacity:1!important;pointer-events:auto!important}
 .inline-builder[data-view=preview] .block-move-grip,.inline-builder[data-view=preview] [data-empty-contact]{display:none!important}
 .inline-builder .contact-card .has-icon-buttons>.inline-add-contact{flex:0 0 28px;width:28px!important;height:28px!important;min-height:28px!important;aspect-ratio:1;font-size:24px;border-radius:6px}
