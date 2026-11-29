@@ -2,8 +2,9 @@
 from datetime import timedelta
 import logging
 from zoneinfo import ZoneInfo
-from django.db import DatabaseError, transaction
-from django.db.models import F, Sum
+from contextlib import nullcontext
+from django.db import DatabaseError, transaction, connection
+from django.db.models import Sum
 from django.utils import timezone
 from .models import CardDailyViews
 
@@ -14,6 +15,18 @@ MONTHS = ('Январь', 'Февраль', 'Март', 'Апрель', 'Май'
           'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь')
 
 
+def increment_view(card, day):
+    table = connection.ops.quote_name(CardDailyViews._meta.db_table)
+    card_id = CardDailyViews._meta.get_field('card').target_field.get_db_prep_value(card.pk, connection)
+    # One atomic UPSERT instead of SELECT/get_or_create followed by UPDATE.
+    # A savepoint protects callers already inside a transaction (e.g. tests).
+    with transaction.atomic() if connection.in_atomic_block else nullcontext():
+        with connection.cursor() as cursor:
+            cursor.execute(f'INSERT INTO {table} (card_id, day, views) VALUES (%s, %s, 1) '
+                           f'ON CONFLICT (card_id, day) DO UPDATE SET views = {table}.views + 1',
+                           [card_id, day])
+
+
 def record_view(request, card):
     if request.method != 'GET' or (request.user.is_authenticated and request.user.pk == card.workspace.owner_id):
         return
@@ -22,11 +35,7 @@ def record_view(request, card):
     if any(marker in agent for marker in BOT_MARKERS) or 'prefetch' in purpose:
         return
     try:
-        with transaction.atomic():
-            row, created = CardDailyViews.objects.get_or_create(
-                card=card, day=timezone.localdate(timezone=MOSCOW), defaults={'views': 1})
-            if not created:
-                CardDailyViews.objects.filter(pk=row.pk).update(views=F('views') + 1)
+        increment_view(card, timezone.localdate(timezone=MOSCOW))
     except DatabaseError:
         # Statistics must not make an otherwise available public card fail.
         logger.warning('Не удалось обновить счётчик просмотров визитки.')

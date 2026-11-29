@@ -3,7 +3,7 @@ from copy import deepcopy
 from io import BytesIO
 from unittest.mock import patch
 from PIL import Image
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, Client, SimpleTestCase
@@ -65,7 +65,7 @@ class IconInputTests(SimpleTestCase):
 
 class ButtonIconTests(TestCase):
     def setUp(self):
-        fixtures.VisualEditorTests.setUp(self);cache.clear()
+        fixtures.VisualEditorTests.setUp(self);cache.clear();caches['content'].clear()
 
     def payload(self,buttons):
         self.card.refresh_from_db();form=CardForm.for_card(self.card)
@@ -107,7 +107,8 @@ class ButtonIconTests(TestCase):
         self.assertEqual(Client().get(public).status_code,404)
         self.save_buttons([self.button(source='custom',customAssetId=meta['id'],position='only')])
         publish_card(self.user,self.card.pk,self.card.draft_version)
-        response=Client().get(public);self.assertEqual(response.status_code,200);response.close()
+        response=Client().get(public);self.assertEqual(response.status_code,200)
+        b''.join(response.streaming_content)
         self.assertContains(Client().get(f'/c/{self.card.public_id}'),public)
         self.card.status='draft';self.card.save(update_fields=['status'])
         self.assertEqual(Client().get(public).status_code,404)

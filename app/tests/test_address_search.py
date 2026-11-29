@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser
-from django.core.cache import cache
+from django.core.cache import cache, caches
 from django.test import RequestFactory, SimpleTestCase
 
 from cards.address_search import search
@@ -12,6 +12,7 @@ from cards.address_search import search
 class AddressSearchTests(SimpleTestCase):
     def setUp(self):
         cache.clear()
+        caches['content'].clear()
         self.factory = RequestFactory()
         self.addCleanup(cache.clear)
 

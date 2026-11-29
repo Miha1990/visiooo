@@ -26,9 +26,16 @@ def public_url(card):
 
 
 def qr_response(url, filename='card-qr.png'):
-    output = BytesIO()
-    qrcode.make(url, error_correction=qrcode.constants.ERROR_CORRECT_M, border=4).save(output, format='PNG')
-    response = HttpResponse(output.getvalue(), content_type='image/png')
+    import hashlib
+    from config import content_cache
+    key = 'qr-png:' + hashlib.sha256(url.encode()).hexdigest()
+    image = content_cache.get(key)
+    if image is None:
+        output = BytesIO()
+        qrcode.make(url, error_correction=qrcode.constants.ERROR_CORRECT_M, border=4).save(output, format='PNG')
+        image = output.getvalue()
+        content_cache.set(key, image, 3600)
+    response = HttpResponse(image, content_type='image/png')
     response['Content-Disposition'] = f'inline; filename="{filename}"'
     return response
 
@@ -231,10 +238,14 @@ def public_qr(request, public_id):
 @require_GET
 def public(request, public_id):
     from config.seo import card_metadata
-    card = public_card(public_id, workspace=getattr(request, 'domain_workspace', None))
-    response = render(request, 'cards/public.html', {'card': card, 'content': card.published_revision.content,
+    from .public_cache import render_public
+    card = public_card(public_id, workspace=getattr(request, 'domain_workspace', None), load_content=False)
+    # Resolve content/metadata lazily, so a warm hit needs only the fresh access gate.
+    from django.utils.functional import SimpleLazyObject
+    content = SimpleLazyObject(lambda: card.published_revision.content)
+    response = render_public(request, card, {'card': card, 'content': content,
                       'owner_view': request.user.is_authenticated and card.workspace.owner_id == request.user.pk,
-                      'seo': card_metadata(request, card),
+                      'seo': SimpleLazyObject(lambda: card_metadata(request, card)),
                       'publication_conditions': card.published_revision.publication_conditions})
     from .analytics import record_view
     record_view(request, card)
@@ -264,6 +275,12 @@ def ready(request):
     try:
         with connection.cursor() as cursor:
             cursor.execute('SELECT 1')
+        from django.core.cache import caches
+        for alias in ('default', 'content'):
+            cache = caches[alias]
+            cache.set('health:ready', 'ok', timeout=30)
+            if cache.get('health:ready') != 'ok':
+                raise RuntimeError('Cache is not writable')
     except Exception:
         return JsonResponse({'status': 'unavailable'}, status=503)
     return JsonResponse({'status': 'ok'})

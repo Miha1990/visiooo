@@ -110,12 +110,19 @@ def unpublish_card(user, pk):
     Card.objects.filter(pk=card.pk).update(status='draft')
 
 
-def public_card(public_id, workspace=None):
+def public_card(public_id, workspace=None, *, load_content=True):
+    from django.db.models import Exists, OuterRef, Q
+    from billing.models import AccessGrant
+    now = timezone.now()
+    grants = AccessGrant.objects.filter(workspace_id=OuterRef('workspace_id'), revoked_at__isnull=True,
+        starts_at__lte=now).filter(Q(permanent=True) | Q(ends_at__gt=now))
     scope = {'workspace': workspace} if workspace is not None else {}
-    card = get_object_or_404(Card.objects.select_related('published_revision', 'workspace'),
-                            public_id=public_id, status='published', blocked=False,
+    cards = Card.objects.select_related('published_revision', 'workspace').defer('draft').alias(
+        has_access_grant=Exists(grants)).filter(workspace__owner__is_active=True,
+        workspace__subscription__isnull=False).filter(
+        Q(workspace__subscription__status='active', workspace__subscription__paid_until__gt=now) |
+        Q(has_access_grant=True))
+    if not load_content:
+        cards = cards.defer('published_revision__content')
+    return get_object_or_404(cards, public_id=public_id, status='published', blocked=False,
                             published_revision__isnull=False, **scope)
-    if not active_subscription(card.workspace) or not card.workspace.owner.is_active:
-        from django.http import Http404
-        raise Http404
-    return card

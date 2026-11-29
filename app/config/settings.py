@@ -25,6 +25,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'domains.middleware.DomainRouting',
     'config.middleware.SensitiveRequestLimit',
+    'config.middleware.CacheAvailability',
     'django.middleware.security.SecurityMiddleware', 'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware', 'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware', 'django.contrib.messages.middleware.MessageMiddleware',
@@ -45,6 +46,19 @@ TEMPLATES = [{'BACKEND': 'django.template.backends.django.DjangoTemplates',
                   'django.contrib.messages.context_processors.messages']}}]
 TEMPLATES[0]['OPTIONS']['context_processors'].append('config.public_context.public_context')
 WSGI_APPLICATION = 'config.wsgi.application'
+
+# Shared limits/locks and disposable content have separate memory/eviction budgets.
+REDIS_URL = os.getenv('REDIS_URL', '')
+CONTENT_REDIS_URL = os.getenv('CONTENT_REDIS_URL', '')
+CACHES = {}
+for alias, url in [('default', REDIS_URL), ('content', CONTENT_REDIS_URL)]:
+    CACHES[alias] = ({'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': url,
+        'KEY_PREFIX': 'visiooo-' + alias,
+        'OPTIONS': {'socket_connect_timeout': 2, 'socket_timeout': 2, 'max_connections': 64}}
+        if url else {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+                     'LOCATION': 'visiooo-' + alias, 'OPTIONS': {'MAX_ENTRIES': 2000}})
+PUBLIC_CARD_CACHE_TTL = int(os.getenv('PUBLIC_CARD_CACHE_TTL', '300'))
+APP_BUILD_REVISION = os.getenv('APP_BUILD_REVISION', 'development')
 database_url = os.getenv('DATABASE_URL', '')
 if database_url:
     db = urlsplit(database_url)
@@ -52,7 +66,8 @@ if database_url:
         raise ImproperlyConfigured('DATABASE_URL must use PostgreSQL')
     DATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql', 'NAME': unquote(db.path.lstrip('/')),
         'USER': unquote(db.username or ''), 'PASSWORD': unquote(db.password or ''),
-        'HOST': db.hostname, 'PORT': db.port or 5432, 'CONN_MAX_AGE': 60}}
+        'HOST': db.hostname, 'PORT': db.port or 5432, 'CONN_MAX_AGE': 60,
+        'CONN_HEALTH_CHECKS': True, 'OPTIONS': {'connect_timeout': 5}}}
 elif DEBUG or os.getenv('ALLOW_SQLITE_TESTS') == '1':
     DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'db.sqlite3',
                              'OPTIONS': {'timeout': 20}}}

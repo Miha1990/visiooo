@@ -1,0 +1,93 @@
+# Isolated, disposable test installation. Never attach production volumes here.
+name: visiooo-capacity
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: visiooo_capacity
+      POSTGRES_USER: capacity
+      POSTGRES_PASSWORD: isolated-capacity-only
+    command: [postgres, -c, shared_buffers=512MB, -c, effective_cache_size=3GB, -c, work_mem=8MB, -c, max_connections=100]
+    mem_limit: 3g
+    shm_size: 512m
+    volumes:
+      - capacity_database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U capacity -d visiooo_capacity]
+      interval: 3s
+      retries: 30
+  redis:
+    image: redis:8-alpine
+    command: [redis-server, --save, '', --appendonly, 'no', --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    mem_limit: 192m
+  redis-cache:
+    image: redis:8-alpine
+    command: [redis-server, --save, '', --appendonly, 'no', --maxmemory, 384mb, --maxmemory-policy, allkeys-lru]
+    mem_limit: 512m
+  web:
+    image: visiooo:capacity
+    build: .
+    mem_limit: 2g
+    environment:
+      DEBUG: 'false'
+      SECRET_KEY: isolated-capacity-test-key-only-never-use-in-production-2026
+      DATABASE_URL: postgres://capacity:isolated-capacity-only@db:5432/visiooo_capacity
+      REDIS_URL: redis://redis:6379/0
+      CONTENT_REDIS_URL: redis://redis-cache:6379/0
+      WEB_WORKERS: '4'
+      WEB_THREADS: '8'
+      SERVE_STATIC: 'true'
+      ALLOWED_HOSTS: localhost,127.0.0.1,web,edge,visiooo.ru,testserver
+      PUBLIC_BASE_URL: http://localhost:19082
+      TRUST_PROXY: 'true'
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      YOOKASSA_ENABLED: 'false'
+      CAPACITY_TEST_MODE: 'true'
+    volumes:
+      - capacity_media:/srv/visiooo/app/private-media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      redis-cache:
+        condition: service_started
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; r=urllib.request.Request('http://127.0.0.1:8000/health/ready', headers={'Host':'visiooo.ru','X-Forwarded-Proto':'https'}); urllib.request.urlopen(r, timeout=5)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  edge:
+    image: nginx:stable-alpine
+    mem_limit: 256m
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - '127.0.0.1:19082:8080'
+    volumes:
+      - ./ops/nginx/gateway.conf:/etc/nginx/nginx.conf:ro
+      - capacity_static:/var/cache/nginx/visiooo-static
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, --spider, --header, 'Host: visiooo.ru', 'http://127.0.0.1:8080/health/ready']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  load:
+    image: grafana/k6:1.4.2
+    profiles: [load]
+    volumes:
+      - ./ops/load:/scripts:ro
+    environment:
+      BASE_URL: http://edge:8080
+      CARD_PATHS: ${CARD_PATHS:-}
+      PROFILE: ${PROFILE:-smoke}
+    command: [run, /scripts/visitors.js]
+volumes:
+  capacity_static:
+  capacity_database:
+  capacity_media:

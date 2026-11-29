@@ -15,6 +15,19 @@ from cards.services import create_card, save_card, Conflict
 
 @skipUnless(connection.vendor == 'postgresql', 'Requires PostgreSQL row locks')
 class ConcurrentRequestsTests(TransactionTestCase):
+    def test_parallel_public_view_counts_do_not_lose_increments(self):
+        from cards.analytics import increment_view, MOSCOW
+        from cards.models import CardDailyViews
+        card = create_card(self.user)
+        day = timezone.localdate(timezone=MOSCOW)
+
+        def operation(user, index):
+            for _ in range(20):
+                increment_view(card, day)
+
+        self.parallel(operation)
+        self.assertEqual(CardDailyViews.objects.get(card=card, day=day).views, 40)
+
     def test_two_customers_cannot_activate_the_same_physical_card(self):
         from cards.models import PhysicalCard
         from cards.physical import activate_physical

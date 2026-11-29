@@ -9,6 +9,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
+from config import content_cache
 
 
 def locations(payload):
@@ -38,7 +39,7 @@ def search(request):
     if not 3 <= len(query) <= 300:
         return JsonResponse({'results': []})
     key = 'address-search:' + hashlib.sha256(query.casefold().encode()).hexdigest()
-    cached = cache.get(key)
+    cached = content_cache.get(key)
     if cached is not None:
         return JsonResponse({'results': cached})
     throttle = f'address-search-limit:{request.user.pk}'
@@ -56,5 +57,5 @@ def search(request):
             results = locations(json.loads(response.read(262144)))
     except (OSError, ValueError, TypeError, AttributeError):
         return JsonResponse({'error': 'Подсказки сейчас недоступны. Введите адрес и поставьте точку на карте.'}, status=503)
-    cache.set(key, results, 3600)
+    content_cache.set(key, results, 3600)
     return JsonResponse({'results': results})

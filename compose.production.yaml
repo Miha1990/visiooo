@@ -1,10 +1,43 @@
 name: visiooo
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
 services:
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes', --appendfsync, everysec, --save, '', --maxmemory, 128mb, --maxmemory-policy, noeviction]
+    volumes:
+      - redis_limits:/data
+    mem_limit: 192m
+    logging: *logging
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+  redis-cache:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: [redis-server, --save, '', --appendonly, 'no', --maxmemory, 384mb, --maxmemory-policy, allkeys-lru]
+    mem_limit: 512m
+    logging: *logging
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 10s
+      timeout: 3s
+      retries: 10
   icons:
     build:
       context: .
       dockerfile: ops/iconify/Dockerfile
     restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      NODE_OPTIONS: --max-old-space-size=768
+    logging: *logging
     volumes:
       - iconify_cache:/var/cache/iconify
     healthcheck:
@@ -16,6 +49,10 @@ services:
   db:
     image: postgres:17
     restart: unless-stopped
+    command: [postgres, -c, shared_buffers=512MB, -c, effective_cache_size=3GB, -c, work_mem=8MB, -c, max_connections=100]
+    mem_limit: 3g
+    shm_size: 512m
+    logging: *logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Run ops/init_production_env.py first}
       POSTGRES_USER: ${POSTGRES_USER:?Database user required}
@@ -31,18 +68,32 @@ services:
     image: visiooo:local
     build: .
     restart: unless-stopped
+    mem_limit: 2g
+    pids_limit: 256
+    stop_grace_period: 60s
+    logging: *logging
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     env_file: app/.env
     environment:
       SERVE_STATIC: 'true'
       ICONIFY_API_URL: ${ICONIFY_API_URL:-http://icons:3000}
-    ports:
-      - '127.0.0.1:${WEB_PORT:-18081}:8000'
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      CONTENT_REDIS_URL: ${CONTENT_REDIS_URL:-redis://redis-cache:6379/0}
+      WEB_WORKERS: ${WEB_WORKERS:-4}
+      WEB_THREADS: ${WEB_THREADS:-8}
     volumes:
       - private_media:/srv/visiooo/app/private-media
     depends_on:
       db:
         condition: service_healthy
       icons:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redis-cache:
         condition: service_healthy
     healthcheck:
       test: [CMD, python, -c, "import urllib.request; r=urllib.request.Request('http://127.0.0.1:8000/health/ready', headers={'Host':'visiooo.ru','X-Forwarded-Proto':'https'}); urllib.request.urlopen(r, timeout=5)"]
@@ -53,12 +104,43 @@ services:
   notifications:
     image: visiooo:local
     restart: unless-stopped
+    mem_limit: 256m
+    logging: *logging
     env_file: app/.env
+    environment:
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      CONTENT_REDIS_URL: ${CONTENT_REDIS_URL:-redis://redis-cache:6379/0}
     command: [python, manage.py, send_payment_notifications, --watch]
     depends_on:
       web:
         condition: service_healthy
+  gateway:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 128
+    logging: *logging
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - '127.0.0.1:${WEB_PORT:-18081}:8080'
+    volumes:
+      - ./ops/nginx/gateway.conf:/etc/nginx/nginx.conf:ro
+      - static_cache:/var/cache/nginx/visiooo-static
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, --spider, --header, 'Host: visiooo.ru', 'http://127.0.0.1:8080/health/ready']
+      interval: 15s
+      timeout: 10s
+      start_period: 15s
+      retries: 5
 volumes:
+  static_cache:
+  redis_limits:
   iconify_cache:
   postgres_data:
   private_media:

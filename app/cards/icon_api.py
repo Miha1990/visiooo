@@ -6,7 +6,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from xml.etree import ElementTree as ET
 from django.conf import settings
-from django.core.cache import cache
+from config import content_cache as cache
 from django.core.exceptions import ValidationError
 from .button_icons import CATALOG, PREFIXES, valid_name
 from .icon_storage import sanitize

@@ -42,7 +42,7 @@ class CardAnalyticsTests(TestCase):
 
     def test_counter_failure_does_not_break_card(self):
         url = self.publish()
-        with patch('cards.analytics.CardDailyViews.objects.get_or_create', side_effect=DatabaseError), self.assertLogs('cards.analytics', level='WARNING'):
+        with patch('cards.analytics.increment_view', side_effect=DatabaseError), self.assertLogs('cards.analytics', level='WARNING'):
             self.assertEqual(Client().get(url).status_code, 200)
 
     def test_counter_uses_moscow_day_even_with_another_active_timezone(self):

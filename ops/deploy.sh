@@ -6,14 +6,18 @@ if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
   exit 1
 fi
 test -f app/.env || { echo 'Сначала выполните python3 ops/init_production_env.py' >&2; exit 1; }
+previous_head=$(git rev-parse HEAD)
 git pull --ff-only origin main
+if [[ "$(git rev-parse HEAD)" != "$previous_head" ]]; then
+  exec bash ops/deploy.sh "$@"
+fi
 dc=(docker compose --env-file app/.env -f compose.production.yaml)
 if [[ "${ICONS_NGINX_PROXY:-false}" == true ]]; then
   dc+=(-f compose.icons-proxy.yaml)
 fi
 "${dc[@]}" config --quiet
-"${dc[@]}" build --pull web icons
-"${dc[@]}" up -d --wait --wait-timeout 180 db icons
+"${dc[@]}" build --pull --build-arg BUILD_REVISION="$(git rev-parse HEAD)" web icons
+"${dc[@]}" up -d --wait --wait-timeout 180 db icons redis redis-cache
 umask 077
 mkdir -p backups
 backup="backups/database-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"
@@ -23,6 +27,8 @@ test -s "$backup"
 "${dc[@]}" run --rm --no-deps web python manage.py migrate --noinput
 "${dc[@]}" run --rm --no-deps web python manage.py install_premium_template
 "${dc[@]}" up -d --wait --wait-timeout 120 web notifications
+# Reload the bind-mounted configuration even if only the file contents changed.
+"${dc[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 120 gateway
 "${dc[@]}" exec -T web python manage.py cleanup_unused_assets
 "${dc[@]}" exec -T web python manage.py cleanup_analytics_consents
 "${dc[@]}" ps
