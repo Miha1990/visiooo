@@ -21,7 +21,7 @@ def present(item,context,libraries,assets):
             card=context.get('card')
             src=f'/app/icon-assets/{asset.pk}' if context.get('preview') or not card else f'/c/{card.public_id}/icon-assets/{asset.pk}'
             mono=asset.monochrome;original=config['colorMode']=='brand'
-    color={'text':'currentColor','custom':config['color'],'brand':brand}.get(config['colorMode'],'currentColor')
+    color={'text':'currentColor','theme':'var(--accent,#2457db)','custom':config['color'],'brand':brand}.get(config['colorMode'],'currentColor')
     mask=mono and not original
     size=config['size'];background=max(size,config['backgroundSize']) if config['backgroundShape']!='none' else size
     radius={'none':0,'circle':999,'square':0,'rounded':8}[config['backgroundShape']]

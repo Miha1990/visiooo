@@ -19,7 +19,9 @@ export async function open(options){
   }
   const source=control('Источник иконки','select',{},'source',[['none','Без иконки'],['auto','Автоматический подбор'],['library','Из библиотеки'],['custom','Собственное изображение']]);
   const favorite=node('button',{type:'button',class:'button secondary'},'В избранное');settings.append(preview,favorite);
-  const colorMode=control('Цвет','select',{},'colorMode',[['text','Цвет текста кнопки'],['brand','Оригинальный цвет'],['custom','Свой цвет']]);
+  const colorMode=control('Цвет','select',{},'colorMode',[['theme','Цвет темы'],['text','Цвет текста кнопки'],['brand','Оригинальный цвет'],['custom','Свой цвет']]);
+  dialog.style.setProperty('--accent',options.themeColor||'#2457db');
+  settings.append(node('p',{class:'helptext'},'Цвет темы задаётся в разделе «Цветовая гамма» и применяется ко всем иконкам с этой настройкой.'));
   function colorControl(label,key){
     const wrap=node('div',{class:'icon-picker-color'}),input=node('input',{type:'text',maxlength:7,placeholder:'#263342','aria-label':label}),button=node('button',{type:'button',class:'text-button'},'Выбрать цвет');
     input.value=icon[key]||'';wrap.append(node('label',{},label),input,button);settings.append(wrap);

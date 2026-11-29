@@ -50,7 +50,7 @@ def detect(item):
 def clean_icon(value):
     if not isinstance(value,dict) or set(value)-set(DEFAULTS): raise ValidationError('Проверьте настройки иконки.')
     result=deepcopy(value)
-    for key,choices in {'source':('auto','library','custom','none'),'colorMode':('text','brand','custom'),'position':('left','right','only'),'backgroundShape':('none','circle','square','rounded')}.items():
+    for key,choices in {'source':('auto','library','custom','none'),'colorMode':('text','theme','brand','custom'),'position':('left','right','only'),'backgroundShape':('none','circle','square','rounded')}.items():
         if key in value and value[key] not in choices: raise ValidationError('Недопустимая настройка иконки: '+key)
     if 'enabled' in value and type(value['enabled']) is not bool: raise ValidationError('Проверьте видимость иконки.')
     for key,lo,hi in [('size',12,48),('gap',0,24),('backgroundSize',16,80)]:

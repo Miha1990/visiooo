@@ -38,7 +38,7 @@
     const mono=meta?.monochrome??config.source!=='custom',mask=mono&&!(config.source==='custom'&&config.colorMode==='brand');
     const box=document.createElement('i');box.className='button-icon';box.setAttribute('aria-hidden','true');box.dataset.backgroundShape=config.backgroundShape;
     const area=config.backgroundShape==='none'?config.size:Math.max(config.size,config.backgroundSize);
-    const color=config.colorMode==='text'?'currentColor':config.colorMode==='custom'?config.color:brand;
+    const color=config.colorMode==='theme'?'var(--accent,#2457db)':config.colorMode==='text'?'currentColor':config.colorMode==='custom'?config.color:brand;
     for(const [key,value]of Object.entries({'--icon-size':config.size+'px','--icon-area':area+'px','--icon-color':color,'--icon-bg':config.backgroundShape==='none'?'transparent':config.backgroundColor||'transparent','--icon-radius':({circle:999,rounded:8})[config.backgroundShape]+'px'}))box.style.setProperty(key,value==='undefinedpx'?'0px':value);
     if(mask){const glyph=document.createElement('span');glyph.className='button-icon-glyph';glyph.style.setProperty('--icon-url',`url("${src}")`);box.append(glyph);}
     const img=document.createElement('img');img.src=src;img.alt='';img.width=config.size;img.height=config.size;img.dataset.iconFallback=fallback;if(mask)img.className='button-icon-probe';bindError(img);box.append(img);return box;

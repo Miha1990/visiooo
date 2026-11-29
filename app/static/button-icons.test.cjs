@@ -18,3 +18,14 @@ test('resolved icons reuse cached metadata without another request',async()=>{
   assert.equal((await icons.resolve('lucide:star')).name,'lucide:star');
   await icons.resolve('lucide:star');assert.equal(calls,1);delete global.fetch;
 });
+
+test('theme icons follow the shared accent while custom and text colors stay independent',()=>{
+  global.document={createElement(){return {dataset:{},style:{values:{},setProperty(key,value){this.values[key]=value;}},setAttribute(){},append(){},addEventListener(){}};}};
+  try{
+    const item={kind:'link',value:'https://t.me/test',icon:{...icons.defaults,colorMode:'theme'}};
+    assert.equal(icons.create(item,'/static/icons/link.svg').style.values['--icon-color'],'var(--accent,#2457db)');
+    item.icon.colorMode='custom';item.icon.color='#123456';
+    assert.equal(icons.create(item,'/static/icons/link.svg').style.values['--icon-color'],'#123456');
+    item.icon.colorMode='text';assert.equal(icons.create(item,'/static/icons/link.svg').style.values['--icon-color'],'currentColor');
+  }finally{delete global.document;}
+});

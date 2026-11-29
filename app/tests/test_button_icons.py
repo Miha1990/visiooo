@@ -171,3 +171,18 @@ class ButtonIconTests(TestCase):
         publish_card(self.user,self.card.pk,self.card.draft_version)
         html=Client().get(f'/c/{self.card.public_id}').content.decode()
         self.assertIn('icons/phone.',html);self.assertNotIn('/button-icons/',html)
+
+    def test_theme_color_tracks_card_palette_and_keeps_icon_settings(self):
+        LibraryIcon.objects.create(name='lucide:star',svg=SVG.decode(),monochrome=True)
+        self.save_buttons([self.button(source='library',name='lucide:star',colorMode='theme'),
+                           {**self.button(source='library',name='lucide:star',colorMode='theme'),'label':'Second'}])
+        icons=deepcopy(self.card.draft['buttons'])
+        for accent in ('#315948','#683db0'):
+            save_card(self.user,self.card.pk,self.card.draft_version,{**self.card.draft,'accent':accent})
+            self.card.refresh_from_db();publish_card(self.user,self.card.pk,self.card.draft_version)
+            html=Client().get(f'/c/{self.card.public_id}')
+            self.assertContains(html,'--icon-color:var(--accent,#2457db)',count=2)
+            self.assertContains(html,'--accent:'+accent)
+            self.assertEqual(self.card.draft['buttons'],icons)
+        reopened=json.loads(CardForm.for_card(self.card)['button_items'].value())
+        self.assertTrue(all(item['icon']['colorMode']=='theme' for item in reopened))
