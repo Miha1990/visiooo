@@ -7,7 +7,7 @@
   const node=(tag,attrs={},text)=>{const el=document.createElement(tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);if(text!==undefined)el.textContent=text;return el;};
   const host=node('section',{class:'inline-card-host','aria-label':'Редактирование блоков визитки'}),actions=node('div',{class:'inline-media-actions'}),status=node('p',{class:'inline-order-status',role:'status','aria-live':'polite'});
   const upload=slot=>editor.querySelector(`[data-image-slot="${slot}"] input[type=file],.builder-image-${slot} input[type=file]`);
-  for(const [slot,title]of [['logo','Лого'],['header','Обложка']]){if(!upload(slot)||!editor.querySelector('.builder-image-'+slot+' img'))continue;const button=node('button',{type:'button','data-inline-media':slot,'aria-label':'Изменить '+title},'Изменить '+title);button.addEventListener('click',event=>{event.stopPropagation();upload(slot)?.click();});actions.append(button);}
+  for(const [slot,title]of [['logo','Лого'],['header','Обложка']]){if(!upload(slot))continue;const button=node('button',{type:'button','data-inline-media':slot,'aria-label':slot==='logo'?'Добавить или изменить логотип':'Добавить или изменить обложку'},'+ '+title);button.addEventListener('click',event=>{event.stopPropagation();upload(slot)?.click();});actions.append(button);}
   const cover=card.querySelector('.contact-cover'),coverBlock=cover?.closest('[data-layout-block="cover"]')||cover,photo=card.querySelector('.contact-avatar:not(.avatar-photo)'),avatarBlock=photo?.closest('[data-layout-block="avatar"]')||photo;
   const coverWasHidden=Boolean(coverBlock?.hidden),avatarWasHidden=Boolean(avatarBlock?.hidden);
   const photoEdit=node('button',{type:'button',class:'inline-avatar-edit','data-inline-media':'avatar','aria-label':'Изменить фото',title:'Изменить фото'});
@@ -16,7 +16,8 @@
   if(cover)cover.append(actions);if(photo&&upload('avatar'))card.append(photoEdit);
   function mediaControls(editing){
     actions.hidden=!editing;photoEdit.hidden=!editing;
-    for(const [block,wasHidden]of [[coverBlock,coverWasHidden],[avatarBlock,avatarWasHidden]])if(block&&wasHidden&&block.dataset.templateHidden!=='true')block.hidden=true;
+    if(coverBlock&&coverWasHidden&&coverBlock.dataset.templateHidden!=='true')coverBlock.hidden=!editing;
+    if(avatarBlock&&avatarWasHidden&&avatarBlock.dataset.templateHidden!=='true')avatarBlock.hidden=true;
     if(!photo||!photoEdit.isConnected)return;
     photoEdit.hidden=!editing||Boolean(photo.closest('[hidden]'));
     const bounds=card.getBoundingClientRect(),rect=photo.getBoundingClientRect(),scale=bounds.width/Math.max(1,card.offsetWidth);
