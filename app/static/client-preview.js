@@ -35,7 +35,7 @@
       visibility('video',videos?Boolean(videos.length):Boolean(player));
       const section=card.querySelector('[data-video-block]');
       if(section&&videos)window.CardVideos.render(section,videos);
-      else if(section){section.querySelector('[data-video-title]').textContent=value('video_title')||'Видео';embed(section.querySelector('[data-external-embed]'),player);const link=section.querySelector('[data-video-link]');link.hidden=!player;link.href=player?url:'#';}
+      else if(section){section.querySelector('[data-video-title]').textContent=value('video_title')||'Видео';embed(section.querySelector('[data-external-embed]'),player);}
     }
     if(field('map_address')){
       const address=value('map_address'),location={address};

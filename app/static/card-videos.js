@@ -16,7 +16,7 @@
       const slide=node('article',{class:'video-slide','data-video-aspect':window.CardEmbeds.videoAspect(item.url),'data-video-active':String(index===0),'aria-label':`Видео ${index+1} из ${Math.max(1,videos.length)}`});
       slide.append(node('h2',{'data-video-title':''},item.title||'Видео'));
       const player=item.url?window.CardEmbeds.video(item.url,item.embedUrl):'',box=node('div',{class:'card-embed','data-external-embed':'','data-embed-url':player,'data-embed-title':'Видеоплеер'}),empty=node('p',{'data-embed-empty':''},item.url?'Откройте видео на сайте сервиса':'Добавьте ссылку на видео');empty.hidden=Boolean(player);box.append(empty);slide.append(box);
-      const link=node('a',{'data-video-link':'',target:'_blank',rel:'noopener noreferrer'},'Открыть на сайте видеосервиса');link.hidden=!item.url;if(item.url)link.href=item.url;slide.append(link);return slide;
+      return slide;
     });
     track.replaceChildren(...slides);track.scrollLeft=0;
     track.dataset.videoMultiple=String(videos.length>1);
