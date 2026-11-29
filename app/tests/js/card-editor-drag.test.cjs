@@ -51,7 +51,7 @@ test('only gaps wide enough for the dragged icon are offered and empty rows are 
  assert.equal(drag.contactSpaces([],{left:0,right:300},28).length,0);
 });
 
-function fixture(){
+function fixture(contacts=false){
  class Element{
   constructor(attrs={}){this.attrs={};this.dataset={};this.children=[];this.events={};this.style={setProperty(){},removeProperty(){}};this.hidden=false;this.isConnected=true;this.rect=rect(0);const classes=new Set();this.classList={add:v=>classes.add(v),remove:v=>classes.delete(v),contains:v=>classes.has(v),toggle(v,on){if(on)classes.add(v);else classes.delete(v);}};for(const [key,value]of Object.entries(attrs))this.setAttribute(key,value);}
   setAttribute(key,value){this.attrs[key]=value;if(key.startsWith('data-'))this.dataset[key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=value;if(key==='class')value.split(' ').forEach(v=>this.classList.add(v));}
@@ -63,25 +63,26 @@ function fixture(){
   dispatchEvent(event){this.fire(event.type,event);}
   remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(el=>el!==this);}
   getBoundingClientRect(){return this.rect;}
-  closest(selector){if(selector==='[hidden]')return this.hidden?this:this.parentElement?.closest(selector)||null;if(selector.includes('data-layout-block')&&this.dataset.layoutBlock)return this;if(selector.includes('block-move-grip')&&this.classList.contains('block-move-grip'))return this;return this.parentElement?.closest(selector)||null;}
+  closest(selector){if(selector==='[hidden]')return this.hidden?this:this.parentElement?.closest(selector)||null;if(selector.includes('data-layout-button')&&this.hasAttribute('data-layout-button'))return this;if(selector.includes('data-layout-block')&&this.dataset.layoutBlock)return this;if(selector.includes('block-move-grip')&&this.classList.contains('block-move-grip'))return this;return this.parentElement?.closest(selector)||null;}
   querySelector(selector){if(selector===':scope>.block-move-grip')return this.children.find(el=>el.classList.contains('block-move-grip'))||null;if(selector===':scope>.inline-edit-block')return this.children.find(el=>el.classList.contains('inline-edit-block'))||null;return null;}
   querySelectorAll(selector){return selector==='button'?this.children.filter(el=>el.tagName==='button'):[];}
  }
  const body=new Element(),editor=new Element(),form=new Element(),card=new Element(),preview=new Element();card.parentElement=body;card.rect=rect(0,1800);
  editor.dataset.view='edit';
  const blocks=['identity','bio','video'].map((key,i)=>{const el=new Element({'data-layout-block':key});el.rect=rect(150+i*300,200);card.append(el);return el;});
+ const buttons=contacts?[new Element({'data-layout-button':'0'})]:[];for(const button of buttons){button.rect=rect(150,28,0,28);card.append(button);}
  const fields={layout_data:{value:'{}',dispatchEvent(){}},map_address:{value:''},daisy_data:{value:'{}'},button_items:{value:'[]'}};
  form.elements={namedItem:key=>fields[key]};
  const originalQuery=card.querySelector.bind(card);
- card.querySelector=selector=>{if(selector.startsWith('[data-layout-block='))return blocks.find(el=>el.dataset.layoutBlock===selector.match(/"(\w+)"/)[1])||null;return originalQuery(selector);};
- card.querySelectorAll=selector=>selector.includes('[data-layout-block')?blocks:selector.includes('.inline-remove-block')?blocks.flatMap(el=>el.children.filter(c=>c.classList.contains('inline-edit-block')||c.classList.contains('inline-remove-block')||c.classList.contains('block-move-grip'))):[];
+ card.querySelector=selector=>{if(selector.startsWith('[data-layout-block='))return blocks.find(el=>el.dataset.layoutBlock===selector.match(/"(\w+)"/)[1])||null;if(selector.startsWith('[data-layout-button='))return buttons[0]||null;return originalQuery(selector);};
+ card.querySelectorAll=selector=>selector.includes('[data-layout-block')?[...blocks,...buttons]:selector===':scope>[data-layout-button]'?buttons:selector.includes('.inline-remove-block')?blocks.flatMap(el=>el.children.filter(c=>c.classList.contains('inline-edit-block')||c.classList.contains('inline-remove-block')||c.classList.contains('block-move-grip'))):[];
  editor.querySelector=selector=>selector==='.phone-preview'?preview:null;preview.querySelector=()=>card;
- const config={};let frame,timer,scroll=0;
- const window={CardEditorDrag:drag,CardBuilder:{isRemoved:()=>false},CardVideos:{fromForm:()=>[{url:'video'}]},CardLayout:{get:()=>config,refresh(){},setEditing(){},select(){},set(c,next){Object.assign(config,next);}},scrollY:200,scrollBy({top}){scroll+=top;this.scrollY+=top;},events:{},addEventListener(key,fn){(this.events[key]??=[]).push(fn);}};
+ const config={},selected=[];let editingOptions;let frame,timer,scroll=0;
+ const window={CardEditorDrag:drag,CardBuilder:{isRemoved:()=>false},CardVideos:{fromForm:()=>[{url:'video'}]},CardLayout:{get:()=>config,refresh(){},setEditing(card,value,options){editingOptions={value,...options};},select(card,el){selected.push(el);},set(c,next){Object.assign(config,next);}},scrollY:200,scrollBy({top}){scroll+=top;this.scrollY+=top;},events:{},addEventListener(key,fn){(this.events[key]??=[]).push(fn);}};
  const document={body,getElementById:()=>form,querySelector:()=>editor,createElement(tag){const el=new Element();el.tagName=tag;return el;}};
  const event=target=>({target,button:0,pointerId:1,pointerType:'mouse',clientX:150,clientY:800,cancelable:true,preventDefault(){},stopPropagation(){}});
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/card-inline.js'),'utf8'),{window,document,innerHeight:900,navigator:{},getComputedStyle:()=>({overflowY:'visible'}),MutationObserver:class{observe(){}},Event:class{constructor(type){this.type=type;}},setTimeout:fn=>(timer=fn,1),clearTimeout(){},requestAnimationFrame:fn=>(frame=fn,1),cancelAnimationFrame(){}});
- return {editor,card,blocks,fields,config,event,window,hold:()=>timer(),runFrame:()=>frame(),get scroll(){return scroll;},fire(key,event){for(const fn of window.events[key]||[])fn(event);}};
+ return {editor,card,blocks,buttons,selected,get editingOptions(){return editingOptions;},fields,config,event,window,hold:()=>timer(),runFrame:()=>frame(),get scroll(){return scroll;},fire(key,event){for(const fn of window.events[key]||[])fn(event);}};
 }
 
 test('simple mode drags a newly added bottom block to the top and persists its order',()=>{
@@ -123,4 +124,16 @@ test('holding a block on touch moves it while a regular swipe keeps scrolling',(
  g.fire('touchmove',{...swipe,touches:[{...touch,clientY:750}]});
  g.fire('touchend',{...swipe,changedTouches:[touch]});
  assert.equal(g.config.order,undefined);
+});
+
+test('contact icons have no overlay symbols and a long press selects them in simple mode',()=>{
+ const f=fixture(true),icon=f.buttons[0];
+ assert.equal(icon.querySelector(':scope>.block-move-grip'),null);
+ assert.equal(icon.querySelector(':scope>.inline-edit-block'),null);
+ assert.equal(f.editingOptions.value,true);assert.equal(f.editingOptions.simple,true);
+ const touch={identifier:2,clientX:14,clientY:164},event={...f.event(icon),touches:[touch]};
+ f.card.fire('touchstart',event);f.hold();
+ assert.equal(f.selected.at(-1),icon);
+ f.fire('touchend',{...event,changedTouches:[touch]});
+ assert.equal(f.selected.at(-1),icon);
 });

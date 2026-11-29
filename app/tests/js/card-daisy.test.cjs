@@ -54,3 +54,10 @@ test('a button can shrink to its icon and grow back without retaining a large mi
   layout.resizeButton(size,16,320);assert.equal(size.iconSize,16);assert.equal(size.height,16);
   layout.resizeButton(size,-10,320);assert.equal(size.iconSize,16);
 });
+
+test('resizing a compact icon preserves its shape and clamps size to 12–48 px',()=>{
+ const {layout}=fixture(),size={shape:'icon',iconSize:22,height:22,width:50};
+ layout.resizeIcon(size,36);assert.equal(size.shape,'icon');assert.equal(size.iconSize,36);assert.equal(size.height,36);assert.equal(size.width,undefined);
+ layout.resizeIcon(size,5);assert.equal(size.iconSize,12);assert.equal(size.shape,'icon');
+ layout.resizeIcon(size,200);assert.equal(size.iconSize,48);assert.equal(size.height,48);assert.equal(size.shape,'icon');
+});
