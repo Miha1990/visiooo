@@ -19,6 +19,10 @@
 .contact-card [data-layout-block=cover].has-custom-size,.contact-card [data-layout-block=cover].has-custom-size .contact-cover{height:var(--size-height,170px)!important;min-height:80px}
 .contact-card [data-layout-block=cover].has-custom-size .contact-cover{border-radius:var(--size-radius,0)}.contact-cover.has-custom-size{overflow:hidden}.card-logo-frame.has-custom-size>.card-logo{border-radius:inherit}
 .contact-card [data-layout-block=avatar].has-custom-size,.contact-card [data-layout-block=avatar].has-custom-size .contact-avatar{height:var(--size-height,120px)!important;width:100%;min-height:44px;max-width:100%;border-radius:var(--size-radius,50%)}
+.layout-avatar-wrap{display:flex;justify-content:center;align-items:center}.layout-avatar-wrap>.contact-avatar{margin:0 auto!important;width:88px;height:88px;display:block}
+/* The row can span the cover; the photo keeps its chosen border-box size. */
+.contact-card.layout-custom[data-fixed-avatar=true] .contact-body>[data-layout-block=avatar],.contact-card.layout-custom[data-fixed-avatar=true]>[data-layout-block=avatar]{width:var(--avatar-photo-width)!important;flex-basis:var(--avatar-photo-width);box-sizing:border-box}
+.contact-card[data-fixed-avatar=true] [data-layout-block=avatar]>.contact-avatar{width:var(--avatar-photo-width)!important;box-sizing:border-box;flex:none}
 .contact-card [data-layout-block=logo].has-custom-size{width:calc(100%*var(--size-span,3)/12);height:var(--size-height,52px);object-fit:contain}
 .contact-card.layout-custom [data-layout-block=map] iframe{min-height:var(--size-height,220px)}
 .contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons{grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:8px!important}

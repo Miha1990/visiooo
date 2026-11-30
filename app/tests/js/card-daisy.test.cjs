@@ -16,6 +16,29 @@ function fixture(){
   const window={CardButtons:require('../../static/card-buttons.js')};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/card-layout.js'),'utf8'),{window,document,URL,location:{href:'https://visiooo.ru/c/mike'},Event});
   return {card,daisy,toggle,petals,layout:window.CardLayout};
 }
+
+test('moving a sized photo freezes its own dimensions rather than its header row',()=>{
+ const {layout}=fixture(),config={blocks:{avatar:{width:33,height:120,radius:18}}};
+ const photo={offsetWidth:137,offsetHeight:120,getBoundingClientRect:()=>({width:109.6,height:96})};
+ const card={offsetWidth:400,getBoundingClientRect:()=>({width:320}),querySelector:()=>photo};
+ layout.preserveAvatarSize(card,config);
+ assert.equal(config.avatarWidth,137);assert.equal(config.blocks.avatar.height,120);
+ assert.equal(config.blocks.avatar.radius,18);
+ // A new parent or another drag must never overwrite the chosen size.
+ photo.offsetWidth=360;photo.offsetHeight=220;
+ layout.preserveAvatarSize(card,config);
+ assert.equal(config.avatarWidth,137);assert.equal(config.blocks.avatar.height,120);
+ assert.equal(JSON.parse(JSON.stringify(config)).avatarWidth,137);
+});
+
+test('photo capture handles scaled previews and skips hidden photos',()=>{
+ const {layout}=fixture(),config={},photo={getBoundingClientRect:()=>({width:60,height:50})};
+ const card={offsetWidth:400,getBoundingClientRect:()=>({width:200}),querySelector:()=>photo};
+ layout.preserveAvatarSize(card,config);
+ assert.equal(config.avatarWidth,120);assert.equal(config.blocks.avatar.height,100);
+ photo.getBoundingClientRect=()=>({width:0,height:0});
+ const hidden={};layout.preserveAvatarSize(card,hidden);assert.deepEqual(hidden,{});
+});
 test('daisy logos resolve from the fingerprinted static script, not the public card URL',()=>{
   const {card,petals,layout}=fixture();layout.setDaisy(card,{label:'Написать',items:[{kind:'telegram',label:'Telegram',value:'https://t.me/mike'},{kind:'vk',label:'VK',value:'https://vk.com/mike'}]});
   assert.deepEqual(petals.children.map(el=>el.querySelector('img').attrs.src),['https://visiooo.ru/static/icons/telegram.svg','https://visiooo.ru/static/icons/vk.svg']);

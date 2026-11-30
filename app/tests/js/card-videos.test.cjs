@@ -46,7 +46,7 @@ test('multiple videos survive editing, adding a slide and reopening the carousel
 test('saved video height reaches the player styles and clears when reset',()=>{
  const style=()=>({values:{},setProperty(key,value){this.values[key]=value;},removeProperty(key){delete this.values[key];}});
  const video={dataset:{layoutBlock:'video'},classList:{toggle(){}},style:style(),hasAttribute:()=>false};
- const card={dataset:{},classList:{toggle(){},contains:()=>false},dispatchEvent(){},
+ const card={dataset:{},style:style(),classList:{toggle(){},contains:()=>false},dispatchEvent(){},
   querySelector:selector=>selector==='[data-layout-block="video"]'?video:null,
   querySelectorAll:selector=>selector==='[data-layout-block],[data-layout-button]'?[video]:[]};
  const document={currentScript:null,querySelectorAll:()=>[],getElementById:()=>null,querySelector:()=>null},window={};

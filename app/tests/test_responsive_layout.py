@@ -8,7 +8,7 @@ from tests import test_visual_editor as fixtures
 
 
 def sizes():
-    return {'order':['cover','avatar','identity','bio','save','contacts','carousel','daisy'], 'buttonOrder':[2,0,1], 'avatarOverlap':60, 'avatarX':30,
+    return {'order':['cover','avatar','identity','bio','save','contacts','carousel','daisy'], 'buttonOrder':[2,0,1], 'avatarOverlap':60, 'avatarX':30, 'avatarWidth':137,
             'blocks':{'identity':{'width':100,'height':0},'carousel':{'width':100,'height':240}},
             'buttons':{str(i):{'width':25,'shape':'square','radius':12} for i in range(4)},
             'carousel':{'visible':1,'height':240,'fit':'contain','aspect':'custom'}}
@@ -22,7 +22,8 @@ class LayoutSchemaTests(SimpleTestCase):
                        {'blocks':{'identity':{'position':'absolute'}}}, {'blocks':{'unknown':{'width':50}}},
                        {'buttons':{'30':{'width':50}}}, {'carousel':{'visible':100}}, {'carousel':{'fit':'url(javascript:1)'}},
                        {'order':['bio','bio']}, {'order':['unknown']}, {'buttonOrder':[0,0]}, {'buttonOrder':[30]},
-                       {'avatarOverlap':-1}, {'avatarOverlap':101}, {'avatarOverlap':'50px'}, {'avatarX':-1}, {'avatarX':101}, {'avatarX':'left'}):
+                       {'avatarOverlap':-1}, {'avatarOverlap':101}, {'avatarOverlap':'50px'}, {'avatarX':-1}, {'avatarX':101}, {'avatarX':'left'},
+                       {'avatarWidth':0}, {'avatarWidth':721}, {'avatarWidth':'120px'}):
             self.assertTrue(list(VALIDATOR.iter_errors({**base,'layout':layout})),layout)
 
 
