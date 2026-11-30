@@ -2,6 +2,7 @@
 (() => {
   const editor=document.querySelector('.editor'),form=document.getElementById('editor-form'),config=document.getElementById('builder-options');
   if(!editor||!form||!config||typeof HTMLDialogElement==='undefined')return;
+  const templateMode=editor.dataset.templateMode==='true';
   const options=JSON.parse(config.textContent),types=new Map(options.map(item=>[item.kind,item]));
   const source=form.elements.namedItem('button_items');if(!source)return;
   if(editor.querySelector('.contact-card')?.dataset.buttonLayout!=='tiles')form.dataset.pendingBuilder='true';
@@ -38,7 +39,7 @@
   const styling=editor.querySelector('#styling-fields');if(styling)settings.append(styling);
   const templateLink=editor.querySelector('a[href$="/templates"]');if(templateLink)settings.append(templateLink);
   const saveTemplate=editor.querySelector('form[action*="/templates/from-card/"]');if(saveTemplate)settings.append(saveTemplate);
-  const publish=dialog('Публикация визитки');const publishPanel=editor.querySelector('#publish-card');if(publishPanel)publish.append(publishPanel);
+  const publish=dialog(templateMode?'Отправить в шаблоны':'Публикация визитки');const publishPanel=editor.querySelector('#publish-card');if(publishPanel)publish.append(publishPanel);
   const danger=editor.querySelector('.danger-zone');if(danger)settings.append(danger);
   const featureFields=sourceBox.querySelector('[data-card-feature-fields]'),features=dialog('График работы',form),featureSettings=dialog('Главная кнопка и анимация',form);
   if(featureFields){
@@ -126,7 +127,7 @@
     if(draftIcon)item.icon={...draftIcon,size:Number(iconSize.value)};
     if(appearance.value==='plain')item.appearance='plain';
     const href=window.CardButtons.href(item);
-    if(kind!=='file'||value){
+    if((kind!=='file'||value)&&!(templateMode&&!target.value.trim())){
       if(!href){error.textContent=isPhone()?'Укажите полный номер: +7 (___) ___-__-__.':kind==='email'?'Укажите адрес электронной почты.':window.CardButtons.inputs[kind]?'Проверьте имя пользователя или ссылку на выбранную соцсеть.':'Укажите ссылку, например google.com.';target.focus();return false;}
       if(href.startsWith('tel:'))value=item.value;
       else if(href.startsWith('mailto:'))value=href.slice(7);
@@ -209,7 +210,8 @@
   const address=field('card_address'),addressSection=node('section',{class:'builder-address'}),availability=node('p',{'aria-live':'polite',class:'builder-address-status'});
   let checkTimer,checkSerial=0;
   addressSection.append(node('h2',{},'Назначить ссылку'));
-  if(address){const prefix=new URL(document.getElementById('public-url').value);prefix.pathname=prefix.pathname.slice(0,prefix.pathname.lastIndexOf('/')+1);
+  addressSection.hidden=templateMode;
+  if(address&&!templateMode){const prefix=new URL(document.getElementById('public-url').value);prefix.pathname=prefix.pathname.slice(0,prefix.pathname.lastIndexOf('/')+1);
     address.placeholder='ivan-petrov';
     addressSection.append(node('label',{for:address.id},'Адрес визитки'),node('p',{class:'builder-address-prefix'},prefix.href),address,node('p',{},'Для нового адреса: 3–40 латинских букв, цифр или дефисов. Например, ivan-petrov.'),availability,
       node('p',{class:'builder-address-warning'},'Ссылка постоянная: изменение контактов не меняет её и QR-код. При смене адреса QR-код изменится, старая ссылка перестанет работать. Сменить адрес опубликованной визитки можно только с подтверждением.'));
@@ -253,9 +255,9 @@
   form.addEventListener('submit',event=>{if(!form.checkValidity()){event.preventDefault();const invalid=form.querySelector(':invalid');const d=invalid?.closest('dialog');if(d&&!d.open)d.showModal();invalid?.reportValidity();}else if(form.confirmAddress&&!form.confirmAddress())event.preventDefault();});
   const saveChoices=dialog('Сохранить визитку');saveChoices.classList.add('builder-save-choices');
   const saveDraft=node('button',{type:'submit',form:form.id,name:'save_and_close',value:'yes',class:'button'},'Сохранить черновик');
-  saveChoices.append(node('p',{},'Черновик виден только вам. Публикация обновит визитку для посетителей, включая удаление фотографий.'),saveDraft,button('Опубликовать',()=>{saveChoices.close();publish.showModal();},'button'));
+  saveChoices.append(node('p',{},templateMode?'Черновик скрыт от пользователей. Отправьте готовую визитку в каталог шаблонов.':'Черновик виден только вам. Публикация обновит визитку для посетителей, включая удаление фотографий.'),saveDraft,button(templateMode?'Отправить в шаблоны':'Опубликовать',()=>{saveChoices.close();publish.showModal();},'button'));
   saveDraft.addEventListener('click',()=>saveChoices.close());
-  const topbar=node('nav',{class:'builder-topbar','aria-label':'Редактирование визитки'}),back=node('a',{href:'/app/cards','aria-label':'На главную'},'← На главную'),save=button('Сохранить и закрыть',()=>saveChoices.showModal());
+  const topbar=node('nav',{class:'builder-topbar','aria-label':'Редактирование визитки'}),back=node('a',{href:templateMode?'/control/templates':'/app/cards','aria-label':templateMode?'К шаблонам':'На главную'},'← На главную'),save=button('Сохранить и закрыть',()=>saveChoices.showModal());
   topbar.append(back,save);editor.prepend(topbar);
   const toolbar=node('div',{class:'builder-toolbar'}),addField=button('+ Добавить блок',()=>choose(),'builder-add-row'),preview=button('Предпросмотр',()=>setView(editor.dataset.view==='preview'?'edit':'preview'));
   toolbar.append(preview);editor.append(toolbar);form.append(addField);

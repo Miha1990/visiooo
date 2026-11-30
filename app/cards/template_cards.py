@@ -1,0 +1,141 @@
+"""Template authors use the customer editor; catalog entries remain snapshots."""
+from copy import deepcopy
+import uuid
+
+from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.db import transaction
+
+from .models import Asset, ButtonIconAsset, Card, CardTemplate, TemplatePhoto, empty_content
+from .services import Conflict
+
+
+@transaction.atomic
+def start_editor(user, item):
+    from workspaces.models import Workspace, Membership
+    from billing.models import Subscription
+    from .designs import BLOCKS, DEFAULT
+    item = CardTemplate.objects.select_for_update().get(pk=item.pk)
+    existing = Card.objects.filter(template=item).first()
+    if existing:
+        return existing
+    workspace, _ = Workspace.objects.get_or_create(owner=user)
+    Membership.objects.get_or_create(user=user, workspace=workspace)
+    Subscription.objects.get_or_create(workspace=workspace)
+    content = empty_content()
+    # Preserve existing catalog designs when opening their flexible editor.
+    content.update(design=deepcopy(item.draft), accent=item.draft['accent'])
+    if not item.published_version and item.version == 1 and item.draft == DEFAULT:
+        content['design']['blocks'] = [key for key, _ in BLOCKS]
+    return Card.objects.create(template=item, workspace=workspace, draft=content)
+
+
+@transaction.atomic
+def send_to_catalog(user, pk, version, metadata):
+    from .services import own_card
+    from .validation import validate_content
+    from .designs import BLOCKS, from_content, validate_resources
+    from .image_slots import IMAGE_FIELDS
+    card = own_card(user, pk)
+    card = Card.objects.select_for_update().get(pk=card.pk)
+    if not card.template_id:
+        raise ValidationError('Это обычная визитка.')
+    item = CardTemplate.objects.select_for_update().get(pk=card.template_id)
+    if card.draft_version != version:
+        raise Conflict('Черновик изменился. Сохраните визитку и повторите отправку.')
+    content = deepcopy(card.draft)
+    validate_content(content, workspace=card.workspace)
+    definition = from_content(content)
+    if not content.get('design'):
+        definition['blocks'] = [key for key, _ in BLOCKS]
+    validate_resources(definition, card.workspace.owner)
+    from .models import TemplateIcon
+    from .designs import icon_ids
+    for custom in TemplateIcon.objects.filter(pk__in=icon_ids(definition), owner__isnull=False):
+        shared = TemplateIcon.objects.create(name=custom.name, svg=custom.svg)
+        for role, value in definition.get('icons', {}).items():
+            if value == str(custom.pk):
+                definition['icons'][role] = str(shared.pk)
+        for settings in definition.get('blockStyles', {}).values():
+            if settings.get('icon') == str(custom.pk):
+                settings['icon'] = str(shared.pk)
+    if content.get('design'):
+        content['design'] = deepcopy(definition)
+    # Shared photographs are immutable copies, independent of later draft edits.
+    from .images import private_storage
+    storage = private_storage()
+    images = definition.setdefault('images', {})
+    def photo(pk):
+        asset = Asset.objects.get(pk=pk, workspace=card.workspace, kind='image')
+        with storage.open(asset.object_key, 'rb') as stream:
+            image = TemplatePhoto.objects.create(name='Фото шаблона', image=stream.read())
+        return str(image.pk)
+    for slot, field in IMAGE_FIELDS.items():
+        if content.get(field):
+            images[slot] = photo(content[field])
+    if 'galleryAssetIds' in content:
+        definition.setdefault('carousel', {'visible': 1, 'height': 240, 'autoplay': False, 'interval': 5})
+        definition['carousel']['photos'] = [photo(pk) for pk in content['galleryAssetIds']]
+    from .designs import validate_design
+    validate_design(definition)
+    content['design'] = deepcopy(definition)
+    item.name = metadata['name']
+    item.description = metadata['description']
+    item.category = metadata['category']
+    item.draft = deepcopy(definition)
+    item.published = definition
+    item.published_content = content
+    item.status = 'published'
+    item.version += 1
+    item.published_version += 1
+    item.save()
+    return item
+
+
+def customer_content(item, content, workspace, saved_keys):
+    """Keep icon slots and geometry; never copy an author's contact targets."""
+    from .button_builder import initial_buttons
+    from .button_icons import all_buttons
+    from .images import private_storage
+    from .validation import validate_content
+    blueprint = item.published_content
+    content = deepcopy(content)
+    if blueprint.get('layout'):
+        content['layout'] = deepcopy(blueprint['layout'])
+    if not initial_buttons(content):
+        content.update(buttonLayout='tiles', buttons=deepcopy(blueprint.get('buttons', [])))
+        for button in content['buttons']:
+            button['value'] = ''
+            button.pop('extension', None)
+    if blueprint.get('daisy') and not content.get('daisy'):
+        content['daisy'] = deepcopy(blueprint['daisy'])
+        for button in content['daisy']['items']:
+            button['value'] = ''
+            button.pop('extension', None)
+    # Copy private uploads into the customer's workspace, once per source icon.
+    copied = {}
+    storage = private_storage()
+    editor = item.editing_card
+    for button in all_buttons(content):
+        icon = button.get('icon', {})
+        if icon.get('source') != 'custom':
+            continue
+        old_id = icon['customAssetId']
+        if old_id not in copied:
+            source = ButtonIconAsset.objects.filter(pk=old_id, workspace=editor.workspace).first()
+            if source is None:
+                continue  # An existing customer's icon is validated in their workspace below.
+            from django.db.models import Sum
+            from .services import active_subscription
+            used = (ButtonIconAsset.objects.filter(workspace=workspace).aggregate(n=Sum('bytes'))['n'] or 0) + (Asset.objects.filter(workspace=workspace).aggregate(n=Sum('bytes'))['n'] or 0)
+            if ButtonIconAsset.objects.filter(workspace=workspace).count() >= 100 or used + source.bytes > (50 if active_subscription(workspace) else 10)*1024*1024:
+                raise ValidationError('Недостаточно места для иконок шаблона.')
+            with storage.open(source.object_key, 'rb') as stream:
+                key = storage.save(f'button-icons/{workspace.pk}/{uuid.uuid4().hex}', ContentFile(stream.read()))
+            saved_keys.append(key)
+            copy = ButtonIconAsset.objects.create(workspace=workspace, object_key=key, mime=source.mime,
+                                                 bytes=source.bytes, monochrome=source.monochrome)
+            copied[old_id] = str(copy.pk)
+        icon['customAssetId'] = copied[old_id]
+    validate_content(content, workspace=workspace)
+    return content

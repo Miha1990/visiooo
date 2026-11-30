@@ -48,10 +48,13 @@ def create(request):
         raise PermissionDenied
     form = NewTemplateForm(request.POST if request.method == 'POST' else None)
     if request.method == 'POST' and form.is_valid():
-        item = form.save(commit=False)
-        item.draft = deepcopy(DEFAULT)
-        item.save()
-        return redirect303(f'/control/templates/{item.pk}')
+        from .template_cards import start_editor
+        with transaction.atomic():
+            item = form.save(commit=False)
+            item.draft = deepcopy(DEFAULT)
+            item.save()
+            card = start_editor(request.user, item)
+        return redirect303(f'/app/cards/{card.pk}/edit')
     return render(request, 'studio/create.html', {'form': form},
                   status=422 if request.method == 'POST' else 200)
 
@@ -62,8 +65,11 @@ def index(request):
     if request.method == 'POST':
         if not request.user.has_perm('cards.add_cardtemplate'):
             raise PermissionDenied
-        item = CardTemplate.objects.create(name='Новый шаблон', draft=deepcopy(DEFAULT))
-        return redirect303(f'/control/templates/{item.pk}')
+        from .template_cards import start_editor
+        with transaction.atomic():
+            item = CardTemplate.objects.create(name='Новый шаблон', draft=deepcopy(DEFAULT))
+            card = start_editor(request.user, item)
+        return redirect303(f'/app/cards/{card.pk}/edit')
     return render(request, 'studio/index.html', {'items': CardTemplate.objects.all()})
 
 
@@ -71,6 +77,8 @@ def index(request):
 @require_http_methods(['GET','POST'])
 def edit(request, pk):
     item = get_object_or_404(CardTemplate, pk=pk)
+    if hasattr(item, 'editing_card'):
+        return redirect303(f'/app/cards/{item.editing_card.pk}/edit')
     form = TemplateForm(request.POST if request.method == 'POST' else None, item=item)
     status = 200
     if request.method == 'POST':
@@ -195,6 +203,62 @@ def template_content(item, content):
     return content
 
 
+@manager
+@require_POST
+def flexible(request, pk):
+    from .template_cards import start_editor
+    item = get_object_or_404(CardTemplate, pk=pk)
+    card = start_editor(request.user, item)
+    return redirect303(f'/app/cards/{card.pk}/edit')
+
+
+@manager
+@require_POST
+def send(request, pk):
+    from .template_cards import send_to_catalog
+    card = own_card(request.user, pk)
+    if not card.template_id:
+        from django.http import Http404
+        raise Http404
+    form = NewTemplateForm(request.POST)
+    if not form.is_valid():
+        return HttpResponse(form.errors.as_text(), status=422)
+    try:
+        if request.POST.get('shared_media') != 'yes':
+            raise ValidationError('Подтвердите, что изображения и иконки можно использовать в шаблонах.')
+        send_to_catalog(request.user, pk, int(request.POST.get('draft_version', '0')), form.cleaned_data)
+    except Conflict as error:
+        return HttpResponse(str(error), status=409)
+    except (ValueError, ValidationError) as error:
+        return HttpResponse(' '.join(error.messages) if isinstance(error, ValidationError) else 'Проверьте версию черновика.', status=422)
+    messages.success(request, 'Визитка отправлена в шаблоны. Пользователи могут выбрать её оформление.')
+    return redirect303(f'/app/cards/{pk}/edit')
+
+
+@login_required
+@never_cache
+@require_safe
+def asset(request, pk, asset_id, *, icon=False):
+    from .models import Asset, ButtonIconAsset
+    from .image_slots import content_asset_ids
+    from .button_icons import all_buttons
+    from .asset_views import image_response
+    from .icon_views import asset_response
+    from django.http import Http404
+    item = get_object_or_404(CardTemplate, pk=pk, status='published')
+    if not hasattr(item, 'editing_card'):
+        raise Http404
+    content = item.published_content
+    refs = ({str(b.get('icon', {}).get('customAssetId')) for b in all_buttons(content)}
+            if icon else content_asset_ids(content))
+    if str(asset_id) not in refs:
+        raise Http404
+    resource = get_object_or_404(ButtonIconAsset if icon else Asset, pk=asset_id, workspace=item.editing_card.workspace)
+    response = asset_response(resource, True) if icon else image_response(resource)
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
 @login_required
 @never_cache
 @require_http_methods(['GET','POST'])
@@ -207,17 +271,31 @@ def catalog(request, pk=None):
             from django.http import Http404
             raise Http404
         item = get_object_or_404(CardTemplate, pk=template_id, status='published')
+        saved_keys = []
         try:
             with transaction.atomic():
                 target = card if card else create_card(request.user)
                 content = template_content(item, target.draft)
+                if item.published_content:
+                    from .template_cards import customer_content
+                    content = customer_content(item, content, target.workspace, saved_keys)
                 version = int(request.POST.get('draft_version', '0')) if card else target.draft_version
                 save_card(request.user, target.pk, version, content)
         except (ValueError, ValidationError, Conflict) as error:
+            from .images import private_storage
+            for key in saved_keys:
+                private_storage().delete(key)
             messages.error(request, ' '.join(error.messages) if isinstance(error, ValidationError) else 'Черновик изменён. Обновите страницу и повторите выбор.')
+        except Exception:
+            from .images import private_storage
+            for key in saved_keys:
+                private_storage().delete(key)
+            raise
         else:
             messages.success(request, 'Шаблон применён. Добавьте свои данные и опубликуйте визитку.')
             return redirect303(f'/app/cards/{target.pk}/edit')
         return redirect303(f'/app/cards/{pk}/edit' if card else '/app/templates')
-    items = [{'item': item, **demo(item.published, item.pk)} for item in CardTemplate.objects.filter(status='published')]
+    items = [{'item': item, **({'content': item.published_content, 'template_preview': item}
+                              if item.published_content else demo(item.published, item.pk))}
+             for item in CardTemplate.objects.filter(status='published')]
     return render(request, 'studio/catalog.html', {'items': items, 'card': card})

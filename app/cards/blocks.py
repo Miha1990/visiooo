@@ -162,7 +162,7 @@ def upload_pdf(user, pk, version, upload):
     storage = private_storage(); key = None
     try:
         with transaction.atomic():
-            workspace = Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
+            workspace = Workspace.objects.select_for_update().get(pk=own_card(user, pk).workspace_id)
             card = own_card(user, pk)
             if card.draft_version != version: raise Conflict('Черновик изменился. Обновите страницу.')
             used = Asset.objects.filter(workspace=workspace, pk__in=referenced_asset_ids(workspace.pk)).aggregate(total=Sum('bytes'))['total'] or 0

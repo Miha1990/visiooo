@@ -10,7 +10,7 @@ class DomainForm(forms.Form):
 
     def __init__(self, *args, workspace, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['card'].queryset = Card.objects.filter(workspace=workspace).exclude(status='deleted')
+        self.fields['card'].queryset = Card.objects.filter(workspace=workspace, template__isnull=True).exclude(status='deleted')
 
     def clean_hostname(self):
         return normalize_hostname(self.cleaned_data['hostname'])
@@ -22,4 +22,4 @@ class DomainTargetForm(forms.Form):
 
     def __init__(self, *args, workspace, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['card'].queryset = Card.objects.filter(workspace=workspace).exclude(status='deleted')
+        self.fields['card'].queryset = Card.objects.filter(workspace=workspace, template__isnull=True).exclude(status='deleted')

@@ -23,7 +23,7 @@ class PhysicalCardForm(forms.Form):
 
     def __init__(self, *args, workspace, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['card'].queryset = Card.objects.filter(workspace=workspace).exclude(status='deleted')
+        self.fields['card'].queryset = Card.objects.filter(workspace=workspace, template__isnull=True).exclude(status='deleted')
 
 
 class PhysicalIssueForm(forms.Form):
@@ -38,7 +38,7 @@ class PhysicalActivationForm(forms.Form):
 
     def __init__(self, *args, workspace, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['card'].queryset = Card.objects.filter(workspace=workspace, status__in=['draft', 'published'])
+        self.fields['card'].queryset = Card.objects.filter(workspace=workspace, template__isnull=True, status__in=['draft', 'published'])
         self.fields['card'].required = self.fields['card'].queryset.exists()
 
 
@@ -66,11 +66,11 @@ def activate_physical(user, public_id, card=None):
     if PhysicalCard.objects.filter(workspace=workspace).count() >= 20:
         raise ValidationError('В пространстве доступно до 20 физических визиток.')
     if card is None:
-        if Card.objects.filter(workspace=workspace).exclude(status='deleted').exists():
+        if Card.objects.filter(workspace=workspace, template__isnull=True).exclude(status='deleted').exists():
             raise ValidationError('Выберите электронную визитку для этой карты.')
         card = create_card(user)
     else:
-        card = own_card(user, card.pk)
+        card = own_card(user, card.pk, allow_template=False)
     item.workspace, item.card, item.enabled = workspace, card, True
     item.version += 1
     item.save(update_fields=['workspace', 'card', 'enabled', 'version', 'updated_at'])
@@ -88,7 +88,7 @@ def create_physical(user, label, card=None, enabled=True):
     if PhysicalCard.objects.filter(workspace=workspace).count() >= 20:
         raise ValidationError('В пространстве доступно до 20 физических визиток.')
     if card:
-        card = own_card(user, card.pk)
+        card = own_card(user, card.pk, allow_template=False)
     item = PhysicalCard.objects.create(workspace=workspace, card=card, label=label, enabled=enabled)
     PhysicalCardEvent.objects.create(physical_card=item, actor=user, action='created', target_card=card)
     return item
@@ -103,7 +103,7 @@ def update_physical(user, pk, version, label, card=None, enabled=True):
     if item.blocked:
         raise ValidationError('Физическая визитка заблокирована администратором.')
     if card:
-        card = own_card(user, card.pk)
+        card = own_card(user, card.pk, allow_template=False)
     item.label, item.card, item.enabled = label, card, enabled
     item.version += 1
     item.save(update_fields=['label', 'card', 'enabled', 'version', 'updated_at'])

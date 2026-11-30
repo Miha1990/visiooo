@@ -49,7 +49,7 @@
     const base=new URL('icons/',scriptUrl||location.href).href;
     target.replaceChildren();target.classList.add('builder-contact-buttons');card.dataset.buttonLayout='tiles';
     for(const [index,item] of items.entries()){
-      const url=href(item,card.dataset.localFileUrl||'');if(!url)continue;
+      const url=href(item,card.dataset.localFileUrl||'')||(card.closest?.('.editor')&&!String(item.value||'').trim()?'#':'');if(!url)continue;
       const a=document.createElement('a'),img=document.createElement('img'),label=document.createElement('span');
       a.className='builder-contact-button';a.dataset.layoutButton=String(index);a.href=url;img.src=base+icon(item.kind)+'.svg';img.width=28;img.height=28;img.alt='';label.textContent=item.label;label.hidden=!item.label;a.setAttribute('aria-label',item.label||item.kind);
       a.dataset.buttonAppearance=item.appearance||'framed';

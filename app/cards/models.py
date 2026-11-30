@@ -22,6 +22,7 @@ class CardTemplate(models.Model):
     version = models.PositiveIntegerField('Версия черновика', default=1)
     published = models.JSONField('Опубликованное оформление', default=dict)
     published_version = models.PositiveIntegerField('Редакция в каталоге', default=0)
+    published_content = models.JSONField('Образец в каталоге', default=dict, blank=True)
     status = models.CharField('Состояние', max_length=12, default='draft', choices=[
         ('draft', 'Черновик'), ('published', 'В каталоге'), ('archived', 'В архиве')])
     position = models.PositiveIntegerField('Порядок в каталоге', default=0)
@@ -67,6 +68,8 @@ class TemplatePhoto(models.Model):
 class Card(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name='Идентификатор')
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, verbose_name='Личный кабинет')
+    template = models.OneToOneField(CardTemplate, null=True, blank=True, on_delete=models.CASCADE,
+                                   related_name='editing_card', verbose_name='Редактируемый шаблон')
     public_id = models.CharField(max_length=40, unique=True, default=public_id, editable=False, verbose_name='Публичный идентификатор')
     draft = models.JSONField(default=empty_content, verbose_name='Черновик')
     draft_version = models.PositiveIntegerField(default=1, verbose_name='Версия черновика')

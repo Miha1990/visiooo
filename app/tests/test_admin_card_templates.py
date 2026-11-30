@@ -38,9 +38,12 @@ class AdminCardTemplateTests(TestCase):
         self.assertEqual(item.name, 'Для мастера')
         self.assertEqual(item.status, 'draft')
         self.assertFalse(item.published)
-        self.assertFalse(Card.objects.exists())
-        self.assertFalse(Workspace.objects.exists())
-        self.assertContains(self.client.get(f'/control/templates/{item.pk}'), 'Отправить в шаблоны')
+        card = Card.objects.get(template=item)
+        self.assertEqual(card.status, 'draft')
+        self.assertIsNone(card.published_revision_id)
+        self.assertFalse(Subscription.objects.get(workspace=card.workspace).is_active)
+        self.assertContains(self.client.get(f'/app/cards/{card.pk}/edit'), 'Отправить в шаблоны')
+        self.assertEqual(self.client.get(f'/control/templates/{item.pk}')['Location'], f'/app/cards/{card.pk}/edit')
 
     def test_creation_checks_permission_and_input_and_does_not_mutate_on_get(self):
         self.client.get('/control/templates/new')
@@ -115,19 +118,16 @@ class AdminCardTemplateTests(TestCase):
         workspace = self.customer()
         self.assertNotContains(self.client.get('/app/templates'), item.name)
         self.client.force_login(self.admin)
-        data = deepcopy(DEFAULT)
-        data.pop('blocks')
-        data.pop('icons')
-        data.update(name=item.name, description=item.description, category='', position=0,
-                    version=1, block_order=','.join(DEFAULT['blocks']), operation='publish')
-        response = self.client.post(f'/control/templates/{item.pk}', data, headers={'Accept': 'application/json'})
-        self.assertEqual(response.status_code, 200, response.content)
-        self.assertTrue(response.json()['published'])
+        card = item.editing_card
+        data = dict(name=item.name, description=item.description, category='',
+                    draft_version=card.draft_version, shared_media='yes')
+        response = self.client.post(f'/control/template-cards/{card.pk}/publish', data)
+        self.assertEqual(response.status_code, 303, response.content)
         item.refresh_from_db()
         self.assertEqual(item.status, 'published')
-        self.assertFalse(Card.objects.exists())
-        self.assertEqual(Workspace.objects.count(), 1)  # Only the customer's workspace.
+        self.assertFalse(Card.objects.filter(template__isnull=True).exists())
+        self.assertEqual(Workspace.objects.count(), 2)
         self.client.force_login(workspace.owner)
         self.assertContains(self.client.get('/app/templates'), item.name)
         self.client.post('/app/templates', {'template_id': item.pk})
-        self.assertEqual(Card.objects.get().workspace, workspace)
+        self.assertEqual(Card.objects.get(template__isnull=True).workspace, workspace)

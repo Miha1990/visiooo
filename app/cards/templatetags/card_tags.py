@@ -49,6 +49,8 @@ def button_items(context, items):
         elif kind == 'email': href = 'mailto:' + value
         elif kind == 'file' and not value: href = document_url(context); external = False
         else: href = value
+        if not value and kind != 'file':
+            href = '#' if context.get('preview') or context.get('template_preview') else ''
         if href:
             result.append({**item, 'index':index, 'href':href, 'icon':static('icons/'+TYPES[kind]['icon']+'.svg'),
                            'external':external, 'download':kind == 'file', 'accessible_label':item['label'] or TYPES[kind]['label'],
@@ -108,6 +110,8 @@ def card_image(context, slot):
     from django.templatetags.static import static
     content=context['content']; examples=context.get('example_assets')
     pk=content.get(IMAGE_FIELDS[slot]); card=context.get('card')
+    if pk and context.get('template_preview'):
+        return reverse('template_asset', args=[context['template_preview'].pk, pk])
     if pk and not examples and card:
         return reverse('preview_asset',args=[card.pk,pk]) if context.get('preview') else reverse('public_asset',args=[card.public_id,pk])
     shared=content.get('design',{}).get('images',{}).get(slot)
@@ -119,6 +123,8 @@ def card_image(context, slot):
 def gallery_images(context):
     from django.urls import reverse
     content=context['content']; card=context.get('card')
+    if context.get('template_preview') and 'galleryAssetIds' in content:
+        return [{'id':pk, 'url':reverse('template_asset',args=[context['template_preview'].pk,pk])} for pk in content['galleryAssetIds']]
     if context.get('example_gallery'):
         return context['example_gallery']
     if 'galleryAssetIds' in content and card and not context.get('example_assets'):
@@ -152,6 +158,8 @@ def document_url(context):
     if context.get('example_pdf_url'):
         return context['example_pdf_url']
     pk = context['content'].get('document', {}).get('assetId')
+    if pk and context.get('template_preview'):
+        return reverse('template_asset', args=[context['template_preview'].pk, pk])
     card = context.get('card')
     if not pk or not card: return ''
     return reverse('preview_asset', args=[card.pk, pk]) if context.get('preview') else reverse('public_asset', args=[card.public_id, pk])

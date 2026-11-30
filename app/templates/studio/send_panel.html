@@ -1,0 +1,12 @@
+<div class="panel publish-panel" id="publish-card">
+<h2>Отправить в шаблоны</h2>
+<p>Настраивайте иконки, цвета, размеры и порядок блоков как в обычной визитке. Перед отправкой изменения сохранятся автоматически.</p>
+<form method="post" action="{% url 'template_send' card.pk %}" class="stack">
+{% csrf_token %}<input type="hidden" name="draft_version" value="{{ card.draft_version }}">
+{{ template_form.as_div }}
+<p class="helptext">Пользователи получат оформление и пустые кнопки для своих контактов. Демонстрационные телефоны, ссылки, видео, адрес и PDF не копируются. Фотографии и собственные иконки предназначены для общего использования.</p>
+<label class="check-label"><input type="checkbox" name="shared_media" value="yes" required> Подтверждаю, что изображения и иконки можно использовать в общедоступных шаблонах.</label>
+<button class="button">Отправить в шаблоны</button>
+</form>
+{% if card.template.status == 'published' %}<form method="post" action="{% url 'template_archive' card.template_id %}">{% csrf_token %}<input type="hidden" name="version" value="{{ card.template.version }}"><button class="text-button">Убрать из каталога</button></form>{% endif %}
+</div>

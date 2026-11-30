@@ -11,7 +11,7 @@ SCHEMA = json.loads((Path(__file__).resolve().parents[2] / 'card.schema.json').r
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 
 
-def validate_content(content, workspace=None):
+def validate_content(content, workspace=None, *, allow_empty_buttons=True):
     errors = sorted(VALIDATOR.iter_errors(content), key=lambda error: str(error.path))
     if errors:
         raise ValidationError('Проверьте содержимое: ' + '; '.join(
@@ -22,7 +22,7 @@ def validate_content(content, workspace=None):
     validate_icon_resources(content,workspace)
     if content.get('daisy'):
         from .button_builder import clean_buttons
-        if clean_buttons(content['daisy']['items']) != content['daisy']['items']:
+        if clean_buttons(content['daisy']['items'], allow_empty=allow_empty_buttons) != content['daisy']['items']:
             raise ValidationError('Проверьте контакты в блоке «Ромашка».')
         if any(ord(c) < 32 for c in content['daisy']['label']):
             raise ValidationError('Название «Ромашки» должно быть одной строкой.')
@@ -33,7 +33,7 @@ def validate_content(content, workspace=None):
             raise ValidationError('Цвет контурных кнопок должен хорошо отличаться от фона.')
     if 'buttons' in content:
         from .button_builder import clean_buttons
-        if clean_buttons(content['buttons']) != content['buttons']:
+        if clean_buttons(content['buttons'], allow_empty=allow_empty_buttons) != content['buttons']:
             raise ValidationError('Проверьте номера телефонов и ссылки в кнопках.')
     from .models import Asset
     from .blocks import video_items, video_player_url

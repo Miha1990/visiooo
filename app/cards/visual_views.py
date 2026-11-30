@@ -90,7 +90,7 @@ def upload_gallery_many(user, pk, version, uploads):
     storage = private_storage(); keys = []
     try:
         with transaction.atomic():
-            workspace = Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
+            workspace = Workspace.objects.select_for_update().get(pk=own_card(user, pk).workspace_id)
             card = own_card(user,pk)
             if card.draft_version != version:
                 raise Conflict('Черновик изменился. Обновите страницу.')

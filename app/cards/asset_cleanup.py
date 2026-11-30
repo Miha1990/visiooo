@@ -16,12 +16,14 @@ def referenced_asset_ids(workspace_id, replacement=None):
     A replacement is used to calculate the quota for the prospective draft.
     """
     referenced = set()
-    cards = Card.objects.filter(workspace_id=workspace_id).exclude(status='deleted').select_related('published_revision')
+    cards = Card.objects.filter(workspace_id=workspace_id).exclude(status='deleted').select_related('published_revision', 'template')
     for card in cards:
         draft = replacement[1] if replacement and card.pk == replacement[0] else card.draft
         contents = [draft]
         if card.published_revision_id:
             contents.append(card.published_revision.content)
+        if card.template_id:
+            contents.append(card.template.published_content)
         for content in contents:
             referenced.update(content_asset_ids(content))
     return referenced

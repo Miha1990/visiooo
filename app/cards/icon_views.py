@@ -118,7 +118,15 @@ def asset_response(asset,private=False):
 @login_required
 @require_GET
 def preview_asset(request,asset_id):
-    asset=get_object_or_404(ButtonIconAsset,pk=asset_id,workspace=workspace_for(request.user))
+    asset=get_object_or_404(ButtonIconAsset,pk=asset_id)
+    if asset.workspace.owner_id != request.user.pk:
+        from .models import Card
+        allowed = request.user.is_staff and request.user.has_perm('cards.change_cardtemplate')
+        referenced = allowed and any(str(asset.pk) == str(button.get('icon', {}).get('customAssetId'))
+            for card in Card.objects.filter(workspace=asset.workspace, template__isnull=False).select_related('template')
+            for content in [card.draft, card.template.published_content] for button in all_buttons(content))
+        if not referenced:
+            raise Http404
     if request.GET.get('info')=='1':return JsonResponse({'id':str(asset.pk),'url':f'/app/icon-assets/{asset.pk}','monochrome':asset.monochrome})
     return asset_response(asset,True)
 

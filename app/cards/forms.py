@@ -205,7 +205,7 @@ class CardForm(forms.Form):
                     raise ValueError
                 if key == 'daisy' and value:
                     from .button_builder import clean_buttons
-                    value['items'] = clean_buttons(value.get('items', []))
+                    value['items'] = clean_buttons(value.get('items', []), allow_empty=True)
                 content.pop(key, None)
                 if value:
                     content[key] = value
@@ -298,7 +298,7 @@ class CardForm(forms.Form):
         try:
             if self.data.get('builder_mode') == 'tiles':
                 from .button_builder import clean_buttons, apply_buttons
-                content = apply_buttons(content, clean_buttons(data.get('button_items') or '[]'))
+                content = apply_buttons(content, clean_buttons(data.get('button_items') or '[]', allow_empty=True))
             removed = json.loads(data.get('removed_blocks') or '[]')
             if not isinstance(removed, list) or any(key not in ('carousel', 'document') for key in removed):
                 raise ValidationError('Недопустимый блок для удаления.')

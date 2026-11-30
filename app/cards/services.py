@@ -17,9 +17,17 @@ def workspace_for(user):
     return get_object_or_404(Workspace, owner=user, membership__user=user, membership__role='owner')
 
 
-def own_card(user, pk):
-    return get_object_or_404(Card.objects.select_related('published_revision'), pk=pk,
-                             workspace=workspace_for(user), status__in=['draft', 'published'])
+def own_card(user, pk, *, allow_template=True):
+    from django.db.models import Q
+    scope = Q(workspace__owner=user, workspace__membership__user=user, workspace__membership__role='owner', template__isnull=True)
+    if allow_template and user.is_staff and user.has_perm('cards.change_cardtemplate'):
+        scope |= Q(template__isnull=False)
+    card = get_object_or_404(Card.objects.select_related('published_revision', 'template', 'workspace'), scope,
+                             pk=pk, status__in=['draft', 'published'])
+    if card.template_id and not (user.is_staff and user.has_perm('cards.change_cardtemplate')):
+        from django.http import Http404
+        raise Http404
+    return card
 
 
 def active_subscription(workspace):
@@ -31,7 +39,7 @@ def active_subscription(workspace):
 def create_card(user):
     workspace = Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
     limit = 3 if active_subscription(workspace) else 1
-    if workspace.card_set.exclude(status='deleted').count() >= limit:
+    if workspace.card_set.filter(template__isnull=True).exclude(status='deleted').count() >= limit:
         raise ValidationError(f'Доступно визиток: {limit}. Для трёх визиток нужен активный Профи.')
     card = Card.objects.create(workspace=workspace)
     CardAddress.objects.create(card=card, address=card.public_id)
@@ -40,8 +48,8 @@ def create_card(user):
 
 @transaction.atomic
 def save_card(user, pk, version, content, address=None, address_confirmed=False):
-    Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
     card = own_card(user, pk)
+    Workspace.objects.select_for_update().get(pk=card.workspace_id)
     if card.draft_version != version:
         raise Conflict('Визитка изменена в другой вкладке. Обновите страницу.')
     changes = {}
@@ -75,6 +83,8 @@ def publish_card(user, pk, version, publication_conditions=''):
     workspace = Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
     card = get_object_or_404(Card.objects.select_for_update(), pk=pk, workspace=workspace,
                             status__in=['draft', 'published'])
+    if card.template_id:
+        raise ValidationError('Эта визитка предназначена для шаблонов. Используйте «Отправить в шаблоны».')
     if card.draft_version != version:
         raise Conflict('Перед публикацией обновите страницу: черновик уже изменён.')
     if card.blocked:
@@ -83,7 +93,7 @@ def publish_card(user, pk, version, publication_conditions=''):
         raise ValidationError('Сначала подтвердите email по ссылке из письма.')
     if not active_subscription(workspace):
         raise ValidationError('Для публикации необходим оплаченный Профи.')
-    validate_content(card.draft, workspace=workspace)
+    validate_content(card.draft, workspace=workspace, allow_empty_buttons=False)
     revision = CardRevision.objects.create(card=card, content=card.draft,
                                             publication_conditions=publication_conditions)
     card.published_revision = revision
@@ -96,7 +106,7 @@ def publish_card(user, pk, version, publication_conditions=''):
 @transaction.atomic
 def delete_card(user, pk):
     workspace = Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
-    card = own_card(user, pk)
+    card = own_card(user, pk, allow_template=False)
     # Keep the identifier reserved for existing printed QR codes.
     Card.objects.filter(pk=card.pk).update(status='deleted', draft={}, published_revision=None)
     card.revisions.all().delete()
@@ -106,7 +116,7 @@ def delete_card(user, pk):
 @transaction.atomic
 def unpublish_card(user, pk):
     Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
-    card = own_card(user, pk)
+    card = own_card(user, pk, allow_template=False)
     Card.objects.filter(pk=card.pk).update(status='draft')
 
 
@@ -124,5 +134,5 @@ def public_card(public_id, workspace=None, *, load_content=True):
         Q(has_access_grant=True))
     if not load_content:
         cards = cards.defer('published_revision__content')
-    return get_object_or_404(cards, public_id=public_id, status='published', blocked=False,
+    return get_object_or_404(cards, public_id=public_id, template__isnull=True, status='published', blocked=False,
                             published_revision__isnull=False, **scope)

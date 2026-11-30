@@ -30,7 +30,7 @@ def change_target(user, pk, card, generation):
         raise ValidationError('Домен заблокирован администратором.')
     if binding.generation != generation:
         raise ValidationError('Настройки изменились в другой вкладке. Обновите страницу.')
-    binding.root_card = own_card(user, card.pk)
+    binding.root_card = own_card(user, card.pk, allow_template=False)
     binding.generation = uuid.uuid4()
     if binding.state in ('queued', 'issuing'):
         binding.state = 'verified'
@@ -42,7 +42,7 @@ def change_target(user, pk, card, generation):
 @transaction.atomic
 def add_domain(user, hostname, card):
     workspace = Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
-    card = own_card(user, card.pk)
+    card = own_card(user, card.pk, allow_template=False)
     hostname = normalize_hostname(hostname)
     if platform_conflict(hostname):
         raise ValidationError('Домен платформы нельзя подключить к визитке.')

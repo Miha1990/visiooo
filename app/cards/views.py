@@ -59,7 +59,7 @@ def dashboard(request):
         else:
             return redirect303(f'/app/cards/{card.pk}/edit')
         return redirect303('/app/cards')
-    cards = list(Card.objects.filter(workspace=workspace).exclude(status='deleted').select_related('published_revision').order_by('-updated_at'))
+    cards = list(Card.objects.filter(workspace=workspace, template__isnull=True).exclude(status='deleted').select_related('published_revision').order_by('-updated_at'))
     selected = next((card for card in cards if str(card.pk) == request.GET.get('card')), cards[0] if cards else None)
     active_pro = active_subscription(workspace)
     card_limit = 3 if active_pro else 1
@@ -85,7 +85,7 @@ def client_analytics(request):
     from django.shortcuts import get_object_or_404
     from django.http import Http404
     workspace = workspace_for(request.user)
-    cards = Card.objects.filter(workspace=workspace).exclude(status='deleted')
+    cards = Card.objects.filter(workspace=workspace, template__isnull=True).exclude(status='deleted')
     selected = None
     if request.GET.get('card'):
         try:
@@ -121,9 +121,9 @@ def edit(request, pk):
                 if request.headers.get('Accept') == 'application/json':
                     updated = own_card(request.user,pk)
                     return JsonResponse({'version':updated.draft_version, 'address':updated.public_id, 'public_url':public_url(updated)})
-                messages.success(request, 'Черновик сохранён. Для обновления публичной страницы нажмите «Опубликовать».')
+                messages.success(request, 'Черновик шаблона сохранён.' if card.template_id else 'Черновик сохранён. Для обновления публичной страницы нажмите «Опубликовать».')
                 if request.POST.get('save_and_close') == 'yes':
-                    return redirect303(f'/app/cards?card={pk}')
+                    return redirect303('/control/templates' if card.template_id else f'/app/cards?card={pk}')
                 return redirect303(f'/app/cards/{pk}/edit')
         if request.headers.get('Accept') == 'application/json':
             return JsonResponse({'errors':form.errors.get_json_data(), 'error':'Проверьте поля визитки. Правки не сохранены.'},status=status)
@@ -149,7 +149,10 @@ def edit(request, pk):
             'asset_id': card.draft.get(field),
             'form': AvatarUploadForm(auto_id=f'{target}_%s', initial={
                 'card_id': card.pk, 'draft_version': card.draft_version, 'target': target})})
+    from .studio_forms import NewTemplateForm
     return render(request, 'cards/edit.html', {'card': card, 'form': form, 'content': card.draft,
+        'template_mode': bool(card.template_id),
+        'template_form': NewTemplateForm(instance=card.template, auto_id='template_%s') if card.template_id else None,
         'initial_view': 'preview' if request.GET.get('view') == 'preview' else 'edit',
         'builder_options': BUTTON_TYPES,
         'image_panels': image_panels, 'content_blocks':form.blocks,

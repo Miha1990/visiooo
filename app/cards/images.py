@@ -68,7 +68,7 @@ def upload_avatar(user, pk, version, upload, target='avatar'):
     saved_key = None
     try:
         with transaction.atomic():
-            workspace = Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
+            workspace = Workspace.objects.select_for_update().get(pk=own_card(user, pk).workspace_id)
             card = Card.objects.select_for_update().get(pk=own_card(user, pk).pk)
             if card.draft_version != version:
                 raise Conflict('Черновик изменился. Обновите страницу перед загрузкой фото.')
@@ -95,7 +95,7 @@ def upload_avatar(user, pk, version, upload, target='avatar'):
 def remove_avatar(user, pk, version, target='avatar'):
     if target not in IMAGE_FIELDS:
         raise ValidationError('Некорректный тип фото.')
-    Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
+    Workspace.objects.select_for_update().get(pk=own_card(user, pk).workspace_id)
     card = own_card(user, pk)
     content = deepcopy(card.draft)
     content.pop(IMAGE_FIELDS[target], None)

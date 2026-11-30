@@ -20,6 +20,8 @@ def present(item,context,libraries,assets):
         if asset:
             card=context.get('card')
             src=f'/app/icon-assets/{asset.pk}' if context.get('preview') or not card else f'/c/{card.public_id}/icon-assets/{asset.pk}'
+            if context.get('template_preview'):
+                src=f'/app/templates/{context["template_preview"].pk}/icons/{asset.pk}'
             mono=asset.monochrome;original=config['colorMode']=='brand'
     color={'text':'currentColor','theme':'var(--accent,#2457db)','custom':config['color'],'brand':brand}.get(config['colorMode'],'currentColor')
     mask=mono and not original

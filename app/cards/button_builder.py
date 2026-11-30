@@ -84,7 +84,7 @@ def phone_number(value):
     return value
 
 
-def clean_buttons(value):
+def clean_buttons(value, *, allow_empty=False):
     from django.forms import EmailField
     if isinstance(value, str):
         try: value = json.loads(value)
@@ -103,7 +103,9 @@ def clean_buttons(value):
         if not isinstance(extension,str) or (extension and (kind not in ('phone','other_phone') or not re.fullmatch(r'[0-9]{1,8}',extension))):
             raise ValidationError('Добавочный номер — от 1 до 8 цифр, только для телефонного блока.')
         if len(label) > 80 or len(target) > 2048: raise ValidationError('Название — до 80 символов, ссылка — до 2048.')
-        if kind in ('phone','other_phone'):
+        if allow_empty and not target:
+            pass
+        elif kind in ('phone','other_phone'):
             target = phone_number(target)
             if not target: raise ValidationError('Укажите номер телефона для кнопки.')
         elif kind == 'email': target = EmailField(max_length=254).clean(target)
@@ -139,6 +141,8 @@ def apply_buttons(content, buttons):
     from .socials import SOCIAL_NETWORKS
     networks = {key for key,_,_ in SOCIAL_NETWORKS}
     for item in buttons:
+        if not item['value']:
+            continue
         kind = item['kind']
         if kind in ('phone','other_phone','email'):
             field = 'phone' if kind in ('phone','other_phone') else 'email'
