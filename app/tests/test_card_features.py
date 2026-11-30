@@ -10,6 +10,27 @@ from tests import test_visual_editor as fixtures
 
 
 class WorkingHoursTests(SimpleTestCase):
+    def test_compact_schedule_today_and_current_day_use_business_timezone(self):
+        from django.template.loader import render_to_string
+        from unittest.mock import patch
+        business = {'timezone':'Europe/Moscow', 'hours':[{'day':0,'open':'20:00','close':'02:00'}]}
+        work = business_display(business, datetime(2026,11,23,18,tzinfo=timezone.utc))
+        self.assertEqual(work['today'], '20:00–02:00 (следующий день)')
+        self.assertEqual(work['state'], 'open')
+        self.assertEqual([row['name'] for row in work['hours'] if row['today']], ['Понедельник'])
+        with patch('cards.card_features.business_display', return_value=work):
+            html = render_to_string('cards/business.html', {'content':{'business':business}})
+        self.assertIn('Режим работы', html)
+        self.assertIn('Сегодня 20:00–02:00 (следующий день)', html)
+        self.assertIn('<details data-work-hours>', html)
+        self.assertNotIn('<details data-work-hours open', html)
+        self.assertEqual(html.count('<dt>'), 7)
+        self.assertIn('data-work-current="true" aria-current="date"', html)
+        work = business_display(business, datetime(2026,11,23,22,tzinfo=timezone.utc))
+        self.assertEqual(work['today'], 'Выходной')
+        self.assertEqual(work['state'], 'open')
+        self.assertTrue(work['hours'][1]['today'])
+
     def test_local_timezone_overnight_and_exact_closing_time(self):
         business = {'timezone':'Europe/Moscow', 'hours':[{'day':0,'open':'20:00','close':'02:00'}]}
         self.assertEqual(business_display(business, datetime(2026,11,23,18,tzinfo=timezone.utc))['status'], 'Открыто до 02:00')

@@ -63,8 +63,12 @@ def business_display(business, now=None):
             if start <= now < end:
                 automatic = 'Открыто до ' + item['close']
                 break
+    today = hours.get(now.weekday())
     return {'status': business.get('status') or automatic,
+            'state': 'manual' if business.get('status') else 'open' if automatic.startswith('Открыто') else 'closed',
+            'today': (today['open'] + '–' + today['close'] +
+                      (' (следующий день)' if today['close'] < today['open'] else '')) if today else 'Выходной',
             'zone': dict(ZONES).get(zone, zone), 'hours': [
-                {'name': name, 'time': (hours[day]['open'] + '–' + hours[day]['close'] +
+                {'name': name, 'today': day == now.weekday(), 'time': (hours[day]['open'] + '–' + hours[day]['close'] +
                     (' (следующий день)' if hours[day]['close'] < hours[day]['open'] else '')) if day in hours else 'Выходной'}
                 for day, name in enumerate(DAYS)] if hours else []}

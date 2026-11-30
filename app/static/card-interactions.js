@@ -30,34 +30,41 @@ document.querySelectorAll('[data-avatar-toggle]').forEach(button => {
   if(typeof window==='undefined')return;
   const days=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
   const minute=value=>{const [h,m]=value.split(':').map(Number);return h*60+m;};
-  function workStatus(business,now=new Date()){
-    if(business.status)return business.status;
-    if(!business.hours?.length)return '';
+  function workInfo(business,now=new Date()){
     const parts=new Intl.DateTimeFormat('en-GB',{timeZone:business.timezone||'Europe/Moscow',weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now);
     const get=type=>parts.find(part=>part.type===type).value;
     const today=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(get('weekday')),time=Number(get('hour'))*60+Number(get('minute'));
+    let automatic=business.hours?.length?'Сейчас закрыто':'';
     for(const offset of [-1,0]){
-      const hours=business.hours.find(item=>item.day===(today+offset+7)%7);if(!hours)continue;
+      const hours=business.hours?.find(item=>item.day===(today+offset+7)%7);if(!hours)continue;
       const start=minute(hours.open)+offset*1440;let end=minute(hours.close)+offset*1440;if(end<=start)end+=1440;
-      if(start<=time&&time<end)return 'Открыто до '+hours.close;
+      if(start<=time&&time<end){automatic='Открыто до '+hours.close;break;}
     }
-    return 'Сейчас закрыто';
+    const item=business.hours?.find(item=>item.day===today);
+    return {status:business.status||automatic,state:business.status?'manual':automatic.startsWith('Открыто')?'open':'closed',day:today,today:item?item.open+'–'+item.close+(item.close<item.open?' (следующий день)':''):'Выходной'};
   }
+  const workStatus=(business,now)=>workInfo(business,now).status;
   function renderBusiness(card,business){
     const section=card.querySelector('[data-work-summary]');if(!section)return;
     const status=section.querySelector('[data-work-status]'),hours=section.querySelector('[data-work-hours]');
-    status.textContent=workStatus(business);status.hidden=!status.textContent;
-    section.hidden=!status.textContent&&!business.hours?.length;hours.hidden=!business.hours?.length;
-    const list=section.querySelector('[data-work-days]');list.replaceChildren();
+    const info=workInfo(business),hasHours=Boolean(business.hours?.length);
+    status.textContent=info.status;status.hidden=!status.textContent;
+    section.hidden=!status.textContent&&!hasHours;hours.hidden=false;
+    section.dataset.workState=info.state;section.dataset.workHasHours=String(hasHours);
+    if(!hasHours)hours.open=false;
+    const heading=hours.querySelector('summary');heading.setAttribute('aria-disabled',String(!hasHours));heading.onclick=event=>{if(!hasHours)event.preventDefault();};
+    const today=section.querySelector('[data-work-today]');today.textContent='Сегодня '+info.today;today.hidden=!hasHours;
+    const list=section.querySelector('[data-work-days]');list.replaceChildren();list.hidden=!hasHours;
     const zones={'Europe/Kaliningrad':'Калининград','Europe/Moscow':'Москва','Europe/Samara':'Самара','Asia/Yekaterinburg':'Екатеринбург','Asia/Omsk':'Омск','Asia/Krasnoyarsk':'Красноярск','Asia/Irkutsk':'Иркутск','Asia/Yakutsk':'Якутск','Asia/Vladivostok':'Владивосток','Asia/Magadan':'Магадан','Asia/Kamchatka':'Камчатка'};
-    section.querySelector('[data-work-zone]').textContent='Часовой пояс: '+(zones[business.timezone]||'Москва');
+    const zone=section.querySelector('[data-work-zone]');zone.textContent='Часовой пояс: '+(zones[business.timezone]||'Москва');zone.hidden=!hasHours;
     if(business.hours?.length)days.forEach((name,day)=>{
       const item=business.hours.find(item=>item.day===day),row=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');
       label.textContent=name;value.textContent=item?item.open+'–'+item.close+(item.close<item.open?' (следующий день)':''):'Выходной';row.append(label,value);list.append(row);
+      if(day===info.day){row.dataset.workCurrent='true';row.setAttribute('aria-current','date');}
     });
     window.CardTypography?.refresh(card);
   }
-  window.CardFeatures={workStatus,renderBusiness};
+  window.CardFeatures={workStatus,workInfo,renderBusiness};
   document.querySelectorAll('.contact-card').forEach(card=>{
     const businessNode=card.querySelector('[data-work-summary] script');
     let business={};try{business=JSON.parse(businessNode?.textContent||'{}')||{};}catch{}
