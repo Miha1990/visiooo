@@ -26,6 +26,7 @@ class WorkingHoursTests(SimpleTestCase):
         self.assertNotIn('<details data-work-hours open', html)
         self.assertEqual(html.count('<dt>'), 7)
         self.assertIn('data-work-current="true" aria-current="date"', html)
+        self.assertIn('<dt>Воскресенье</dt><dd>Выходной</dd>', html)
         work = business_display(business, datetime(2026,11,23,22,tzinfo=timezone.utc))
         self.assertEqual(work['today'], 'Выходной')
         self.assertEqual(work['state'], 'open')
@@ -51,6 +52,13 @@ class WorkingHoursTests(SimpleTestCase):
 
 class CardFeaturesTests(TestCase):
     setUp = fixtures.VisualEditorTests.setUp
+
+    def test_editor_has_repeat_controls_for_all_weekdays(self):
+        page = self.client.get(f'/app/cards/{self.card.pk}/edit')
+        self.assertContains(page, 'card-work-editor.js')
+        self.assertContains(page, 'data-work-repeat', count=7)
+        self.assertContains(page, 'aria-label="Повторить предыдущее время: Понедельник"')
+        self.assertContains(page, 'aria-label="Повторить предыдущее время: Воскресенье"')
 
     def data(self, **values):
         return {'draft_version':self.card.draft_version, 'name':'Анна', 'template':'classic', 'accent':'#2457db',

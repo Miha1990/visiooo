@@ -34,9 +34,9 @@ class CardForm(forms.Form):
     removed_blocks = forms.CharField(required=False, max_length=200, widget=forms.HiddenInput)
     layout_data = forms.CharField(required=False, max_length=30000, widget=forms.HiddenInput)
     daisy_data = forms.CharField(required=False, max_length=20000, widget=forms.HiddenInput)
-    work_status = forms.CharField(label='Статус вручную', required=False, max_length=120,
-        widget=forms.TextInput(attrs={'placeholder':'Принимаю заказы / Ближайшая запись — 28 ноября'}),
-        help_text='Если заполнить, этот текст заменит автоматический статус по графику.')
+    work_status = forms.CharField(label='Свой статус (необязательно)', required=False, max_length=120,
+        widget=forms.TextInput(attrs={'placeholder':'Оставьте пустым — статус по графику'}),
+        help_text='По умолчанию статус меняется автоматически: «Открыто до…» или «Сейчас закрыто». Заполненный текст заменит автоматический статус.')
     work_timezone = forms.ChoiceField(label='Часовой пояс графика', choices=ZONES, required=False)
     action_kind = forms.ChoiceField(label='Главное действие', required=False,
         choices=[('', 'Без закреплённой кнопки'), ('phone', 'Позвонить'), ('booking', 'Записаться'), ('message', 'Написать')])
