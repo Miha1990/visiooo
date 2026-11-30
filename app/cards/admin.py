@@ -19,7 +19,12 @@ class TemplateAdmin(admin.ModelAdmin):
         return redirect('/control/templates')
 
     def has_add_permission(self, request):
-        return False
+        return super().has_add_permission(request) and self.has_change_permission(request)
+
+    def add_view(self, request, form_url='', extra_context=None):
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+        return redirect('template_create')
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -57,7 +62,13 @@ class CardAdmin(admin.ModelAdmin):
     readonly_fields = ('id', 'workspace', 'public_id', 'status')
 
     def has_add_permission(self, request):
-        return False
+        return (super().has_add_permission(request)
+                and request.user.has_perms(('cards.add_cardtemplate', 'cards.change_cardtemplate')))
+
+    def add_view(self, request, form_url='', extra_context=None):
+        if not self.has_add_permission(request):
+            raise PermissionDenied
+        return redirect('template_create')
 
 
 @admin.register(CardRevision)

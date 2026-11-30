@@ -2,6 +2,7 @@ from copy import deepcopy
 from uuid import UUID
 from functools import wraps
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -12,9 +13,9 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from accounts.views import redirect303
 from .models import CardTemplate, TemplateIcon
 from .designs import BLOCKS, DEFAULT, from_content, validate_design, validate_resources, icon_ids
-from .studio_forms import TemplateForm, IconForm
+from .studio_forms import TemplateForm, NewTemplateForm, IconForm
 from .examples import get_example
-from .services import own_card, save_card, Conflict
+from .services import own_card, save_card, create_card, Conflict
 
 
 def manager(view):
@@ -38,6 +39,21 @@ def demo(design, preset_id=None):
     content.update(design=deepcopy(design), accent=design['accent'], phone='+79990000000')
     return {'content': content, 'example_assets': example['assets'],
             'example_qr_url': example['qr_url'], 'example_vcard_url': example['vcard_url']}
+
+
+@manager
+@require_http_methods(['GET','POST'])
+def create(request):
+    if not request.user.has_perm('cards.add_cardtemplate'):
+        raise PermissionDenied
+    form = NewTemplateForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        item = form.save(commit=False)
+        item.draft = deepcopy(DEFAULT)
+        item.save()
+        return redirect303(f'/control/templates/{item.pk}')
+    return render(request, 'studio/create.html', {'form': form},
+                  status=422 if request.method == 'POST' else 200)
 
 
 @manager
@@ -94,7 +110,7 @@ def edit(request, pk):
                         return JsonResponse({'version':locked.version,'design':locked.draft,
                             'published':request.POST.get('operation') == 'publish',
                             'icons':[{'id':str(icon.pk),'name':icon.name} for icon in TemplateIcon.objects.filter(pk__in=icon_ids(locked.draft))]})
-                    messages.success(request, 'Шаблон опубликован в каталоге.' if request.POST.get('operation') == 'publish' else 'Черновик шаблона сохранён.')
+                    messages.success(request, 'Визитка отправлена в шаблоны и доступна пользователям.' if request.POST.get('operation') == 'publish' else 'Черновик шаблона сохранён.')
                     return redirect303(f'/control/templates/{pk}')
         if request.headers.get('Accept') == 'application/json':
             return JsonResponse({'error':' '.join(str(error) for errors in form.errors.values() for error in errors)},status=status)
@@ -166,12 +182,24 @@ def icon(request, pk):
     return response
 
 
+def template_content(item, content):
+    definition = deepcopy(validate_design(item.published))
+    from .premium import PREMIUM_ID
+    if str(item.pk) == PREMIUM_ID:
+        # Portfolio photos are examples, never the customer's own work.
+        definition.get('carousel', {})['photos'] = []
+    definition.update(sourceId=str(item.pk), sourceVersion=item.published_version, sourceName=item.name)
+    content = deepcopy(content)
+    content.update(design=definition, accent=definition['accent'])
+    content.pop('layout', None)
+    return content
+
+
+@login_required
 @never_cache
 @require_http_methods(['GET','POST'])
-def catalog(request, pk):
-    if not request.user.is_authenticated:
-        return redirect303('/accounts/login')
-    card = own_card(request.user, pk)
+def catalog(request, pk=None):
+    card = own_card(request.user, pk) if pk else None
     if request.method == 'POST':
         try:
             template_id = UUID(request.POST.get('template_id', ''))
@@ -180,20 +208,16 @@ def catalog(request, pk):
             raise Http404
         item = get_object_or_404(CardTemplate, pk=template_id, status='published')
         try:
-            definition = deepcopy(validate_design(item.published))
-            from .premium import PREMIUM_ID
-            if str(item.pk) == PREMIUM_ID:
-                # Portfolio photos are examples, never the customer's own work.
-                definition.get('carousel', {})['photos'] = []
-            definition.update(sourceId=str(item.pk), sourceVersion=item.published_version, sourceName=item.name)
-            content = deepcopy(card.draft)
-            content.update(design=definition, accent=definition['accent'])
-            content.pop('layout', None)
-            save_card(request.user, pk, int(request.POST.get('draft_version','0')), content)
+            with transaction.atomic():
+                target = card if card else create_card(request.user)
+                content = template_content(item, target.draft)
+                version = int(request.POST.get('draft_version', '0')) if card else target.draft_version
+                save_card(request.user, target.pk, version, content)
         except (ValueError, ValidationError, Conflict) as error:
             messages.error(request, ' '.join(error.messages) if isinstance(error, ValidationError) else 'Черновик изменён. Обновите страницу и повторите выбор.')
         else:
-            messages.success(request, 'Шаблон применён к черновику. Опубликуйте визитку, чтобы обновить её для посетителей.')
-        return redirect303(f'/app/cards/{pk}/edit')
+            messages.success(request, 'Шаблон применён. Добавьте свои данные и опубликуйте визитку.')
+            return redirect303(f'/app/cards/{target.pk}/edit')
+        return redirect303(f'/app/cards/{pk}/edit' if card else '/app/templates')
     items = [{'item': item, **demo(item.published, item.pk)} for item in CardTemplate.objects.filter(status='published')]
     return render(request, 'studio/catalog.html', {'items': items, 'card': card})

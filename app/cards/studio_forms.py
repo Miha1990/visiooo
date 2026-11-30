@@ -1,8 +1,15 @@
 from copy import deepcopy
 from django import forms
 from .designs import BLOCKS, FONTS, ICON_ROLES, DEFAULT, validate_design, block_settings
-from .models import TemplateIcon
+from .models import CardTemplate, TemplateIcon
 from .template_icons import sanitize_svg
+
+
+class NewTemplateForm(forms.ModelForm):
+    class Meta:
+        model = CardTemplate
+        fields = ('name', 'description', 'category')
+        labels = {'name': 'Название шаблона', 'description': 'Описание для пользователей', 'category': 'Категория'}
 
 
 class TemplateForm(forms.Form):

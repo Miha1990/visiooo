@@ -326,7 +326,7 @@
         dirty=snapshot()!==sent;
         if(!dirty){design=result.design;content.design=design;}
         for(const icon of result.icons||[])if(!data.icons.some(item=>item.id===icon.id))data.icons.push(icon);
-        apply();inspectorContent();message(result.published?'Шаблон опубликован в каталоге. Визитки клиентов сохраняют прежнюю версию до нового выбора шаблона.':'Черновик шаблона сохранён.');
+        apply();inspectorContent();message(result.published?'Визитка отправлена в шаблоны. Пользователи могут создать на её основе свою визитку.':'Черновик шаблона сохранён.');
       }else{await saveBeforeUpload();message('Черновик сохранён. Опубликуйте визитку в основном редакторе, чтобы обновить её для посетителей.');}
     }catch(error){dirty=true;message(error.message,true);}finally{busy=false;}
   });

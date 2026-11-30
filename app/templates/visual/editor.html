@@ -3,7 +3,7 @@
 <form method="post" id="visual-form" class="visual-workspace" data-visual-editor>
 {% csrf_token %}
 {% if item %}<div class="visual-source" hidden>{% for field in form %}{{ field }}{% endfor %}</div>{% else %}<input type="hidden" name="content" id="visual-content"><input type="hidden" name="draft_version" value="{{ card.draft_version }}">{% endif %}
-<div class="visual-toolbar"><strong>Визуальный редактор</strong><button type="button" data-undo>Отменить</button><button type="button" data-preview-mode aria-pressed="false">Предпросмотр</button><label>Экран <select data-screen><option value="360">360 пкс</option><option value="320">320 пкс</option><option value="480">480 пкс</option></select></label><button class="button small" name="operation" value="save">Сохранить черновик</button>{% if item %}<button class="button small" name="operation" value="publish">Опубликовать шаблон</button>{% endif %}</div>
+<div class="visual-toolbar"><strong>Визуальный редактор</strong><button type="button" data-undo>Отменить</button><button type="button" data-preview-mode aria-pressed="false">Предпросмотр</button><label>Экран <select data-screen><option value="360">360 пкс</option><option value="320">320 пкс</option><option value="480">480 пкс</option></select></label><button class="button small" name="operation" value="save">Сохранить черновик</button>{% if item %}<button class="button small" name="operation" value="publish">Отправить в шаблоны</button>{% endif %}</div>
 <p role="status" class="visual-status" data-editor-status>Нажмите на блок. Перетаскивайте его за плашку, размер меняйте за маркеры. Текст редактируется двойным нажатием.</p>
 {% if form.errors %}<div class="message error">{{ form.errors }}</div>{% endif %}
 <div class="visual-columns">
