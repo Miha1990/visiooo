@@ -298,5 +298,5 @@
   for(const [key,d]of [...sources,...media,['business',features],['daisy',daisySettings]])d.append(button('Удалить блок',()=>removeBlock(key),'builder-remove'));
   featureSettings.append(button('Удалить главную кнопку',()=>removeBlock('primaryAction'),'builder-remove'));
   form.addEventListener('card:saved',()=>{removed.clear();if(removedSource)removedSource.value='[]';});
-  window.CardBuilder={choose,openMedia,setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
+  window.CardBuilder={getButton:index=>structuredClone(items[index]),updateButton(index,patch){if(!items[index])return;items[index]={...items[index],...patch};persist();},choose,openMedia,setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
 })();

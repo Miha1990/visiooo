@@ -11,7 +11,8 @@
  let iconMap={};try{iconMap=JSON.parse(card.dataset.iconMap||'{}');}catch{}
  const fallback=role=>role==='save'&&iconMap.save||new URL('icons/'+(role==='save'?'save':'link')+'.svg',document.querySelector('script[src*="card-action-buttons."]').src).href;
  const originals=new Map(['save','primary'].map(role=>[role,role==='save'&&card.classList.contains('designed-card')?[node('img',{class:'design-contact-icon',src:fallback(role),alt:'',width:24,height:24})]:[]]));
- function paint(){
+ function paint(event){
+  if(event?.target===source){try{settings=JSON.parse(source.value||'{}');}catch{}}
   for(const role of ['save','primary']){
    const el=target(role),value=settings[role]||{};if(!el)continue;
    window.ButtonAppearance.apply(el,value.style||{});

@@ -1,0 +1,47 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+test('administrator sidebar selects buttons and persists responsive rows, offsets, typography and icons',async()=>{
+ class El{
+  constructor(tag='div'){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.attrs={};this.events={};this.value='';this._text='';this.hidden=false;this.style={setProperty(){},removeProperty(){}};const classes=new Set();this.classList={add:k=>classes.add(k),remove:k=>classes.delete(k),contains:k=>classes.has(k)};}
+  set textContent(value){this._text=value;this.children=[];}get textContent(){return this._text+this.children.map(el=>el.textContent).join('');}
+  setAttribute(k,v){this.attrs[k]=String(v);if(k.startsWith('data-'))this.dataset[k.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=v;else this[k]=v;}
+  hasAttribute(k){return k in this.attrs;}
+  append(...nodes){for(const el of nodes){el.parentElement=this;this.children.push(el);if(this.tagName==='SELECT'&&!this.value)this.value=el.value;}}
+  replaceChildren(...nodes){this.children=[];this.append(...nodes);}
+  prepend(el){el.parentElement=this;this.children.unshift(el);}
+  addEventListener(type,fn){(this.events[type]??=[]).push(fn);}
+  dispatchEvent(event){for(const fn of this.events[event.type]||[])fn(event);}
+  async fire(type){for(const fn of this.events[type]||[])await fn({type,target:this});}
+  contains(el){return el===this||this.children.some(child=>child.contains(el));}
+  closest(selector){return selector==='[hidden]'?(this.hidden?this:this.parentElement?.closest(selector)||null):null;}
+  all(){return this.children.flatMap(el=>[el,...el.all()]);}
+  querySelectorAll(selector){return this.all().filter(el=>selector==='output'?el.tagName==='OUTPUT':selector.startsWith('[aria-label=')?el.attrs['aria-label']===selector.match(/"(.+)"/)[1]:false);}
+  querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
+ }
+ const document={createElement:tag=>new El(tag)},editor=new El(),form=new El('form'),card=new El(),stage=new El(),phone=new El(),contacts=new El(),button=new El('a'),label=new El('span');
+ editor.dataset={adminEditor:'true',view:'edit',cardId:'example'};contacts.setAttribute('data-layout-block','contacts');button.setAttribute('data-layout-button','0');label.textContent='Позвонить';button.append(label);contacts.append(button);card.append(contacts);phone.append(card);
+ const fields={};for(const name of ['layout_data','typography_data','button_settings','csrfmiddlewaretoken']){const el=new El('input');el.value=name==='csrfmiddlewaretoken'?'csrf':'{}';el.dispatchEvent=event=>form.dispatchEvent({type:event.type,target:el});fields[name]=el;}
+ form.elements={namedItem:name=>fields[name]};
+ card.querySelector=selector=>selector==='[data-layout-button="0"]'?button:selector==='[data-layout-block="contacts"]'?contacts:null;
+ card.querySelectorAll=selector=>selector==='.size-selected'?[contacts,button].filter(el=>el.classList.contains('size-selected')):selector.startsWith(':scope')?[contacts]:[contacts,button];
+ editor.querySelector=selector=>selector==='.builder-editor'?stage:selector==='.phone-preview'?phone:selector==='.phone-preview .contact-card'?card:null;
+ document.querySelector=selector=>selector.startsWith('.editor')?editor:selector.startsWith('script')?{src:'https://example.test/static/admin-card-inspector.hash.js'}:null;document.getElementById=()=>form;
+ let layout={},item={kind:'phone',label:'Позвонить',value:'+79289091817'},iconOptions;
+ const window={CardResponsive:{},CardLayout:{get:()=>layout,set:(c,next)=>layout=next,select(c,el){card.dispatchEvent({type:'card:selection',detail:{element:el}});}},
+  CardTypography:{fonts:{default:['По теме','inherit'],lora:['Lora','Lora']},nodes:()=>[{key:'button.0',el:label}]},
+  CardBuilder:{getButton:()=>structuredClone(item),updateButton(index,patch){item={...item,...patch};}},
+  ButtonIcon:{defaults:{source:'auto'}},IconSettings:{async open(options){iconOptions=options;options.onChange({source:'library',name:'lucide:phone',position:'left'});}}};
+ const context={window,document,URL,Event:class{constructor(type){this.type=type;}},structuredClone,queueMicrotask};
+ for(const file of ['button-appearance.js','admin-card-inspector.js'])vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static',file),'utf8'),context);
+ const panel=stage.children[0],find=title=>panel.querySelector(`[aria-label="${title}"]`);
+ window.CardInspector.select('contacts');
+ const mode=find('Раскладка');mode.value='grid';await mode.fire('change');assert.equal(layout.containers.contacts.columns,3);
+ const columns=find('Количество колонок');columns.value='3';await columns.fire('input');
+ window.CardInspector.select(undefined,0);
+ const width=find('Адаптация ширины');width.value='fill';await width.fire('change');
+ const offset=find('Смещение X, %');offset.value='12';await offset.fire('input');
+ assert.equal(JSON.parse(fields.layout_data.value).buttons['0'].offsetX,12);assert.equal(layout.containers.contacts.columns,3);
+ const font=find('Шрифт');font.value='lora';await font.fire('change');
+ assert.equal(JSON.parse(fields.typography_data.value).fields['button.0'].font,'lora');
+ await panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='Библиотека / загрузить с ПК').fire('click');
+ assert.equal(iconOptions.uploadUrl,'/app/cards/example/icons/upload');assert.equal(item.icon.name,'lucide:phone');
+});

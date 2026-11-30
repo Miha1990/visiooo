@@ -41,7 +41,7 @@
     const style=config.fields?.[key]||{},signature=JSON.stringify([text,style]);
     if(el.dataset.textSignature===signature&&el.textContent===text)return;
     el.dataset.textKey=key;el.dataset.textSignature=signature;el.dataset.textAlign=style.align||'';
-    for(const [name,value]of Object.entries({'--text-font':fonts[style.font]?.[1],'--text-color':style.color,'--text-align':style.align})){
+    for(const [name,value]of Object.entries({'--text-font':fonts[style.font]?.[1],'--text-color':style.color,'--text-size':style.fontSize?style.fontSize+'px':null,'--text-align':style.align})){
       if(value&&value!=='inherit')el.style.setProperty(name,value);else el.style.removeProperty(name);
     }
     const textChars=chars(text),parts=[];let position=0;
@@ -89,5 +89,5 @@
     for(const {key,el}of nodes(card))previous.set(key,el.textContent);refresh(card);
   }
   function removeButton(form,index,prefix='button'){states.get(form)?.remove(prefix,index);}
-  return {fonts,colorRange,remap,removeIndex,refresh,mount,removeButton};
+  return {nodes,fonts,colorRange,remap,removeIndex,refresh,mount,removeButton};
 });

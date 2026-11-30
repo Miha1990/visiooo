@@ -101,11 +101,11 @@
   }
   function apply(card){
     let state=states.get(card);if(!state){state=read(card);states.set(card,state);}
-    const active=Boolean(Object.keys(state.layout.blocks||{}).length||Object.keys(state.layout.buttons||{}).length||state.layout.carousel||state.layout.order?.length||state.layout.buttonOrder?.length);
+    const active=Boolean(Object.keys(state.layout.blocks||{}).length||Object.keys(state.layout.buttons||{}).length||state.layout.containers||state.layout.carousel||state.layout.order?.length||state.layout.buttonOrder?.length);
     card.classList.toggle('layout-custom',active);
     card.dataset.fixedAvatar=String(Boolean(state.layout.avatarWidth));
     if(state.layout.avatarWidth)card.style.setProperty('--avatar-photo-width',state.layout.avatarWidth+'px');else card.style.removeProperty('--avatar-photo-width');
-    card.dataset.customGeometry=String(Boolean(state.layout.order?.length||Object.keys(state.layout.blocks||{}).length));
+    card.dataset.customGeometry=String(Boolean(state.layout.containers||state.layout.order?.length||Object.keys(state.layout.blocks||{}).length));
     if(active&&card.dataset.canvasEnabled==='true'){card.dataset.previousCanvas='true';card.dataset.canvasEnabled='false';}
     else if(!active&&card.dataset.previousCanvas==='true'){card.dataset.canvasEnabled='true';delete card.dataset.previousCanvas;}
     identify(card);
@@ -117,6 +117,7 @@
     if(carousel){carousel.dataset.customSize=String(Boolean(settings));carousel.dataset.photoAspect=settings?.aspect||'custom';if(settings){carousel.dataset.visible=String(settings.visible||1);carousel.style.setProperty('--custom-slide-height',(settings.height||220)+'px');carousel.style.setProperty('--custom-slide-fit',settings.fit||'cover');}window.CardWidgets?.refresh(card);}
     renderDaisy(card,state.daisy);
     window.CardTypography?.refresh(card);
+    window.CardResponsive?.apply(card,state.layout);
     state.handles?.();
     card.dispatchEvent(new Event('card:layout-applied'));
   }
@@ -133,7 +134,7 @@
   const state=states.get(card)||read(card);states.set(card,state);let selected=null,editing=false,simpleEditing=false;
   const input=form.elements.namedItem('layout_data'),tools=node('div',{class:'shape-tools',role:'group','aria-label':'Форма выбранной кнопки',hidden:''});
   const persist=()=>{input.value=JSON.stringify(state.layout);input.dispatchEvent(new Event('input',{bubbles:true}));apply(card);};
-  function select(el){selected=el;card.querySelectorAll('.size-selected').forEach(e=>e.classList.remove('size-selected'));el.classList.add('size-selected');tools.hidden=!editing||simpleEditing||!el.hasAttribute('data-layout-button');const config=dimensions(state,keyFor(el));tools.querySelectorAll('[data-shape]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.shape===(config.shape||'square'))));
+  function select(el){selected=el;card.dispatchEvent(new CustomEvent('card:selection',{detail:{element:el}}));card.querySelectorAll('.size-selected').forEach(e=>e.classList.remove('size-selected'));el.classList.add('size-selected');tools.hidden=!editing||simpleEditing||!el.hasAttribute('data-layout-button');const config=dimensions(state,keyFor(el));tools.querySelectorAll('[data-shape]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.shape===(config.shape||'square'))));
   }
   for(const [shape,label]of [['auto','Прямоугольная кнопка'],['square','Квадратная кнопка'],['circle','Круглая кнопка'],['icon','Размер значка']]){const button=node('button',{type:'button','data-shape':shape,'aria-label':label,title:label,'aria-pressed':'false'});button.append(node('span',{class:'shape-example shape-example-'+shape,'aria-hidden':'true'}));button.addEventListener('click',()=>{if(!selected||!editing)return;const config=dimensions(state,keyFor(selected),true);config.shape=shape;config.height=shape==='auto'?56:shape==='icon'?(config.iconSize||28):0;if(shape==='auto')config.width=100;else if(shape==='icon')delete config.width;persist();select(selected);});tools.append(button);}
   const editButton=node('button',{type:'button','aria-label':'Изменить контакт',title:'Изменить контакт',class:'shape-edit'},'✎');editButton.addEventListener('click',()=>{if(selected&&editing)card.dispatchEvent(new CustomEvent('card:edit-block',{detail:{key:selected.dataset.layoutBlock,index:selected.dataset.layoutButton}}));});tools.append(editButton);

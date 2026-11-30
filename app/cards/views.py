@@ -154,6 +154,7 @@ def edit(request, pk):
     content = editor_content(card.draft) if card.template_id else card.draft
     return render(request, 'cards/edit.html', {'card': card, 'form': form, 'content': content,
         'template_mode': bool(card.template_id),
+        'admin_editor': request.user.is_staff and (request.user.has_perm('cards.change_cardtemplate') or request.user.has_perm('cards.change_card')),
         'template_form': NewTemplateForm(instance=card.template, auto_id='template_%s') if card.template_id else None,
         'initial_view': 'preview' if request.GET.get('view') == 'preview' else 'edit',
         'builder_options': BUTTON_TYPES,

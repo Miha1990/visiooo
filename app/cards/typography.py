@@ -65,6 +65,8 @@ def render_text(content, key, text):
         css.append('--text-font:' + FONTS[style['font']][1])
     if style.get('color'):
         css.append('--text-color:' + style['color'])
+    if style.get('fontSize'):
+        css.append('--text-size:' + str(style['fontSize']) + 'px')
     if style.get('align'):
         css.append('--text-align:' + style['align'])
     parts = []

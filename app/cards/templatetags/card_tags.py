@@ -95,6 +95,15 @@ def action_button(context, role):
             'configured':bool(value)}
 
 
+@register.simple_tag(takes_context=True)
+def block_icon_buttons(context):
+    from cards.icon_presentation import resources, present
+    items=[{'kind':role, 'value':'', **value} for role,value in context['content'].get('buttonSettings',{}).items()
+           if role not in ('save','primary') and value.get('icon')]
+    libraries, assets=resources(items)
+    return [{'role':item['kind'], 'icon_view':present(item,context,libraries,assets)} for item in items]
+
+
 @register.simple_tag
 def contact_label(content, kind):
     return content.get(kind+'Label', content.get('design', {}).get(kind+'Label', {'phone':'Позвонить','email':'Написать'}[kind]))
