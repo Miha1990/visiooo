@@ -23,7 +23,16 @@
  const select=(parent,title,choices,fn)=>{const el=control(parent,title,'select',{},fn);for(const [value,text]of choices)el.append(node('option',{value},text));return el;};
  const range=(parent,title,min,max,fn)=>control(parent,title,'range',{min,max,step:1},value=>fn(Number(value)));
  const action=(parent,text,fn)=>{const b=node('button',{type:'button',class:'button secondary'},text);b.addEventListener('click',fn);parent.append(b);return b;};
- const viewport=section('Проверка экрана'),preview=select(viewport,'Ширина предпросмотра',[['320','320 px'],['390','390 px'],['480','480 px'],['768','768 px']],value=>{editor.style.setProperty('--inspector-preview-width',value+'px');});preview.value='390';editor.style.setProperty('--inspector-preview-width','390px');
+ const viewport=node('section',{class:'inspector-viewport','aria-label':'Размер экрана визитки'});
+ stage.prepend(viewport);
+ const preview=select(viewport,'Экран визитки',[
+  ['320','Компактный телефон · 320 px'],['360','Android · 360 px'],
+  ['390','iPhone · 390 px'],['430','Большой телефон · 430 px'],
+  ['768','Планшет · 768 px'],['1024','Планшет / ноутбук · 1024 px'],
+  ['1280','Ноутбук · 1280 px'],['1440','ПК · 1440 px'],['1600','ПК · 1600 px'],['1920','Full HD · 1920 px']
+ ],value=>{editor.style.setProperty('--inspector-preview-width',value+'px');});
+ preview.value='390';editor.style.setProperty('--inspector-preview-width','390px');
+ viewport.append(node('p',{class:'inspector-hint'},'Выберите ширину экрана. Если визитка шире рабочей области, прокрутите её по горизонтали.'));
  const geometry=section('Размер и положение');
  const widthMode=select(geometry,'Адаптация ширины',[['','Как в оформлении'],['fill','Растянуть по ширине'],['percent','Доля ширины, %'],['fixed','Фиксированный размер, px']],value=>persistLayout((layout,cfg)=>{if(value)cfg.widthMode=value;else delete cfg.widthMode;if(value==='fixed'&&selectedKey==='avatar'){window.CardLayout.preserveAvatarSize(card,layout);cfg.widthPx=layout.avatarWidth;}}));
  const width=range(geometry,'Ширина, %',5,100,value=>persistLayout((layout,cfg)=>{cfg.widthMode='percent';cfg.widthPercent=value;}));
