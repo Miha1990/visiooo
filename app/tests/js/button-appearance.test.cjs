@@ -3,10 +3,12 @@ const {apply}=require('../../static/button-appearance.js');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 test('changing button appearance clears obsolete properties on reset and preserves action attributes',()=>{
  const el={dataset:{},href:'/c/example/contact.vcf',style:{values:{},setProperty(k,v){this.values[k]=v;},removeProperty(k){delete this.values[k];}}};
- apply(el,{variant:'outline',textColor:'#123456',radius:24,padding:16,shadow:true});
+ apply(el,{variant:'outline',textColor:'#123456',radius:24,padding:16,shadow:true,fontSize:18,textWrap:'nowrap'});
  assert.equal(el.dataset.buttonVariant,'outline');assert.equal(el.style.values['--custom-button-radius'],'24px');
  assert.equal(el.style.values['--custom-button-text'],'#123456');assert.equal(el.href,'/c/example/contact.vcf');
+ assert.equal(el.style.values['--custom-button-font-size'],'18px');assert.equal(el.dataset.buttonTextWrap,'nowrap');
  apply(el,{});assert.equal(el.dataset.customButton,'false');assert.deepEqual(el.style.values,{});
+ apply(el,{fontSize:20,textWrap:'nowrap'});assert.equal(el.dataset.customButton,'false');assert.equal(el.dataset.buttonFontSize,'true');
 });
 
 test('the shared action editor opens, saves its label and accepts library icon changes',async()=>{
@@ -47,4 +49,6 @@ test('the shared action editor opens, saves its label and accepts library icon c
  const color=panel.children.find(el=>el.className==='button-appearance-color').children[1];
  color.value='#112233';await color.fire('input');
  assert.equal(JSON.parse(source.value).save.style.backgroundColor,'#112233');
+ const font=panel.children.find(el=>el.children.some(child=>child.attrs['aria-label']==='Размер текста')).children.find(el=>el.attrs['aria-label']==='Размер текста');
+ font.value='18';await font.fire('input');assert.equal(JSON.parse(source.value).save.style.fontSize,18);
 });

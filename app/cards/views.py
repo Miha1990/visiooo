@@ -150,7 +150,9 @@ def edit(request, pk):
             'form': AvatarUploadForm(auto_id=f'{target}_%s', initial={
                 'card_id': card.pk, 'draft_version': card.draft_version, 'target': target})})
     from .studio_forms import NewTemplateForm
-    return render(request, 'cards/edit.html', {'card': card, 'form': form, 'content': card.draft,
+    from .template_cards import editor_content
+    content = editor_content(card.draft) if card.template_id else card.draft
+    return render(request, 'cards/edit.html', {'card': card, 'form': form, 'content': content,
         'template_mode': bool(card.template_id),
         'template_form': NewTemplateForm(instance=card.template, auto_id='template_%s') if card.template_id else None,
         'initial_view': 'preview' if request.GET.get('view') == 'preview' else 'edit',

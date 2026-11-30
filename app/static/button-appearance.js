@@ -1,10 +1,11 @@
 /* Shared appearance controls for contact buttons, save contact and the main action. */
 (function(root,factory){const api=factory();if(typeof module==='object')module.exports=api;else root.ButtonAppearance=api;})(typeof window==='object'?window:globalThis,function(){
- const names={backgroundColor:'background',textColor:'text',borderColor:'border',borderWidth:'border-width',radius:'radius',padding:'padding'};
+ const names={backgroundColor:'background',textColor:'text',borderColor:'border',borderWidth:'border-width',radius:'radius',padding:'padding',fontSize:'font-size'};
  function apply(el,style={}){
-  el.dataset.customButton=String(Object.keys(style).length>0);el.dataset.buttonVariant=style.variant||'filled';
+  el.dataset.customButton=String(Object.keys(style).some(key=>!['fontSize','textWrap'].includes(key)));el.dataset.buttonVariant=style.variant||'filled';
+  el.dataset.buttonTextWrap=style.textWrap||'auto';el.dataset.buttonFontSize=String(style.fontSize!==undefined);
   for(const [key,name]of Object.entries(names)){
-   if(style[key]!==undefined)el.style.setProperty('--custom-button-'+name,style[key]+(['borderWidth','radius','padding'].includes(key)?'px':''));
+   if(style[key]!==undefined)el.style.setProperty('--custom-button-'+name,style[key]+(['borderWidth','radius','padding','fontSize'].includes(key)?'px':''));
    else el.style.removeProperty('--custom-button-'+name);
   }
   if(style.shadow!==undefined)el.style.setProperty('--custom-button-shadow',style.shadow?'0 4px 16px #0002':'none');else el.style.removeProperty('--custom-button-shadow');
@@ -20,6 +21,12 @@
   const label=node('label','Вид кнопки');label.append(variant);el.append(label);
   variant.addEventListener('change',()=>{if(variant.value)value.variant=variant.value;else delete value.variant;emit();});
   inputs.push(()=>variant.value=value.variant||'');
+  const textWrap=node('select');textWrap.setAttribute('aria-label','Перенос текста');
+  for(const [key,text]of [['auto','Автоматически'],['nowrap','В одну строку'],['wrap','С переносом']]){const option=node('option',text);option.value=key;textWrap.append(option);}
+  const wrapLabel=node('label','Перенос текста');wrapLabel.append(textWrap);el.append(wrapLabel);
+  textWrap.addEventListener('change',()=>{value.textWrap=textWrap.value;emit();});inputs.push(()=>textWrap.value=value.textWrap||'auto');
+  const fontLabel=node('label','Размер текста'),font=node('input'),fontValue=node('output');font.type='range';font.min=8;font.max=48;font.step=1;font.setAttribute('aria-label','Размер текста');fontLabel.append(font,fontValue);el.append(fontLabel);
+  font.addEventListener('input',()=>{value.fontSize=Number(font.value);fontValue.textContent=font.value+' px';emit();});inputs.push(()=>{font.value=value.fontSize??14;fontValue.textContent=value.fontSize===undefined?'Как в оформлении':font.value+' px';});
   for(const [key,title,fallback]of [['backgroundColor','Цвет фона','#2457db'],['textColor','Цвет текста','#ffffff'],['borderColor','Цвет рамки','#2457db']]){
    const row=node('div'),check=node('input'),color=node('input'),caption=node('label',title);row.className='button-appearance-color';check.type='checkbox';check.setAttribute('aria-label','Свой '+title.toLowerCase());color.type='color';color.setAttribute('aria-label',title);caption.prepend(check);row.append(caption,color);el.append(row);
    check.addEventListener('change',()=>{if(check.checked)value[key]=color.value;else delete value[key];emit();});

@@ -96,9 +96,11 @@ class CardForm(forms.Form):
             for suffix, caption in [('open', 'Открытие'), ('close', 'Закрытие')]:
                 self.fields[f'work_{day}_{suffix}'] = forms.TimeField(label=caption, required=False,
                     input_formats=['%H:%M'], widget=forms.TimeInput(format='%H:%M', attrs={'type':'time','step':60}))
-        self.design = deepcopy(card.draft.get('design')) if card else None
+        from .template_cards import editor_content
+        editable = editor_content(card.draft) if card and card.template_id else card.draft if card else {}
+        self.design = deepcopy(editable.get('design'))
         from .client_content import available_blocks
-        self.blocks = available_blocks(card.draft if card else {})
+        self.blocks = available_blocks(editable)
         if self.is_bound and self.data.get('template') in ('classic','minimal','profile'):
             self.blocks = available_blocks({})
         for block, names in self.block_field_names.items():

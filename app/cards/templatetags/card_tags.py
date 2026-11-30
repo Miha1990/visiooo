@@ -76,8 +76,9 @@ def button_visual_attributes(button):
     icon = button.get('icon_view') or {}
     style = button.get('style', {})
     css = ';'.join(filter(None, [icon.get('style', ''), style_css(style)]))
-    return format_html('style="{}" data-icon-position="{}" data-custom-button="{}" data-button-variant="{}"',
-                       css, icon.get('position', 'left'), 'true' if style else 'false', style.get('variant', 'filled'))
+    return format_html('style="{}" data-icon-position="{}" data-custom-button="{}" data-button-variant="{}" data-button-text-wrap="{}" data-button-font-size="{}"',
+                       css, icon.get('position', 'left'), 'true' if set(style)-{'fontSize','textWrap'} else 'false', style.get('variant', 'filled'),
+                       style.get('textWrap','auto'), 'true' if 'fontSize' in style else 'false')
 
 
 @register.simple_tag(takes_context=True)

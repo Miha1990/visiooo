@@ -49,6 +49,9 @@ def create_card(user):
 @transaction.atomic
 def save_card(user, pk, version, content, address=None, address_confirmed=False):
     card = own_card(user, pk)
+    if card.template_id:
+        from .template_cards import editor_content
+        content = editor_content(content)
     Workspace.objects.select_for_update().get(pk=card.workspace_id)
     if card.draft_version != version:
         raise Conflict('Визитка изменена в другой вкладке. Обновите страницу.')

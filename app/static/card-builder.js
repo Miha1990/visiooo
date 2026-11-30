@@ -54,7 +54,7 @@
   const sources=new Map();
   for(const key of ['video','map','document']){
     const fields=sourceBox.querySelector(`fieldset:has([name="${({video:'video_url',map:'map_address',document:'pdf_label'})[key]}"])`);
-    if(fields){const d=dialog(({video:'Видео',map:'Адрес на карте',document:'Название файла'})[key],form);d.append(fields,button('Готово',()=>d.close(),'button'));sources.set(key,d);}
+    if(fields){const d=dialog(({video:'Видео и видеокарусель',map:'Адрес на карте',document:'Название файла'})[key],form);d.append(fields,button('Готово',()=>d.close(),'button'));sources.set(key,d);}
   }
   const media=new Map();
   editor.querySelectorAll('[data-builder-media]').forEach(section=>{const key=section.dataset.builderMedia,d=dialog(key==='carousel'?'Карусель фотографий':'Загрузить PDF');d.append(section);media.set(key,d);});
@@ -181,7 +181,7 @@
       const grid=node('div',{class:group==='Соцсети и мессенджеры'?'builder-choice-socials':'builder-choice-list'});choices.append(node('h3',{},group),grid);
       for(const item of found){const b=button('',()=>{chooser.close();editButton(choiceIndex,item.kind);},'builder-choice');b.append(image(item.kind),node('span',{},item.label));grid.append(b);}
     }
-    const extras=[['carousel','Карусель фотографий'],['video','Видео'],['map','Адрес на карте'],['business','График работы']].filter(([key,label])=>(media.has(key)||sources.has(key)||key==='business'&&featureFields)&&label.toLowerCase().includes(text));
+    const extras=[['carousel','Карусель фотографий'],['video','Видео и видеокарусель'],['map','Адрес на карте'],['business','График работы']].filter(([key,label])=>(media.has(key)||sources.has(key)||key==='business'&&featureFields)&&label.toLowerCase().includes(text));
     if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0){choices.append(node('h3',{},'Другие блоки'));for(const [key,label]of [...extras,['daisy','Ромашка — контакты по кругу']]){const choice=button('',()=>{chooser.close();form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key}}));if(key==='daisy')daisySettings.showModal();else if(key==='business')features.showModal();else openMedia(key);},'builder-choice builder-example-choice');choice.append(node('strong',{},label));const example=window.CardBlockExamples?.create(key);if(example)choice.append(example);choices.append(choice);}choices.append(button('Кнопка сохранения контакта',()=>{chooser.close();form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:'save'}}));window.CardActionButtons.open('save');},'builder-choice'));choices.append(button('Оформление и настройки',()=>{chooser.close();settings.showModal();},'builder-choice'));}
     if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0&&featureFields)choices.append(button('Главная кнопка и анимация',()=>{chooser.close();featureSettings.showModal();},'builder-choice'));
     if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0){

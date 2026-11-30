@@ -47,7 +47,9 @@ def media(request, pk):
         if version != card.draft_version: raise Conflict('Черновик изменился. Обновите страницу.')
         operation = request.POST.get('operation')
         key = 'carousel' if operation in ('gallery','remove_photo','earlier','later','reorder_gallery') else 'document'
-        if key not in available_blocks(card.draft):
+        from .template_cards import editor_content
+        editable = editor_content(card.draft) if card.template_id else card.draft
+        if key not in available_blocks(editable):
             raise ValidationError('В выбранном шаблоне этот блок недоступен. Выберите другой шаблон.')
         if operation in ('gallery','pdf'):
             upload = request.FILES.get('file')

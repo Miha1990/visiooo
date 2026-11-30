@@ -10,6 +10,17 @@ from .models import Asset, ButtonIconAsset, Card, CardTemplate, TemplatePhoto, e
 from .services import Conflict
 
 
+def editor_content(content):
+    """Template authors can add media even when the original design omitted it."""
+    content = deepcopy(content)
+    if content.get('design'):
+        from .designs import editor_design
+        design = editor_design(content['design'])
+        design['hidden'] = [key for key in design['hidden'] if key not in ('carousel','video','document','map')]
+        content['design'] = design
+    return content
+
+
 @transaction.atomic
 def start_editor(user, item):
     from workspaces.models import Workspace, Membership
