@@ -55,6 +55,7 @@ document.querySelectorAll('[data-avatar-toggle]').forEach(button => {
       const item=business.hours.find(item=>item.day===day),row=document.createElement('div'),label=document.createElement('dt'),value=document.createElement('dd');
       label.textContent=name;value.textContent=item?item.open+'–'+item.close+(item.close<item.open?' (следующий день)':''):'Выходной';row.append(label,value);list.append(row);
     });
+    window.CardTypography?.refresh(card);
   }
   window.CardFeatures={workStatus,renderBusiness};
   document.querySelectorAll('.contact-card').forEach(card=>{

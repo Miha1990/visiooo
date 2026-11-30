@@ -1,0 +1,79 @@
+"""Bounded text formatting: plain Unicode text plus colored ranges, never HTML."""
+from django.core.exceptions import ValidationError
+from django.utils.html import escape, format_html, format_html_join
+
+FONTS = {'default': ('Как в оформлении', 'inherit'),
+         'golos': ('Golos Text', '"Golos Text",sans-serif'),
+         'montserrat': ('Montserrat', 'Montserrat,sans-serif'),
+         'lora': ('Lora', 'Lora,serif'), 'oswald': ('Oswald', 'Oswald,sans-serif')}
+
+
+def text_for(content, key):
+    if key in ('name', 'title', 'company', 'bio'):
+        return content.get(key, '')
+    if '.' in key:
+        group, raw = key.split('.')
+        index = int(raw)
+        if group == 'button':
+            items = content.get('buttons', [])
+        elif group == 'daisy':
+            items = content.get('daisy', {}).get('items', [])
+        else:
+            from .blocks import video_items
+            items = video_items(content)
+        if index >= len(items):
+            return ''
+        return (items[index].get('title') or 'Видео') if group == 'video' else items[index].get('label', '')
+    paths = {'mapTitle': ('map', 'title'), 'mapAddress': ('map', 'address'),
+             'documentLabel': ('document', 'label'), 'businessStatus': ('business', 'status'),
+             'actionLabel': ('primaryAction', 'label'), 'daisyLabel': ('daisy', 'label')}
+    if key in paths:
+        group, field = paths[key]
+        if key == 'businessStatus':
+            from .card_features import business_display
+            return business_display(content.get('business', {}))['status']
+        return content.get(group, {}).get(field) or ('Скачать прайс-лист (PDF)' if key == 'documentLabel' else '')
+    if key == 'carouselTitle':
+        return content.get('design', {}).get('carousel', {}).get('title', '')
+    defaults = {'saveLabel': 'Сохранить контакт', 'phoneLabel': 'Позвонить', 'emailLabel': 'Написать', 'socialLabel': 'Соцсети и сайт'}
+    return content.get(key, content.get('design', {}).get(key, defaults.get(key, '')))
+
+
+def validate_typography(content):
+    total = 0
+    for key, style in content.get('typography', {}).get('fields', {}).items():
+        end = 0
+        text = text_for(content, key)
+        for run in style.get('runs', []):
+            total += 1
+            if run['start'] < end or run['end'] <= run['start'] or run['end'] > len(text):
+                raise ValidationError('Цветовые выделения текста устарели. Выделите нужные буквы заново.')
+            end = run['end']
+    if total > 3000:
+        raise ValidationError('Слишком много цветовых выделений. Используйте цвет всего текста.')
+
+
+def render_text(content, key, text):
+    text = str(text or '')
+    style = content.get('typography', {}).get('fields', {}).get(key, {})
+    if not style:
+        return escape(text)
+    css = []
+    if style.get('font') in FONTS and style['font'] != 'default':
+        css.append('--text-font:' + FONTS[style['font']][1])
+    if style.get('color'):
+        css.append('--text-color:' + style['color'])
+    if style.get('align'):
+        css.append('--text-align:' + style['align'])
+    parts = []
+    position = 0
+    for run in style.get('runs', []):
+        start, end = run['start'], min(run['end'], len(text))
+        if start < position or start >= end:
+            continue
+        parts.append(escape(text[position:start]))
+        parts.append(format_html('<span class="text-color-run" style="color:{}">{}</span>', run['color'], text[start:end]))
+        position = end
+    parts.append(escape(text[position:]))
+    return format_html('<span data-text-key="{}" data-text-align="{}" style="{}">{}</span>', key, style.get('align', ''), ';'.join(css),
+                       format_html_join('', '{}', ((part,) for part in parts)))

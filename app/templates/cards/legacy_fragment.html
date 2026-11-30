@@ -1,5 +1,5 @@
 {% load static card_tags %}
-<article class="contact-card template-{{ content.template }}{% if content.headerAssetId %} has-header{% endif %}" data-button-layout="{{ content.buttonLayout }}" style="--accent:{{ content.accent }}">
+<article class="contact-card template-{{ content.template }}{% if content.headerAssetId %} has-header{% endif %}" data-button-layout="{{ content.buttonLayout }}" data-card-font="{{ content.typography.font|default:'default' }}" style="--accent:{{ content.accent }}">{% if content.typography %}<div hidden data-card-typography>{{ content.typography|json_script }}</div>{% endif %}
   {% if preview or content.headerAssetId or content.logoAssetId %}<div class="contact-cover" data-content-block="cover" {% if not content.headerAssetId and not content.logoAssetId %}hidden{% endif %}>
     {% include 'cards/logo.html' %}
     {% if content.headerAssetId %}
@@ -18,10 +18,10 @@
   {% else %}</div>{% endif %}
   {% endif %}<div class="contact-body">
     {% if publication_conditions %}<aside class="publication-conditions"><strong>Условия обработки опубликованных данных</strong><p>{{ publication_conditions|linebreaksbr }}</p></aside>{% endif %}
-    <div data-layout-block="identity"><{{ name_heading|default:"h1" }} data-preview="name">{{ content.name }}</{{ name_heading|default:"h1" }}>
-    {% if preview or content.title %}<p class="contact-role" data-preview="title" {% if not content.title %}hidden{% endif %}>{{ content.title }}</p>{% endif %}
-    {% if preview or content.company %}<p class="contact-company" data-preview="company" {% if not content.company %}hidden{% endif %}>{{ content.company }}</p>{% endif %}</div>
-    {% if preview or content.bio %}<p class="contact-bio" data-preview="bio" {% if not content.bio %}hidden{% endif %}>{{ content.bio }}</p>{% endif %}
+    <div data-layout-block="identity"><{{ name_heading|default:"h1" }} data-preview="name">{% rich_text content "name" content.name %}</{{ name_heading|default:"h1" }}>
+    {% if preview or content.title %}<p class="contact-role" data-preview="title" {% if not content.title %}hidden{% endif %}>{% rich_text content "title" content.title %}</p>{% endif %}
+    {% if preview or content.company %}<p class="contact-company" data-preview="company" {% if not content.company %}hidden{% endif %}>{% rich_text content "company" content.company %}</p>{% endif %}</div>
+    {% if preview or content.bio %}<p class="contact-bio" data-preview="bio" {% if not content.bio %}hidden{% endif %}>{% rich_text content "bio" content.bio %}</p>{% endif %}
     {% include 'cards/business.html' %}
     {% include 'cards/save_contact.html' %}
     {% if content.buttonLayout == 'tiles' %}{% include 'cards/button_tiles.html' %}{% else %}

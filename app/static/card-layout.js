@@ -76,9 +76,9 @@
     if(!caption){toggle.replaceChildren();const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('class','daisy-center-icon');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M8 4h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM3 8h4M3 13h4M3 18h4M10 18c0-4 7-4 7 0M15.5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z');svg.append(path);caption=node('span',{class:'daisy-center-label'});toggle.append(svg,caption);}
     caption.textContent=data.label??'Контакты';caption.hidden=!caption.textContent;toggle.setAttribute('aria-label',data.label||'Контакты');
     const base=new URL('icons/',scriptUrl||location.href);
-    for(const item of data.items||[]){const href=window.CardButtons?.href(item,card.dataset.localFileUrl||'');if(!href)continue;
+    for(const [index,item] of (data.items||[]).entries()){const href=window.CardButtons?.href(item,card.dataset.localFileUrl||'')||(card.closest('.editor')&&!item.value?'#':'');if(!href)continue;
       const a=node('a',{class:'daisy-petal',href,'aria-label':item.label||item.kind,tabindex:'-1','aria-hidden':'true'});
-      a.dataset.buttonAppearance=item.appearance||'framed';
+      a.dataset.buttonAppearance=item.appearance||'framed';a.dataset.daisyIndex=String(index);
       if(!href.startsWith('tel:')&&!href.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}if(item.kind==='file')a.download='';
       const fallback=new URL(window.CardButtons.icon(item.kind)+'.svg',base).href;
       a.append(node('img',{src:fallback,width:24,height:24,alt:''}),node('span',{},item.label));window.ButtonIcon?.apply(a,item,fallback);list.append(a);
@@ -100,10 +100,11 @@
     const carousel=card.querySelector('[data-card-carousel]'),settings=state.layout.carousel;
     if(carousel){carousel.dataset.customSize=String(Boolean(settings));carousel.dataset.photoAspect=settings?.aspect||'custom';if(settings){carousel.dataset.visible=String(settings.visible||1);carousel.style.setProperty('--custom-slide-height',(settings.height||220)+'px');carousel.style.setProperty('--custom-slide-fit',settings.fit||'cover');}window.CardWidgets?.refresh(card);}
     renderDaisy(card,state.daisy);
+    window.CardTypography?.refresh(card);
     state.handles?.();
     card.dispatchEvent(new Event('card:layout-applied'));
   }
-  window.CardLayout={refresh:apply,removeButton(form,index){const card=document.querySelector('.phone-preview .contact-card'),state=states.get(card);if(!state)return;const next={};for(const [key,value]of Object.entries(state.layout.buttons||{})){const i=Number(key);if(i!==index)next[i>index?i-1:i]=value;}state.layout.buttons=next;if(state.layout.buttonOrder)state.layout.buttonOrder=state.layout.buttonOrder.filter(i=>i!==index).map(i=>i>index?i-1:i);const input=form.elements.namedItem('layout_data');if(input)input.value=JSON.stringify(state.layout);},setDaisy(card,data){const state=states.get(card)||read(card);state.daisy=data;states.set(card,state);renderDaisy(card,data);}};
+  window.CardLayout={refresh:apply,removeButton(form,index){window.CardTypography?.removeButton(form,index);const card=document.querySelector('.phone-preview .contact-card'),state=states.get(card);if(!state)return;const next={};for(const [key,value]of Object.entries(state.layout.buttons||{})){const i=Number(key);if(i!==index)next[i>index?i-1:i]=value;}state.layout.buttons=next;if(state.layout.buttonOrder)state.layout.buttonOrder=state.layout.buttonOrder.filter(i=>i!==index).map(i=>i>index?i-1:i);const input=form.elements.namedItem('layout_data');if(input)input.value=JSON.stringify(state.layout);},setDaisy(card,data){const state=states.get(card)||read(card);state.daisy=data;states.set(card,state);renderDaisy(card,data);}};
   window.CardLayout.get=card=>states.get(card)?.layout||{};
   window.CardLayout.resizeButton=resizeButton;
   window.CardLayout.resizeIcon=resizeIcon;

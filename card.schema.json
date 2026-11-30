@@ -12,6 +12,17 @@
     "links"
   ],
   "properties": {
+    "typography":{"type":"object","additionalProperties":false,"properties":{
+      "font":{"enum":["default","golos","montserrat","lora","oswald"]},
+      "fields":{"type":"object","maxProperties":100,"additionalProperties":false,"patternProperties":{
+        "^(name|title|company|bio|caption|saveLabel|phoneLabel|emailLabel|socialLabel|mapTitle|mapAddress|documentLabel|businessStatus|actionLabel|carouselTitle|daisyLabel|button\\.(?:[0-9]|[12][0-9])|daisy\\.[0-7]|video\\.(?:[0-9]|1[0-9]))$":{
+          "type":"object","additionalProperties":false,"properties":{
+            "font":{"enum":["default","golos","montserrat","lora","oswald"]},"align":{"enum":["left","center","right","justify"]},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+            "runs":{"type":"array","maxItems":1000,"items":{"type":"object","additionalProperties":false,"required":["start","end","color"],"properties":{"start":{"type":"integer","minimum":0,"maximum":1000},"end":{"type":"integer","minimum":1,"maximum":1000},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}}}
+          }
+        }
+      }}
+    }},
     "layout":{"type":"object","additionalProperties":false,"properties":{
       "avatarOverlap":{"type":"integer","minimum":0,"maximum":100},
       "avatarX":{"type":"integer","minimum":0,"maximum":100},

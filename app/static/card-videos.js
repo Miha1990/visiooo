@@ -20,6 +20,7 @@
     });
     track.replaceChildren(...slides);track.scrollLeft=0;
     track.dataset.videoMultiple=String(videos.length>1);
+    window.CardTypography?.refresh(section.closest('.contact-card'));
   }
   window.CardVideos={fromForm,render};
   const form=document.getElementById('editor-form'),source=form?.elements.namedItem('video_items'),first=form?.elements.namedItem('video_url');if(!source||!first)return;

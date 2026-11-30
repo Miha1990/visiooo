@@ -148,7 +148,7 @@
   const fileUpload=button('Загрузить PDF с устройства',()=>{if(commit()){edit.close();openMedia('document');}},'builder-file-upload');edit.append(fileUpload);
   edit.append(button('Готово',()=>{if(commit())edit.close();},'button'));
   edit.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();if(commit())edit.close();}});
-  const remove=button('Удалить блок',()=>{if(!editingDaisy)window.CardLayout?.removeButton(form,editing);activeItems().splice(editing,1);persist();edit.close();},'builder-remove');edit.append(remove);
+  const remove=button('Удалить блок',()=>{if(editingDaisy)window.CardTypography?.removeButton(form,editing,'daisy');if(!editingDaisy)window.CardLayout?.removeButton(form,editing);activeItems().splice(editing,1);persist();edit.close();},'builder-remove');edit.append(remove);
   function editButton(index,newKind){
     editing=index;kind=newKind||activeItems()[index]?.kind;const item=activeItems()[index],sameKind=item?.kind===kind;
     caption.value=sameKind?item.label:types.get(kind).label;target.value=sameKind?item.value:'';error.textContent='';remove.hidden=index<0;
@@ -207,6 +207,7 @@
     const picker=window.CardColorPicker?.create(custom,accent,editor);custom.addEventListener('click',()=>{if(picker)picker.open();else accent.click();});
     accent.addEventListener('input',paint);paint();
   }
+  window.CardTypography?.mount(editor,form,palette);
   const address=field('card_address'),addressSection=node('section',{class:'builder-address'}),availability=node('p',{'aria-live':'polite',class:'builder-address-status'});
   let checkTimer,checkSerial=0;
   addressSection.append(node('h2',{},'Назначить ссылку'));

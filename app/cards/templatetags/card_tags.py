@@ -6,6 +6,17 @@ register.filter('social_links', social_links)
 
 
 @register.simple_tag
+def rich_text(content, key, text):
+    from cards.typography import render_text
+    return render_text(content, key, text)
+
+
+@register.simple_tag
+def rich_button_text(content, group, index, text):
+    return rich_text(content, f'{group}.{index}', text)
+
+
+@register.simple_tag
 def business_info(content):
     from cards.card_features import business_display
     return business_display(content.get('business', {}))

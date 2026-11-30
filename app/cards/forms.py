@@ -28,6 +28,7 @@ class WebLinkField(forms.URLField):
 
 
 class CardForm(forms.Form):
+    typography_data = forms.CharField(required=False, max_length=200000, widget=forms.HiddenInput)
     removed_blocks = forms.CharField(required=False, max_length=200, widget=forms.HiddenInput)
     layout_data = forms.CharField(required=False, max_length=12000, widget=forms.HiddenInput)
     daisy_data = forms.CharField(required=False, max_length=20000, widget=forms.HiddenInput)
@@ -193,10 +194,10 @@ class CardForm(forms.Form):
             links.append({'label': label.strip(), 'url': url})
         content = {'schemaVersion': 1, 'links': links}
         # Older integrations may omit these optional fields: preserve their saved values.
-        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy'):
+        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy', 'typography'):
             if self.card and key in self.card.draft:
                 content[key] = deepcopy(self.card.draft[key])
-        for field_name, key in [('layout_data','layout'), ('daisy_data','daisy')]:
+        for field_name, key in [('layout_data','layout'), ('daisy_data','daisy'), ('typography_data','typography')]:
             if field_name not in self.data:
                 continue
             try:
@@ -314,6 +315,7 @@ class CardForm(forms.Form):
     @classmethod
     def for_card(cls, card, data=None):
         initial = dict(card.draft, draft_version=card.draft_version)
+        initial['typography_data'] = json.dumps(card.draft.get('typography', {}), ensure_ascii=False)
         initial['card_address'] = card.public_id
         initial['layout_data'] = json.dumps(card.draft.get('layout', {}), ensure_ascii=False)
         initial['daisy_data'] = json.dumps(card.draft.get('daisy', {}), ensure_ascii=False)

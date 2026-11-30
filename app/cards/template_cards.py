@@ -112,6 +112,12 @@ def customer_content(item, content, workspace, saved_keys):
         for button in content['daisy']['items']:
             button['value'] = ''
             button.pop('extension', None)
+    if blueprint.get('typography') and not content.get('typography'):
+        from .typography import text_for
+        content['typography'] = deepcopy(blueprint['typography'])
+        for key, style in content['typography'].get('fields', {}).items():
+            if text_for(content, key) != text_for(blueprint, key):
+                style.pop('runs', None)
     # Copy private uploads into the customer's workspace, once per source icon.
     copied = {}
     storage = private_storage()
