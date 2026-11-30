@@ -28,7 +28,7 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  let layout={},item={kind:'phone',label:'Позвонить',value:'+79289091817'},iconOptions;
  const window={CardResponsive:{},CardLayout:{get:()=>layout,set:(c,next)=>layout=next,select(c,el){card.dispatchEvent({type:'card:selection',detail:{element:el}});}},
   CardTypography:{...require('../../static/card-typography.js'),nodes:()=>[{key:'button.0',el:label}]},
-  CardBuilder:{getButton:()=>structuredClone(item),updateButton(index,patch){item={...item,...patch};}},
+  CardBuilder:{getButton:()=>structuredClone(item),updateButton(index,patch){item={...item,...patch};if('label' in patch)label.textContent=patch.label;}},
   ButtonIcon:{defaults:{source:'auto'}},IconSettings:{async open(options){iconOptions=options;options.onChange({source:'library',name:'lucide:phone',position:'left'});}}};
  const context={window,document,URL,Event:class{constructor(type){this.type=type;}},structuredClone,queueMicrotask};
  for(const file of ['button-appearance.js','admin-card-inspector.js'])vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static',file),'utf8'),context);
@@ -80,4 +80,13 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
   cloneRange:()=>({selectNodeContents(){},setEnd(){},toString:()=> 'Я '}),toString:()=> '😀'})});
  await card.fire('pointerup');weight.value='bold';await weight.fire('change');
  assert.deepEqual(JSON.parse(fields.typography_data.value).fields.name.runs,[{start:2,end:3,fontWeight:'bold'}]);
+ window.CardInspector.select(undefined,0);
+ assert.equal(text.readOnly,false);
+ text.value='Новый текст кнопки';await text.fire('input');assert.equal(item.label,'Новый текст кнопки');assert.equal(label.textContent,'Новый текст кнопки');
+ const destination=find('Адрес или номер');destination.value='+7';await destination.fire('input');assert.equal(item.value,'+7');
+ destination.value='+74951234567';await destination.fire('input');assert.equal(item.value,'+74951234567');
+ const extension=find('Добавочный номер');extension.value='1a23';await extension.fire('input');assert.equal(item.extension,'123');
+ const kind=find('Тип кнопки');kind.value='email';await kind.fire('change');assert.equal(item.kind,'email');assert.equal(item.extension,undefined);assert.equal(item.value,'');
+ destination.value='mail@example.test';await destination.fire('input');assert.equal(item.value,'mail@example.test');
+ assert.equal(panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='Редактировать содержимое').hidden,true);
 });

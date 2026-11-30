@@ -13,6 +13,8 @@
 .text-color-run{display:inline!important;font-size:inherit!important;line-height:inherit!important;-webkit-line-clamp:unset!important;overflow:visible!important}
 .contact-card [data-text-key][style*="--text-size"]{font-size:var(--text-size)!important}
 .contact-card .builder-contact-button>[data-text-key]{width:100%;max-width:100%}
+/* Button presets use !important font shorthands; explicit text formatting wins. */
+.contact-card[data-button-layout=tiles] .builder-contact-buttons>.builder-contact-button>[data-text-key]{font-family:var(--text-font,var(--card-font,inherit))!important;font-size:var(--text-size,inherit)!important;font-weight:var(--text-weight,inherit)!important;font-style:var(--text-style,inherit)!important;color:var(--text-color,inherit)!important;text-align:var(--text-align,inherit)!important}
 .contact-card [data-text-key],.typography-sample[data-text-key]{font-weight:var(--text-weight,inherit)!important;font-style:var(--text-style,inherit)!important}
 .typography-text-content{font-size:inherit!important;font-weight:inherit!important;font-style:inherit!important}
 .text-color-run{font-size:var(--run-size,inherit)!important;font-weight:var(--run-weight,inherit)!important;font-style:var(--run-style,inherit)!important}

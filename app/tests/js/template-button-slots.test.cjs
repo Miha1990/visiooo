@@ -21,6 +21,16 @@ test('empty template slots are visible for editing and omitted on public cards',
     assert.equal(published.target.hidden,true);
     assert.equal(href(item),'');
     render(editor,[{kind:'link',label:'Unsafe',value:'javascript:alert(1)'}]);
-    assert.equal(editor.target.children.length,0);
+    assert.equal(editor.target.children.length,1);
+    assert.equal(editor.target.children[0].href,'#');
+    assert.equal(editor.target.children[0].dataset.incompleteTarget,'true');
+    render(published,[{kind:'link',label:'Unsafe',value:'javascript:alert(1)'}]);
+    assert.equal(published.target.children.length,0);
+    for(const value of ['+7','+7928','abc']){
+      render(editor,[{kind:'phone',label:'Позвонить',value}]);
+      assert.equal(editor.target.children[0].href,'#');
+      render(published,[{kind:'phone',label:'Позвонить',value}]);
+      assert.equal(published.target.children.length,0);
+    }
   }finally{global.document=oldDocument;global.location=oldLocation;}
 });

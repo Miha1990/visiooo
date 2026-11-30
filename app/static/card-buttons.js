@@ -49,9 +49,11 @@
     const base=new URL('icons/',scriptUrl||location.href).href;
     target.replaceChildren();target.classList.add('builder-contact-buttons');card.dataset.buttonLayout='tiles';
     for(const [index,item] of items.entries()){
-      const url=href(item,card.dataset.localFileUrl||'')||(card.closest?.('.editor')&&!String(item.value||'').trim()?'#':'');if(!url)continue;
+      const valid=href(item,card.dataset.localFileUrl||''),editing=Boolean(card.closest?.('.editor'));
+      const url=valid||(editing&&kinds.has(item.kind)?'#':'');if(!url)continue;
       const a=document.createElement('a'),img=document.createElement('img'),label=document.createElement('span');
       a.className='builder-contact-button';a.dataset.layoutButton=String(index);a.href=url;img.src=base+icon(item.kind)+'.svg';img.width=28;img.height=28;img.alt='';label.textContent=item.label;label.hidden=!item.label;a.setAttribute('aria-label',item.label||item.kind);
+      if(editing&&!valid)a.dataset.incompleteTarget='true';
       a.dataset.buttonAppearance=item.appearance||'framed';
       if(!url.startsWith('tel:')&&!url.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}
       a.append(img,label);if(typeof window!=='undefined')window.ButtonIcon?.apply(a,item,img.src);if(typeof window!=='undefined')window.ButtonAppearance?.apply(a,item.style||{});target.append(a);

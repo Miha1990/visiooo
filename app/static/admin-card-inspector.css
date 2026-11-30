@@ -29,6 +29,10 @@
 .inspector-text-selection{display:block;width:100%;min-height:64px;box-sizing:border-box;resize:vertical;padding:8px;border:1px solid #ccd6df;border-radius:8px;background:#f8fafc;font:14px/1.5 system-ui;user-select:text!important;-webkit-user-select:text!important}
 .inspector-text-scope{font:11px/1.5 system-ui;color:#42618c;overflow-wrap:anywhere;margin:6px 0}
 .inspector-icon-preview{display:flex;align-items:center;justify-content:center;min-height:64px;padding:8px;background:#f4f6f8;border:1px dashed #ccd6df;border-radius:8px;color:#263342;font:12px system-ui}
+.admin-card-inspector .inspector-file-content>.panel{padding:10px;border:0;margin:8px 0;background:#f4f6f8}
+.admin-card-inspector .inspector-file-content h2{font-size:13px}
+.admin-card-inspector .inspector-file-content p{font-size:11px}
+.admin-card-inspector .inspector-file-content input[type=file]{font-size:11px;max-width:100%}
 .inspector-active .contact-card [data-text-key],.inspector-active .contact-card [data-text-key] *{user-select:text!important;-webkit-user-select:text!important;cursor:text}
 @media(max-width:720px){
  .inspector-active{width:100%!important}
