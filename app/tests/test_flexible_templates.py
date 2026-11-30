@@ -176,7 +176,7 @@ class FlexibleTemplateTests(TestCase):
     def test_legacy_design_opens_flexible_editor_only_after_explicit_post(self):
         legacy = CardTemplate.objects.create(name='Старое оформление', draft=deepcopy(DEFAULT), published=deepcopy(DEFAULT), status='published', published_version=1)
         page = self.client.get(f'/control/templates/{legacy.pk}')
-        self.assertContains(page, 'Открыть редактор как у пользователя')
+        self.assertContains(page, 'Открыть редактор визитки')
         self.assertFalse(Card.objects.filter(template=legacy).exists())
         response = self.client.post(f'/control/templates/{legacy.pk}/flexible')
         card = Card.objects.get(template=legacy)

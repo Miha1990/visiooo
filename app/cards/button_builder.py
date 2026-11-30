@@ -93,7 +93,7 @@ def clean_buttons(value, *, allow_empty=False):
         raise ValidationError('Можно добавить до 30 кнопок.')
     result = []
     for item in value:
-        if not isinstance(item, dict) or not {'kind','label','value'} <= set(item) or set(item)-{'kind','label','value','extension','appearance','icon'} or not isinstance(item.get('kind'),str) or item['kind'] not in TYPES:
+        if not isinstance(item, dict) or not {'kind','label','value'} <= set(item) or set(item)-{'kind','label','value','extension','appearance','icon','style'} or not isinstance(item.get('kind'),str) or item['kind'] not in TYPES:
             raise ValidationError('Недопустимый тип кнопки.')
         if not isinstance(item['label'], str) or not isinstance(item['value'], str):
             raise ValidationError('Укажите название и адрес кнопки.')
@@ -111,6 +111,9 @@ def clean_buttons(value, *, allow_empty=False):
         elif kind == 'email': target = EmailField(max_length=254).clean(target)
         elif kind != 'file' or target: target = social_target(kind,target)
         cleaned = {'kind':kind,'label':label,'value':target}
+        if 'style' in item:
+            from .button_styles import clean_style
+            cleaned['style'] = clean_style(item['style'])
         if 'icon' in item:
             from .button_icons import clean_icon
             cleaned['icon'] = clean_icon(item['icon'])

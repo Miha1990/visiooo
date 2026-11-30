@@ -79,6 +79,8 @@ def edit(request, pk):
     item = get_object_or_404(CardTemplate, pk=pk)
     if hasattr(item, 'editing_card'):
         return redirect303(f'/app/cards/{item.editing_card.pk}/edit')
+    if request.method == 'GET':
+        return render(request, 'studio/open_editor.html', {'item':item})
     form = TemplateForm(request.POST if request.method == 'POST' else None, item=item)
     status = 200
     if request.method == 'POST':

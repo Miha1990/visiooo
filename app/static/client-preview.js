@@ -19,7 +19,7 @@
       card.dataset.motion=field('motion')?.checked?'true':'false';
       const primary=card.querySelector('[data-primary-action]'),kind=value('action_kind');
       const href=kind?window.CardButtons.href({kind:kind==='phone'?'phone':'link',value:value('action_target')}):'';
-      if(primary){primary.hidden=!href;const link=primary.querySelector('a');link.href=href||'#';link.textContent=value('action_label')||({phone:'Позвонить',booking:'Записаться',message:'Написать'})[kind]||'';if(kind==='phone')link.removeAttribute('target');else link.target='_blank';}
+      if(primary){primary.hidden=!href;const link=primary.querySelector('a');link.href=href||'#';(link.querySelector('[data-primary-label]')||link).textContent=value('action_label')||({phone:'Позвонить',booking:'Записаться',message:'Написать'})[kind]||'';if(kind==='phone')link.removeAttribute('target');else link.target='_blank';}
     }
     for(const key of ['phone','email']){
       const example=document.querySelector(`[data-button-example="${key}"]`);

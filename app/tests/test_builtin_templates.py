@@ -33,7 +33,9 @@ class BuiltinTemplateTests(TestCase):
             self.assertEqual(item.published, example['content']['design'])
             self.assertEqual(item.published, definition(slug))
             self.assertContains(self.client.get(f'/app/cards/{self.card.pk}/templates'), name)
-            self.assertContains(self.client.get(f'/control/templates/{pk}'), 'data-visual-editor')
+            self.assertContains(self.client.get(f'/control/templates/{pk}'), 'Открыть редактор визитки')
+            response=self.client.post(f'/control/templates/{pk}/flexible')
+            self.assertContains(self.client.get(response['Location']), 'card-action-buttons.js')
 
     def test_install_preserves_admin_edits_and_customer_apply_preserves_content(self):
         call_command('install_premium_template', stdout=StringIO())

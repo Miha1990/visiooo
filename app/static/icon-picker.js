@@ -31,7 +31,7 @@ export async function open(options){
   }
   const color=colorControl('Свой цвет HEX','color');
   const size=control('Размер значка, px','input',{type:'range',min:12,max:48,step:1},'size'),sizeValue=node('output',{},String(icon.size));settings.append(sizeValue);
-  const position=control('Расположение','select',{},'position',[['left','Слева от текста'],['right','Справа от текста'],['only','Только иконка']]);
+  const position=control('Расположение','select',{},'position',[['left','Слева от текста'],['right','Справа от текста'],['top','Сверху текста'],['bottom','Под текстом'],['only','Только иконка']]);
   control('Расстояние до текста, px','input',{type:'range',min:0,max:24,step:1},'gap');
   control('Форма фона','select',{},'backgroundShape',[['none','Без фона'],['circle','Круг'],['square','Квадрат'],['rounded','Скруглённый квадрат']]);
   colorControl('Цвет фона HEX','backgroundColor');control('Размер области фона, px','input',{type:'range',min:16,max:80,step:1},'backgroundSize');

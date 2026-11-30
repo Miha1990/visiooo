@@ -45,7 +45,7 @@
   if(featureFields){
     for(const name of ['action_kind','action_label','action_target','motion']){const input=field(name);if(input)featureSettings.append(input.closest('div'));}
     featureFields.querySelectorAll('h3').forEach(heading=>{if(!heading.textContent.startsWith('График'))heading.remove();});
-    featureSettings.append(button('Готово',()=>{const invalid=featureSettings.querySelector(':invalid');if(invalid)invalid.reportValidity();else featureSettings.close();},'button'));
+    featureSettings.append(button('Оформить главную кнопку',()=>window.CardActionButtons.open('primary'),'button secondary'));featureSettings.append(button('Готово',()=>{const invalid=featureSettings.querySelector(':invalid');if(invalid)invalid.reportValidity();else featureSettings.close();},'button'));
     featureFields.open=true;features.append(featureFields,button('Готово',()=>{if(features.querySelector(':invalid'))features.querySelector(':invalid').reportValidity();else features.close();},'button'));
   }
   const actionKind=field('action_kind'),actionTarget=field('action_target');
@@ -90,7 +90,7 @@
   const iconRow=node('div',{class:'icon-settings-row'}),iconMini=button('',()=>openIconSettings(),'icon-mini-preview'),iconOpen=button('Настроить иконку',()=>openIconSettings(),'button secondary');iconMini.setAttribute('aria-label','Выбрать и настроить иконку');iconRow.append(iconMini,iconOpen);edit.insertBefore(iconRow,caption);
   function iconItem(){return {kind,label:caption.value.trim(),value:kind==='email'?target.value.trim():window.CardButtons.normalize(kind,target.value)||target.value.trim(),...(draftIcon?{icon:draftIcon}:{})};}
   function previewIcon(){
-    const item=iconItem(),fallback=iconBase+(types.get(kind)?.icon||'link')+'.svg';iconMini.replaceChildren();
+    previewStyle();const item=iconItem(),fallback=iconBase+(types.get(kind)?.icon||'link')+'.svg';iconMini.replaceChildren();
     const picture=draftIcon?window.ButtonIcon.create(item,fallback):image(kind);if(picture)iconMini.append(picture);
     const anchor=!editingDaisy&&editing>=0?editor.querySelector(`[data-layout-button="${editing}"]`):null;
     if(anchor&&draftIcon){window.ButtonIcon.apply(anchor,item,fallback);anchor.style.setProperty('--button-icon-size',draftIcon.size+'px');}
@@ -108,6 +108,9 @@
   target.addEventListener('input',()=>{clearTimeout(iconTimer);iconTimer=setTimeout(prepareAutoIcon,300);});
   iconSize.addEventListener('input',()=>{if(draftIcon){draftIcon.size=Number(iconSize.value);previewIcon();}});
   edit.addEventListener('close',()=>{clearTimeout(iconTimer);iconSerial++;source.dispatchEvent(new Event('input',{bubbles:true}));});
+  const stylePreview=node('div',{class:'button-style-preview'}),styleSample=node('span');stylePreview.append(styleSample);edit.insertBefore(stylePreview,sizePanel);
+  function previewStyle(){styleSample.replaceChildren();const picture=draftIcon?window.ButtonIcon.create(iconItem(),iconBase+(types.get(kind)?.icon||'link')+'.svg'):image(kind);if(picture)styleSample.append(picture);const label=node('span',{},caption.value);label.hidden=!caption.value;styleSample.append(label);styleSample.dataset.iconPosition=draftIcon?.position||'left';window.ButtonAppearance.apply(styleSample,visualStyle.get());}
+  const visualStyle=window.ButtonAppearance.controls(previewStyle);edit.insertBefore(visualStyle.element,sizePanel);caption.addEventListener('input',previewStyle);
   const isPhone=()=>['phone','other_phone','whatsapp'].includes(kind);
   function formatPhone(raw){if(raw.startsWith('+')&&!raw.startsWith('+7'))return raw;let digits=raw.replace(/\D/g,'');if(raw.startsWith('+7')||digits.length>10&&/^[78]/.test(digits))digits=digits.slice(1);digits=digits.slice(0,10);if(!digits)return '';return '+7 ('+digits.slice(0,3)+(digits.length>=3?') ':'')+digits.slice(3,6)+(digits.length>6?'-':'')+digits.slice(6,8)+(digits.length>8?'-':'')+digits.slice(8,10);}
   function inputHint(){const rules=window.CardButtons.inputs[kind],full=/^(?:https?:\/\/|www\.)/i.test(target.value)||rules?.hosts.some(host=>target.value.toLowerCase().startsWith(host+'/'));prefix.textContent=rules?.prefix&&!full?rules.prefix:'';prefix.hidden=!prefix.textContent;
@@ -123,7 +126,7 @@
     if(!caption.reportValidity())return false;
     if(kind!=='email'&&(kind!=='file'||value))value=window.CardButtons.normalize(kind,value);
     if(kind==='file'&&target.value.trim()&&!value){error.textContent='Укажите корректный URL файла или загрузите PDF с устройства.';target.focus();return false;}
-    const item={kind,label,value};if(!extension.disabled&&extension.value)item.extension=extension.value;
+    const item={kind,label,value};const style=visualStyle.get();if(Object.keys(style).length)item.style=style;if(!extension.disabled&&extension.value)item.extension=extension.value;
     if(draftIcon)item.icon={...draftIcon,size:Number(iconSize.value)};
     if(appearance.value==='plain')item.appearance='plain';
     const href=window.CardButtons.href(item);
@@ -152,7 +155,7 @@
   function editButton(index,newKind){
     editing=index;kind=newKind||activeItems()[index]?.kind;const item=activeItems()[index],sameKind=item?.kind===kind;
     caption.value=sameKind?item.label:types.get(kind).label;target.value=sameKind?item.value:'';error.textContent='';remove.hidden=index<0;
-    appearance.value=sameKind?item.appearance||'framed':'framed';
+    appearance.value=sameKind?item.appearance||'framed':'framed';visualStyle.set(sameKind?item.style||{}:{});previewStyle();
     sizePanel.hidden=editingDaisy;
     const currentSize=window.CardLayout.get(editor.querySelector('.contact-card')).buttons?.[index]||{};
     draftIcon=sameKind&&item.icon?structuredClone(item.icon):index<0?{...window.ButtonIcon.defaults}:null;
@@ -179,7 +182,7 @@
       for(const item of found){const b=button('',()=>{chooser.close();editButton(choiceIndex,item.kind);},'builder-choice');b.append(image(item.kind),node('span',{},item.label));grid.append(b);}
     }
     const extras=[['carousel','Карусель фотографий'],['video','Видео'],['map','Адрес на карте'],['business','График работы']].filter(([key,label])=>(media.has(key)||sources.has(key)||key==='business'&&featureFields)&&label.toLowerCase().includes(text));
-    if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0){choices.append(node('h3',{},'Другие блоки'));for(const [key,label]of [...extras,['daisy','Ромашка — контакты по кругу']]){const choice=button('',()=>{chooser.close();form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key}}));if(key==='daisy')daisySettings.showModal();else if(key==='business')features.showModal();else openMedia(key);},'builder-choice builder-example-choice');choice.append(node('strong',{},label));const example=window.CardBlockExamples?.create(key);if(example)choice.append(example);choices.append(choice);}choices.append(button('Оформление и настройки',()=>{chooser.close();settings.showModal();},'builder-choice'));}
+    if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0){choices.append(node('h3',{},'Другие блоки'));for(const [key,label]of [...extras,['daisy','Ромашка — контакты по кругу']]){const choice=button('',()=>{chooser.close();form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key}}));if(key==='daisy')daisySettings.showModal();else if(key==='business')features.showModal();else openMedia(key);},'builder-choice builder-example-choice');choice.append(node('strong',{},label));const example=window.CardBlockExamples?.create(key);if(example)choice.append(example);choices.append(choice);}choices.append(button('Кнопка сохранения контакта',()=>{chooser.close();form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:'save'}}));window.CardActionButtons.open('save');},'builder-choice'));choices.append(button('Оформление и настройки',()=>{chooser.close();settings.showModal();},'builder-choice'));}
     if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0&&featureFields)choices.append(button('Главная кнопка и анимация',()=>{chooser.close();featureSettings.showModal();},'builder-choice'));
     if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0){
       for(const [slot,label]of [['avatar','Фото профиля'],['header','Обложка'],['logo','Логотип']]){

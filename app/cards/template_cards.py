@@ -100,6 +100,8 @@ def customer_content(item, content, workspace, saved_keys):
     from .validation import validate_content
     blueprint = item.published_content
     content = deepcopy(content)
+    if blueprint.get('buttonSettings'):
+        content['buttonSettings'] = deepcopy(blueprint['buttonSettings'])
     if blueprint.get('layout'):
         content['layout'] = deepcopy(blueprint['layout'])
     if not initial_buttons(content):

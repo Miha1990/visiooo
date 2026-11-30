@@ -12,6 +12,7 @@
   };
   const metadata=new Map();
   function detect(item){
+    if(item.kind==='save')return ['lucide:contact-round','#263342'];
     const value=String(item.value||'').trim();
     if(['phone','other_phone'].includes(item.kind)||/^tel:/i.test(value))return ['lucide:phone','#263342'];
     if(item.kind==='email'||/^mailto:/i.test(value))return ['lucide:mail','#263342'];

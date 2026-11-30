@@ -6,7 +6,7 @@ from .models import LibraryIcon, ButtonIconAsset
 def present(item,context,libraries,assets):
     from .button_builder import TYPES
     config={**DEFAULTS,**item['icon']}
-    fallback=static('icons/'+TYPES[item['kind']]['icon']+'.svg')
+    fallback=static('icons/'+TYPES.get(item['kind'], {'icon':'save' if item['kind']=='save' else 'link'})['icon']+'.svg')
     if not config['enabled'] or config['source']=='none':return {'enabled':False}
     detected,brand=detect(item)
     name=config['name'] if config['source']=='library' else detected

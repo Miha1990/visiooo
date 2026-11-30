@@ -70,6 +70,31 @@ def button_items(context, items):
 
 
 @register.simple_tag
+def button_visual_attributes(button):
+    from django.utils.html import format_html
+    from cards.button_styles import style_css
+    icon = button.get('icon_view') or {}
+    style = button.get('style', {})
+    css = ';'.join(filter(None, [icon.get('style', ''), style_css(style)]))
+    return format_html('style="{}" data-icon-position="{}" data-custom-button="{}" data-button-variant="{}"',
+                       css, icon.get('position', 'left'), 'true' if style else 'false', style.get('variant', 'filled'))
+
+
+@register.simple_tag(takes_context=True)
+def action_button(context, role):
+    from django.templatetags.static import static
+    from cards.icon_presentation import resources, present
+    content = context['content']
+    value = content.get('buttonSettings', {}).get(role, {})
+    fallback = design_icon(content.get('design', {}), 'save') if role == 'save' else static('icons/link.svg')
+    label = value.get('label', content.get('design', {}).get('saveLabel', 'Сохранить контакт')) if role == 'save' else content.get('primaryAction', {}).get('label', '')
+    item = {'kind':role, 'value':'', 'label':label, **value}
+    libraries, assets = resources([item])
+    return {**item, 'icon':fallback, 'icon_view':present(item, context, libraries, assets) if value.get('icon') else None,
+            'configured':bool(value)}
+
+
+@register.simple_tag
 def contact_label(content, kind):
     return content.get(kind+'Label', content.get('design', {}).get(kind+'Label', {'phone':'Позвонить','email':'Написать'}[kind]))
 

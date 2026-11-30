@@ -30,6 +30,7 @@ def valid_name(value):
 
 
 def detect(item):
+    if item['kind'] == 'save': return 'lucide:contact-round','#263342'
     value=item.get('value','').strip()
     if item['kind'] in ('phone','other_phone') or value.lower().startswith('tel:'): return 'lucide:phone','#263342'
     if item['kind']=='email' or value.lower().startswith('mailto:'): return 'lucide:mail','#263342'
@@ -50,7 +51,7 @@ def detect(item):
 def clean_icon(value):
     if not isinstance(value,dict) or set(value)-set(DEFAULTS): raise ValidationError('Проверьте настройки иконки.')
     result=deepcopy(value)
-    for key,choices in {'source':('auto','library','custom','none'),'colorMode':('text','theme','brand','custom'),'position':('left','right','only'),'backgroundShape':('none','circle','square','rounded')}.items():
+    for key,choices in {'source':('auto','library','custom','none'),'colorMode':('text','theme','brand','custom'),'position':('left','right','top','bottom','only'),'backgroundShape':('none','circle','square','rounded')}.items():
         if key in value and value[key] not in choices: raise ValidationError('Недопустимая настройка иконки: '+key)
     if 'enabled' in value and type(value['enabled']) is not bool: raise ValidationError('Проверьте видимость иконки.')
     for key,lo,hi in [('size',12,48),('gap',0,24),('backgroundSize',16,80)]:
@@ -68,7 +69,8 @@ def clean_icon(value):
 
 
 def all_buttons(content):
-    return [*content.get('buttons',[]), *content.get('daisy',{}).get('items',[]), *content.get('links',[])]
+    return [*content.get('buttons',[]), *content.get('daisy',{}).get('items',[]), *content.get('links',[]),
+            *[{'kind':role,**value} for role,value in content.get('buttonSettings',{}).items()]]
 
 
 def validate_icon_resources(content,workspace):

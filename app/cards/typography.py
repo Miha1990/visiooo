@@ -35,6 +35,8 @@ def text_for(content, key):
         return content.get(group, {}).get(field) or ('Скачать прайс-лист (PDF)' if key == 'documentLabel' else '')
     if key == 'carouselTitle':
         return content.get('design', {}).get('carousel', {}).get('title', '')
+    if key == 'saveLabel' and 'label' in content.get('buttonSettings', {}).get('save', {}):
+        return content['buttonSettings']['save']['label']
     defaults = {'saveLabel': 'Сохранить контакт', 'phoneLabel': 'Позвонить', 'emailLabel': 'Написать', 'socialLabel': 'Соцсети и сайт'}
     return content.get(key, content.get('design', {}).get(key, defaults.get(key, '')))
 

@@ -95,7 +95,7 @@
       a.dataset.buttonAppearance=item.appearance||'framed';a.dataset.daisyIndex=String(index);
       if(!href.startsWith('tel:')&&!href.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}
       const fallback=new URL(window.CardButtons.icon(item.kind)+'.svg',base).href;
-      a.append(node('img',{src:fallback,width:24,height:24,alt:''}),node('span',{},item.label));window.ButtonIcon?.apply(a,item,fallback);list.append(a);
+      a.append(node('img',{src:fallback,width:24,height:24,alt:''}),node('span',{},item.label));window.ButtonIcon?.apply(a,item,fallback);window.ButtonAppearance?.apply(a,item.style||{});list.append(a);
     }
     el.hidden=!list.childElementCount;setupDaisy(el);daisies.get(el)?.set(false);
   }

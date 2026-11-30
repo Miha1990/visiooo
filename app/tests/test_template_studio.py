@@ -109,7 +109,8 @@ class StudioTests(TestCase):
         self.assertIn('sandbox',response['Content-Security-Policy'])
         data=self.data(operation='publish',icon_phone=str(item.pk))
         self.assertEqual(self.client.post(f'/control/templates/{self.item.pk}',data).status_code,303)
-        self.assertContains(self.client.get(f'/control/templates/{self.item.pk}'),f'/template-icons/{item.pk}.svg')
+        response=self.client.post(f'/control/templates/{self.item.pk}/flexible')
+        self.assertContains(self.client.get(response['Location']),f'/template-icons/{item.pk}.svg')
         for malicious in [b'<svg><script/></svg>',b'<svg onload="alert(1)"/>',b'<svg><image href="https://evil.test"/></svg>',b'<!DOCTYPE svg><svg/>',b'<svg><path fill="url(https://evil.test)"/></svg>',b'<svg><foreignObject/></svg>']:
             with self.subTest(svg=malicious),self.assertRaises(ValidationError):sanitize_svg(malicious)
 

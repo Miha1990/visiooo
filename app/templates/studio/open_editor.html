@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block title %}Редактор шаблона — {{ item.name }}{% endblock %}
+{% block content %}<section class="shell"><div class="panel"><h1>{{ item.name }}</h1><p>Откройте шаблон в общем редакторе визиток. Добавляйте блоки, настраивайте кнопки, значки, цвета, шрифты и расположение элементов прямо на визитке.</p><form method="post" action="{% url 'template_flexible' item.pk %}">{% csrf_token %}<button class="button">Открыть редактор визитки</button></form><p><a href="{% url 'template_studio' %}">К списку шаблонов</a></p></div></section>{% endblock %}
