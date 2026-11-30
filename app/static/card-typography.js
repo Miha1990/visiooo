@@ -41,6 +41,7 @@
     const result=[];const add=(key,el)=>{if(el&&!result.some(entry=>entry.el===el))result.push({key,el});};
     for(const key of ['name','title','company','bio'])add(key,card.querySelector(`[data-preview="${key}"]`));
     for(const [key,selector]of Object.entries({caption:'.cover-caption',saveLabel:'.contact-save [data-save-label]',phoneLabel:'[data-design-label="phoneLabel"]',emailLabel:'[data-design-label="emailLabel"]',socialLabel:'[data-design-label="socialLabel"]',mapTitle:'[data-map-title]',mapAddress:'[data-map-address]',documentLabel:'[data-document-link]',businessStatus:'[data-work-status]',actionLabel:'[data-primary-label]',carouselTitle:'[data-card-carousel] h2',daisyLabel:'.daisy-center-label'}))add(key,card.querySelector(selector));
+    card.querySelectorAll('[data-text-block-content]').forEach(el=>add(el.dataset.textKey,el));
     card.querySelectorAll('[data-layout-button]').forEach(el=>add('button.'+el.dataset.layoutButton,el.querySelector(':scope>span')));
     card.querySelectorAll('.daisy-petal').forEach((el,index)=>add('daisy.'+(el.dataset.daisyIndex??index),el.querySelector(':scope>span')));
     card.querySelectorAll('[data-video-title]').forEach((el,index)=>add('video.'+index,el));
@@ -85,7 +86,7 @@
     const current=()=>nodes(card).find(entry=>entry.key===targets.el.value);
     const samplePaint=()=>{paint(sample,targets.el.value,preview.value,config);sample.dataset.cardFont=config.font||'default';sample.style.fontFamily=fonts[config.font]?.[1]||'inherit';};
     function show(){const key=targets.el.value;preview.value=current()?.el.textContent||'';const style=config.fields[key]||{};face.el.value=style.font||'default';align.el.value=style.align||'';color.value=style.color||'#263342';samplePaint();status.textContent='';}
-    open.addEventListener('click',()=>{targets.el.replaceChildren();for(const {key,el}of nodes(card)){if(!el.textContent.trim()||el.closest('[hidden]'))continue;const title=labels[key]||(key.startsWith('button.')?'Кнопка '+(Number(key.split('.')[1])+1):key.startsWith('daisy.')?'Лепесток '+(Number(key.split('.')[1])+1):'Название видео '+(Number(key.split('.')[1])+1));targets.el.append(node('option',{value:key},title+' — '+el.textContent.slice(0,45)));}show();dialog.showModal();});
+    open.addEventListener('click',()=>{targets.el.replaceChildren();for(const {key,el}of nodes(card)){if(!el.textContent.trim()||el.closest('[hidden]'))continue;const title=labels[key]||(key.startsWith('text-')?'Текстовый блок':key.startsWith('button.')?'Кнопка '+(Number(key.split('.')[1])+1):key.startsWith('daisy.')?'Лепесток '+(Number(key.split('.')[1])+1):'Название видео '+(Number(key.split('.')[1])+1));targets.el.append(node('option',{value:key},title+' — '+el.textContent.slice(0,45)));}show();dialog.showModal();});
     close.addEventListener('click',()=>dialog.close());targets.el.addEventListener('change',show);
     global.el.addEventListener('change',()=>{config.font=global.el.value;persist();samplePaint();});
     face.el.addEventListener('change',()=>{(config.fields[targets.el.value]??={}).font=face.el.value;persist();samplePaint();});

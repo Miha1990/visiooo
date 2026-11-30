@@ -9,6 +9,8 @@ FONTS = {'default': ('Как в оформлении', 'inherit'),
 
 
 def text_for(content, key):
+    if key.startswith('text-'):
+        return next((block['text'] for block in content.get('textBlocks', []) if block['id'] == key), '')
     if key in ('name', 'title', 'company', 'bio'):
         return content.get(key, '')
     if '.' in key:

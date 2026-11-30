@@ -19,6 +19,11 @@ def validate_content(content, workspace=None, *, allow_empty_buttons=True):
     from .card_features import validate_features
     validate_features(content)
     from .typography import validate_typography
+    blocks = content.get('textBlocks', [])
+    if len({block['id'] for block in blocks}) != len(blocks):
+        raise ValidationError('Текстовые блоки должны иметь разные идентификаторы.')
+    if any(ord(char) < 32 and char not in '\n\r\t' for block in blocks for char in block['text']):
+        raise ValidationError('Текст блока содержит недопустимые символы.')
     validate_typography(content)
     from .button_icons import validate_icon_resources
     validate_icon_resources(content,workspace)

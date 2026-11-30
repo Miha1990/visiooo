@@ -28,10 +28,11 @@ class WebLinkField(forms.URLField):
 
 
 class CardForm(forms.Form):
-    button_settings = forms.CharField(required=False, max_length=12000, widget=forms.HiddenInput)
+    text_blocks_data = forms.CharField(required=False, max_length=100000, widget=forms.HiddenInput)
+    button_settings = forms.CharField(required=False, max_length=30000, widget=forms.HiddenInput)
     typography_data = forms.CharField(required=False, max_length=200000, widget=forms.HiddenInput)
     removed_blocks = forms.CharField(required=False, max_length=200, widget=forms.HiddenInput)
-    layout_data = forms.CharField(required=False, max_length=12000, widget=forms.HiddenInput)
+    layout_data = forms.CharField(required=False, max_length=30000, widget=forms.HiddenInput)
     daisy_data = forms.CharField(required=False, max_length=20000, widget=forms.HiddenInput)
     work_status = forms.CharField(label='Статус вручную', required=False, max_length=120,
         widget=forms.TextInput(attrs={'placeholder':'Принимаю заказы / Ближайшая запись — 28 ноября'}),
@@ -197,7 +198,7 @@ class CardForm(forms.Form):
             links.append({'label': label.strip(), 'url': url})
         content = {'schemaVersion': 1, 'links': links}
         # Older integrations may omit these optional fields: preserve their saved values.
-        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy', 'typography', 'buttonSettings'):
+        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy', 'typography', 'buttonSettings', 'textBlocks'):
             if self.card and key in self.card.draft:
                 content[key] = deepcopy(self.card.draft[key])
         for field_name, key in [('layout_data','layout'), ('daisy_data','daisy'), ('typography_data','typography'), ('button_settings','buttonSettings')]:
@@ -215,6 +216,13 @@ class CardForm(forms.Form):
                     content[key] = value
             except (ValueError, TypeError, RecursionError, ValidationError) as error:
                 self.add_error(field_name, error if isinstance(error, ValidationError) else 'Не удалось прочитать настройки блока.')
+        if 'text_blocks_data' in self.data:
+            try:
+                blocks = json.loads(data.get('text_blocks_data') or '[]')
+                if not isinstance(blocks, list): raise ValueError
+                content['textBlocks'] = blocks
+            except (ValueError, TypeError, RecursionError):
+                self.add_error('text_blocks_data', 'Не удалось прочитать текстовые блоки.')
         if 'work_status' in self.data:
             hours = []
             for day in range(7):
@@ -320,6 +328,7 @@ class CardForm(forms.Form):
         initial = dict(card.draft, draft_version=card.draft_version)
         initial['button_settings'] = json.dumps(card.draft.get('buttonSettings', {}), ensure_ascii=False)
         initial['typography_data'] = json.dumps(card.draft.get('typography', {}), ensure_ascii=False)
+        initial['text_blocks_data'] = json.dumps(card.draft.get('textBlocks', []), ensure_ascii=False)
         initial['card_address'] = card.public_id
         initial['layout_data'] = json.dumps(card.draft.get('layout', {}), ensure_ascii=False)
         initial['daisy_data'] = json.dumps(card.draft.get('daisy', {}), ensure_ascii=False)

@@ -48,7 +48,7 @@
     const blocks=[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].filter(el=>!el.hidden&&!el.closest('[hidden]'));
     const signature=blocks.map(keyFor).join('|');if(insertionPosition.dataset.signature===signature)return;
     const selected=insertionPosition.value;insertionPosition.replaceChildren(node('option',{value:'end'},'В конец визитки'));
-    for(const block of blocks){const key=keyFor(block),title=labels[key]||key;insertionPosition.append(node('option',{value:'before:'+key},'Перед: '+title),node('option',{value:'after:'+key},'После: '+title));}
+    for(const block of blocks){const key=keyFor(block),title=key.startsWith('text-')?'Текстовый блок':labels[key]||key;insertionPosition.append(node('option',{value:'before:'+key},'Перед: '+title),node('option',{value:'after:'+key},'После: '+title));}
     if([...insertionPosition.children].some(el=>el.value===selected))insertionPosition.value=selected;insertionPosition.dataset.signature=signature;
   }
   function placeholders(){
@@ -74,7 +74,7 @@
   form.addEventListener('input',event=>{if(event.target.name==='button_items'&&pendingInsertion){let items;try{items=JSON.parse(event.target.value);}catch{return;}if(items.length>pendingInsertion.count)insert('contacts');}},true);
   form.addEventListener('input',event=>{if(event.target.name!=='button_items'||!pendingContact)return;let items;try{items=JSON.parse(event.target.value);}catch{return;}if(items.length>pendingContact.count){const config=layout.get(card);config.buttons??={};for(let i=pendingContact.count;i<items.length;i++)config.buttons[i]={...pendingContact.config,...config.buttons[i]};input('layout_data').value=JSON.stringify(config);layout.set(card,config);pendingContact=null;}},true);
   editor.addEventListener('close',()=>{setTimeout(()=>{if(!editor.querySelector('dialog[open]')){pendingContact=null;pendingInsertion=null;}},0);},true);
-  function edit(key,index){if(editor.dataset.adminEditor==='true'&&window.CardInspector){window.CardInspector.select(key,index);return;}if(index!==undefined)api.choose('all',Number(index));else if(['identity','bio'].includes(key))api.profile();else if(['cover','avatar','logo'].includes(key))editor.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`)?.click();else if(key==='save')window.CardActionButtons?.open('save');else if(key==='daisy')api.daisy();else if(['carousel','video','map','document'].includes(key))api.openMedia(key);else if(key==='business')api.features();else api.choose();}
+  function edit(key,index){if(editor.dataset.adminEditor==='true'&&window.CardInspector){window.CardInspector.select(key,index);return;}if(index!==undefined)api.choose('all',Number(index));else if(key?.startsWith('text-'))window.CardTextBlocks?.open(key);else if(['identity','bio'].includes(key))api.profile();else if(['cover','avatar','logo'].includes(key))editor.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`)?.click();else if(key==='save')window.CardActionButtons?.open('save');else if(key==='daisy')api.daisy();else if(['carousel','video','map','document'].includes(key))api.openMedia(key);else if(key==='business')api.features();else api.choose();}
   card.addEventListener('card:edit-block',event=>edit(event.detail.key,event.detail.index));
   function keyFor(el){return el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;}
   function peers(el){return (el.hasAttribute('data-layout-button')?[...el.parentElement.querySelectorAll(':scope>[data-layout-button]')]:[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')]).filter(item=>!item.hidden&&!item.closest('[hidden]'));}
@@ -185,7 +185,7 @@
         if(key!=='logo'&&peers(el).includes(el))moveKeys(el);continue;
       }
       if(!(advanced()&&(el.hasAttribute('data-layout-button')||['cover','avatar'].includes(key)))&&!el.querySelector(':scope>.inline-edit-block')){const button=node('button',{type:'button',class:'inline-edit-block','data-inline-edit':key,'aria-label':'Изменить '+(labels[key]||'контакт')},'Изменить');button.addEventListener('click',event=>{event.stopPropagation();edit(el.dataset.layoutBlock,el.dataset.layoutButton);});el.append(button);}
-      if(el.hasAttribute('data-layout-button')||['bio','business','carousel','video','map','document','daisy'].includes(key)){
+      if(el.hasAttribute('data-layout-button')||key.startsWith('text-')||['bio','business','carousel','video','map','document','daisy'].includes(key)){
         addRemove(el,key);
       }
       if(peers(el).includes(el))moveKeys(el);
