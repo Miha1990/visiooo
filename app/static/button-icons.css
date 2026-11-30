@@ -19,3 +19,5 @@
 
 .contact-card .has-button-icon>.button-icon[data-background-shape=none]{width:var(--button-icon-size,var(--configured-icon-size,22px))!important;height:var(--button-icon-size,var(--configured-icon-size,22px))!important}
 .contact-card .has-button-icon>.button-icon:not([data-background-shape=none]){width:max(var(--button-icon-size,var(--configured-icon-size,22px)),var(--configured-icon-background-area,0px))!important;height:max(var(--button-icon-size,var(--configured-icon-size,22px)),var(--configured-icon-background-area,0px))!important}
+.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons>.builder-contact-button.has-button-icon[data-icon-position=top]{flex-direction:column!important}
+.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons>.builder-contact-button.has-button-icon[data-icon-position=bottom]{flex-direction:column-reverse!important}

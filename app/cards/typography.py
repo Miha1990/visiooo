@@ -1,4 +1,4 @@
-"""Bounded text formatting: plain Unicode text plus colored ranges, never HTML."""
+"""Bounded text formatting: plain Unicode text plus styled ranges, never HTML."""
 from django.core.exceptions import ValidationError
 from django.utils.html import escape, format_html, format_html_join
 
@@ -49,10 +49,10 @@ def validate_typography(content):
         for run in style.get('runs', []):
             total += 1
             if run['start'] < end or run['end'] <= run['start'] or run['end'] > len(text):
-                raise ValidationError('Цветовые выделения текста устарели. Выделите нужные буквы заново.')
+                raise ValidationError('Оформление выделенного текста устарело. Выделите нужные буквы заново.')
             end = run['end']
     if total > 3000:
-        raise ValidationError('Слишком много цветовых выделений. Используйте цвет всего текста.')
+        raise ValidationError('Слишком много выделений. Примените оформление ко всему тексту.')
 
 
 def render_text(content, key, text):
@@ -69,6 +69,10 @@ def render_text(content, key, text):
         css.append('--text-size:' + str(style['fontSize']) + 'px')
     if style.get('align'):
         css.append('--text-align:' + style['align'])
+    if style.get('fontWeight'):
+        css.append('--text-weight:' + style['fontWeight'])
+    if style.get('fontStyle'):
+        css.append('--text-style:' + style['fontStyle'])
     parts = []
     position = 0
     for run in style.get('runs', []):
@@ -76,7 +80,18 @@ def render_text(content, key, text):
         if start < position or start >= end:
             continue
         parts.append(escape(text[position:start]))
-        parts.append(format_html('<span class="text-color-run" style="color:{}">{}</span>', run['color'], text[start:end]))
+        run_css = []
+        if run.get('color'):
+            run_css.append('color:' + run['color'])
+        if run.get('font') in FONTS:
+            run_css.append('--text-font:' + FONTS[run['font']][1])
+        if run.get('fontSize'):
+            run_css.append('--run-size:' + str(run['fontSize']) + 'px')
+        if run.get('fontWeight'):
+            run_css.append('--run-weight:' + run['fontWeight'])
+        if run.get('fontStyle'):
+            run_css.append('--run-style:' + run['fontStyle'])
+        parts.append(format_html('<span class="text-color-run" style="{}">{}</span>', ';'.join(run_css), text[start:end]))
         position = end
     parts.append(escape(text[position:]))
     return format_html('<span data-text-key="{}" data-text-align="{}" style="{}">{}</span>', key, style.get('align', ''), ';'.join(css),

@@ -10,6 +10,26 @@
 .inspector-viewport .inspector-hint{margin:8px 0 0}
 .inspector-active .inline-card-host{overflow-x:auto;overscroll-behavior-x:contain;background:#f4f6f8;border:1px solid #dce3e9;border-radius:14px;box-sizing:border-box}
 .inspector-active .inline-card-host .phone-preview{box-sizing:border-box}
+/* A consistent, collapsible inspector for every selected element. */
+.admin-card-inspector{padding:14px}
+.admin-card-inspector h2{font-size:17px;margin-bottom:8px}
+.admin-card-inspector>.inspector-hint{margin:6px 0 10px;font-size:11px}
+.admin-card-inspector label{margin:8px 0;gap:4px;font-size:12px}
+.admin-card-inspector select,.admin-card-inspector input:not([type=range]):not([type=checkbox]){min-height:32px;font-size:12px;padding:5px 8px}
+.admin-card-inspector button{min-height:32px;padding:6px 10px;margin:3px 0;font-size:12px}
+.admin-card-inspector input[type=range]{min-height:20px;margin:0}
+.admin-card-inspector label:has(>input[type=range]){grid-template-columns:minmax(0,1fr) 42px}
+.admin-card-inspector label>input[type=range]{grid-column:1;grid-row:2}
+.admin-card-inspector label>output{grid-column:2;grid-row:2;align-self:center;text-align:right;font-size:11px}
+.admin-card-inspector .inspector-section{margin:10px 0 0;padding:0;border-top:1px solid #e5eaf0}
+.inspector-section>summary{padding:11px 0;cursor:pointer;font:600 13px/1.4 system-ui}
+.inspector-section>summary:focus-visible{outline:2px solid #4274ee;outline-offset:2px}
+.admin-card-inspector .button-appearance-controls{gap:4px;margin:0}
+.admin-card-inspector .button-appearance-color label{margin:4px 0}
+.inspector-text-selection{display:block;width:100%;min-height:64px;box-sizing:border-box;resize:vertical;padding:8px;border:1px solid #ccd6df;border-radius:8px;background:#f8fafc;font:14px/1.5 system-ui;user-select:text!important;-webkit-user-select:text!important}
+.inspector-text-scope{font:11px/1.5 system-ui;color:#42618c;overflow-wrap:anywhere;margin:6px 0}
+.inspector-icon-preview{display:flex;align-items:center;justify-content:center;min-height:64px;padding:8px;background:#f4f6f8;border:1px dashed #ccd6df;border-radius:8px;color:#263342;font:12px system-ui}
+.inspector-active .contact-card [data-text-key],.inspector-active .contact-card [data-text-key] *{user-select:text!important;-webkit-user-select:text!important;cursor:text}
 @media(max-width:720px){
  .inspector-active{width:100%!important}
  .inspector-viewport{order:0;padding:12px 16px;border-radius:0}

@@ -17,8 +17,8 @@
       "fields":{"type":"object","maxProperties":100,"additionalProperties":false,"patternProperties":{
         "^(name|title|company|bio|caption|saveLabel|phoneLabel|emailLabel|socialLabel|mapTitle|mapAddress|documentLabel|businessStatus|actionLabel|carouselTitle|daisyLabel|button\\.(?:[0-9]|[12][0-9])|daisy\\.[0-7]|video\\.(?:[0-9]|1[0-9]))$":{
           "type":"object","additionalProperties":false,"properties":{
-            "font":{"enum":["default","golos","montserrat","lora","oswald"]},"fontSize":{"type":"integer","minimum":8,"maximum":72},"align":{"enum":["left","center","right","justify"]},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
-            "runs":{"type":"array","maxItems":1000,"items":{"type":"object","additionalProperties":false,"required":["start","end","color"],"properties":{"start":{"type":"integer","minimum":0,"maximum":1000},"end":{"type":"integer","minimum":1,"maximum":1000},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}}}
+            "font":{"enum":["default","golos","montserrat","lora","oswald"]},"fontSize":{"type":"integer","minimum":8,"maximum":72},"fontWeight":{"enum":["normal","bold"]},"fontStyle":{"enum":["normal","italic"]},"align":{"enum":["left","center","right","justify"]},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},
+            "runs":{"type":"array","maxItems":1000,"items":{"type":"object","additionalProperties":false,"required":["start","end"],"properties":{"start":{"type":"integer","minimum":0,"maximum":1000},"end":{"type":"integer","minimum":1,"maximum":1000},"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"font":{"enum":["default","golos","montserrat","lora","oswald"]},"fontSize":{"type":"integer","minimum":8,"maximum":72},"fontWeight":{"enum":["normal","bold"]},"fontStyle":{"enum":["normal","italic"]}},"minProperties":3}}
           }
         }
       }}
@@ -225,7 +225,7 @@
         "title": {"type": "string", "maxLength": 100}
       }
     },
-    "size":{"type":"object","additionalProperties":false,"properties":{"width":{"enum":[25,33,50,66,75,100]},"height":{"type":"integer","minimum":0,"maximum":720},"iconSize":{"type":"integer","minimum":12,"maximum":64},"radius":{"type":"integer","minimum":0,"maximum":180},"shape":{"enum":["auto","square","circle","icon"]},"widthMode":{"enum":["percent","fill","fixed"]},"widthPercent":{"type":"integer","minimum":5,"maximum":100},"widthPx":{"type":"integer","minimum":16,"maximum":1200},"offsetX":{"type":"integer","minimum":-50,"maximum":50},"offsetY":{"type":"integer","minimum":-240,"maximum":240},"span":{"type":"integer","minimum":1,"maximum":6},"backgroundColor":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}},
+    "size":{"type":"object","additionalProperties":false,"properties":{"width":{"enum":[25,33,50,66,75,100]},"height":{"type":"integer","minimum":0,"maximum":720},"iconSize":{"type":"integer","minimum":12,"maximum":64},"radius":{"type":"integer","minimum":0,"maximum":180},"shape":{"enum":["auto","square","circle","icon"]},"widthMode":{"enum":["percent","fill","fixed"]},"widthPercent":{"type":"integer","minimum":5,"maximum":100},"widthPx":{"type":"integer","minimum":16,"maximum":1200},"offsetX":{"type":"integer","minimum":-50,"maximum":50},"offsetY":{"type":"integer","minimum":-240,"maximum":240},"span":{"type":"integer","minimum":1,"maximum":6},"backgroundColor":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"style":{"$ref":"#/$defs/buttonStyle"}}},
     "socialUrl": {
       "type": "string",
       "format": "uri",

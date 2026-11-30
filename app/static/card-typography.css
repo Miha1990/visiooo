@@ -13,4 +13,7 @@
 .text-color-run{display:inline!important;font-size:inherit!important;line-height:inherit!important;-webkit-line-clamp:unset!important;overflow:visible!important}
 .contact-card [data-text-key][style*="--text-size"]{font-size:var(--text-size)!important}
 .contact-card .builder-contact-button>[data-text-key]{width:100%;max-width:100%}
+.contact-card [data-text-key],.typography-sample[data-text-key]{font-weight:var(--text-weight,inherit)!important;font-style:var(--text-style,inherit)!important}
+.typography-text-content{font-size:inherit!important;font-weight:inherit!important;font-style:inherit!important}
+.text-color-run{font-size:var(--run-size,inherit)!important;font-weight:var(--run-weight,inherit)!important;font-style:var(--run-style,inherit)!important}
 .typography-dialog{width:min(540px,calc(100vw - 24px))}.typography-dialog>label{display:grid;gap:6px;margin:14px 0}.typography-dialog>label input[type=color]{width:100%;min-height:44px}.typography-selection{display:block;width:100%;box-sizing:border-box;min-height:120px;font:16px/1.5 system-ui;user-select:text!important;-webkit-user-select:text!important;touch-action:auto}.typography-sample{padding:16px;border:1px solid #ccd6df;border-radius:12px;margin:14px 0;min-height:48px;background:#fff}.typography-dialog button{min-height:44px}.typography-dialog select{max-width:100%}

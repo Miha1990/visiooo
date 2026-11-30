@@ -12,7 +12,7 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
   dispatchEvent(event){for(const fn of this.events[event.type]||[])fn(event);}
   async fire(type){for(const fn of this.events[type]||[])await fn({type,target:this});}
   contains(el){return el===this||this.children.some(child=>child.contains(el));}
-  closest(selector){return selector==='[hidden]'?(this.hidden?this:this.parentElement?.closest(selector)||null):null;}
+  closest(selector){if(selector==='[data-layout-button],[data-layout-block]')return this.hasAttribute('data-layout-button')||this.hasAttribute('data-layout-block')?this:this.parentElement?.closest(selector)||null;return selector==='[hidden]'?(this.hidden?this:this.parentElement?.closest(selector)||null):null;}
   all(){return this.children.flatMap(el=>[el,...el.all()]);}
   querySelectorAll(selector){return this.all().filter(el=>selector==='output'?el.tagName==='OUTPUT':selector.startsWith('[aria-label=')?el.attrs['aria-label']===selector.match(/"(.+)"/)[1]:false);}
   querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
@@ -27,7 +27,7 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  document.querySelector=selector=>selector.startsWith('.editor')?editor:selector.startsWith('script')?{src:'https://example.test/static/admin-card-inspector.hash.js'}:null;document.getElementById=()=>form;
  let layout={},item={kind:'phone',label:'Позвонить',value:'+79289091817'},iconOptions;
  const window={CardResponsive:{},CardLayout:{get:()=>layout,set:(c,next)=>layout=next,select(c,el){card.dispatchEvent({type:'card:selection',detail:{element:el}});}},
-  CardTypography:{fonts:{default:['По теме','inherit'],lora:['Lora','Lora']},nodes:()=>[{key:'button.0',el:label}]},
+  CardTypography:{...require('../../static/card-typography.js'),nodes:()=>[{key:'button.0',el:label}]},
   CardBuilder:{getButton:()=>structuredClone(item),updateButton(index,patch){item={...item,...patch};}},
   ButtonIcon:{defaults:{source:'auto'}},IconSettings:{async open(options){iconOptions=options;options.onChange({source:'library',name:'lucide:phone',position:'left'});}}};
  const context={window,document,URL,Event:class{constructor(type){this.type=type;}},structuredClone,queueMicrotask};
@@ -56,4 +56,28 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  assert.equal(JSON.parse(fields.typography_data.value).fields['button.0'].font,'lora');
  await panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='Библиотека / загрузить с ПК').fire('click');
  assert.equal(iconOptions.uploadUrl,'/app/cards/example/icons/upload');assert.equal(item.icon.name,'lucide:phone');
+ label.textContent='Я 😀адвокат';window.CardInspector.select(undefined,0);
+ const text=find('Выделите текст для оформления');text.selectionStart=2;text.selectionEnd=4;await text.fire('select');
+ const weight=find('Начертание');weight.value='bold';await weight.fire('change');
+ const italic=find('Наклон');italic.value='italic';await italic.fire('change');
+ const size=find('Размер текста, px');size.value='26';await size.fire('input');
+ const color=find('Цвет текста');color.value='#123456';await color.fire('input');
+ const rich=JSON.parse(fields.typography_data.value).fields['button.0'];
+ assert.equal(rich.font,'lora');
+ assert.deepEqual(rich.runs,[{start:2,end:3,fontWeight:'bold',fontStyle:'italic',fontSize:26,color:'#123456'}]);
+ await panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='Применять ко всему тексту').fire('click');
+ size.value='18';await size.fire('input');
+ const whole=JSON.parse(fields.typography_data.value).fields['button.0'];
+ assert.equal(whole.fontSize,18);assert.equal(whole.runs[0].fontSize,undefined);assert.equal(whole.runs[0].fontStyle,'italic');
+ const position=find('Положение значка');position.value='bottom';await position.fire('change');assert.equal(item.icon.position,'bottom');
+ const iconSize=find('Размер значка, px');iconSize.value='36';await iconSize.fire('input');
+ assert.equal(item.icon.size,36);assert.equal(layout.buttons['0'].iconSize,36);
+ // Selecting a different text field within a block must keep the actual range.
+ const nameLabel=new El('span');nameLabel.textContent='Я 😀юрист';contacts.append(nameLabel);
+ window.CardTypography.nodes=()=>[{key:'button.0',el:label},{key:'name',el:nameLabel}];
+ window.CardInspector.select('contacts');
+ window.getSelection=()=>({isCollapsed:false,rangeCount:1,getRangeAt:()=>({startContainer:nameLabel,endContainer:nameLabel,startOffset:2,
+  cloneRange:()=>({selectNodeContents(){},setEnd(){},toString:()=> 'Я '}),toString:()=> '😀'})});
+ await card.fire('pointerup');weight.value='bold';await weight.fire('change');
+ assert.deepEqual(JSON.parse(fields.typography_data.value).fields.name.runs,[{start:2,end:3,fontWeight:'bold'}]);
 });

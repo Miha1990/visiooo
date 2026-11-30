@@ -129,6 +129,7 @@
     g.el.style.translate=`${dx}px ${g.y-g.startY+scrollPosition(g)-g.scrollY}px`;if(g.moved)locate(g);g.frame=requestAnimationFrame(dragFrame);
   }
   function beginGesture(event,x,y,id,touch,fromGrip=false){
+    if(editor.dataset.adminEditor==='true'&&!fromGrip&&event.target.closest('[data-text-key]'))return;
     if(editor.dataset.view==='preview'||!fromGrip&&event.target.closest('.size-handle,.inline-edit-block,.inline-remove-block,.block-move-grip,input,textarea,select,[data-empty-contact],[data-inline-media]'))return;
     const el=event.target.closest('[data-layout-button],[data-layout-block]');if(!el||!peers(el).includes(el))return;endGesture();
     const g=gesture={el,key:keyFor(el),startX:x,startY:y,x,y,id,touch,active:false,target:null};

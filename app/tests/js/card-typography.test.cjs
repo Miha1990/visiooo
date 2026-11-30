@@ -1,5 +1,20 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {colorRange,remap,removeIndex}=require('../../static/card-typography.js');
+const {colorRange,styleRange,remap,removeIndex}=require('../../static/card-typography.js');
+
+test('overlapping font size, weight, italic and color edits preserve independent character styles',()=>{
+ let runs=styleRange([],1,5,{fontWeight:'bold'});
+ runs=styleRange(runs,2,4,{fontStyle:'italic',fontSize:24});
+ runs=colorRange(runs,3,6,'#123456');
+ assert.deepEqual(runs,[{start:1,end:2,fontWeight:'bold'},
+  {start:2,end:3,fontWeight:'bold',fontStyle:'italic',fontSize:24},
+  {start:3,end:4,fontWeight:'bold',fontStyle:'italic',fontSize:24,color:'#123456'},
+  {start:4,end:5,fontWeight:'bold',color:'#123456'},{start:5,end:6,color:'#123456'}]);
+ const next=styleRange(runs,2,4,{fontWeight:'normal'});
+ assert.equal(next.find(run=>run.start===3).fontStyle,'italic');
+ assert.equal(next.find(run=>run.start===3).fontWeight,'normal');
+ assert.equal(runs.find(run=>run.start===3).fontWeight,'bold');
+ assert.deepEqual(remap([{start:2,end:3,fontSize:30,fontStyle:'italic'}],'Я 😀юрист','Да Я 😀юрист'),[{start:5,end:6,fontSize:30,fontStyle:'italic'}]);
+});
 
 test('coloring one letter splits an existing range and merges identical neighbors',()=>{
  const red='#aa0000',blue='#0000aa';

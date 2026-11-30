@@ -7,10 +7,11 @@
  function bank(card){if(!banks.has(card)){const map=new Map();card.querySelectorAll('[data-block-icon-bank]>[data-icon-for]').forEach(el=>map.set(el.dataset.iconFor,el.cloneNode(true)));banks.set(card,map);}return banks.get(card);}
  function paintIcon(card,role,template){
   const el=card.querySelector(`[data-layout-block="${role}"]`);if(!el||el.querySelector(':scope>.block-panel-icon'))return;
-  el.querySelector(':scope>.design-block-icon')?.setAttribute('hidden','');el.prepend(template.cloneNode(true));
+  el.querySelector(':scope>.design-block-icon')?.setAttribute('hidden','');
+  const icon=template.cloneNode(true);if(icon.dataset.iconPosition==='bottom')el.append(icon);else el.prepend(icon);
  }
  function setBlockIcon(card,role,config,fallback){
-  const wrapper=document.createElement('span');wrapper.className='block-panel-icon';wrapper.dataset.iconFor=role;
+  const wrapper=document.createElement('span');wrapper.className='block-panel-icon';wrapper.dataset.iconFor=role;wrapper.dataset.iconPosition=config.position||'top';wrapper.style.setProperty('--configured-icon-gap',(config.gap??8)+'px');
   const icon=root.ButtonIcon?.create({kind:role,value:'',icon:config},fallback);if(icon)wrapper.append(icon);
   const el=card.querySelector(`[data-layout-block="${role}"]`);el?.querySelector(':scope>.block-panel-icon')?.remove();bank(card).set(role,wrapper);paintIcon(card,role,wrapper);
  }
@@ -22,6 +23,7 @@
   }
   card.querySelectorAll('[data-layout-block],[data-layout-button]').forEach(el=>{
    const button=el.hasAttribute('data-layout-button'),key=button?el.dataset.layoutButton:el.dataset.layoutBlock,config=(button?layout.buttons:layout.blocks)?.[key]||{};
+   if(!button&&key!=='save'&&key!=='primary')root.ButtonAppearance?.apply(el,config.style||{});
    el.dataset.responsiveWidth=config.widthMode||'';el.style.setProperty('--element-x',(config.offsetX||0)+'%');el.style.setProperty('--element-y',(config.offsetY||0)+'px');
    el.dataset.responsiveBackground=String(Boolean(config.backgroundColor));if(config.backgroundColor)el.style.setProperty('--element-background',config.backgroundColor);else el.style.removeProperty('--element-background');
    if(config.widthMode==='fixed')el.style.setProperty('--element-width',(config.widthPx||120)+'px');

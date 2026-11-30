@@ -55,6 +55,20 @@ class TextFormattingTests(SimpleTestCase):
     def test_unformatted_old_cards_keep_existing_text_markup(self):
         self.assertEqual(str(render_text(empty_content(),'name','Имя')),'Имя')
 
+    def test_selected_letters_allow_font_size_bold_and_italic_without_requiring_color(self):
+        content=self.content({'fontWeight':'bold','fontStyle':'normal','runs':[
+            {'start':2,'end':3,'fontWeight':'normal','fontStyle':'italic','fontSize':28,'font':'lora'}]})
+        validate_content(content)
+        html=str(render_text(content,'name',content['name']))
+        self.assertIn('--text-weight:bold',html)
+        self.assertIn('--run-size:28px;--run-weight:normal;--run-style:italic',html)
+        self.assertIn('>😀</span>',html)
+        for patch in ({'fontWeight':'900;display:none'}, {'fontStyle':'oblique;position:fixed'},
+                      {'fontSize':73}, {'start':0,'end':2}):
+            invalid=deepcopy(content)
+            invalid['typography']['fields']['name']['runs']=[{'start':0,'end':2,**patch}]
+            with self.subTest(patch=patch),self.assertRaises(ValidationError):validate_content(invalid)
+
     def test_vendored_fonts_include_licenses_checksums_and_cyrillic_glyphs(self):
         folder=Path(__file__).resolve().parents[1]/'static'/'fonts'
         manifest=json.loads((folder/'SOURCES.json').read_text(encoding='utf-8'))
@@ -120,6 +134,20 @@ class TypographyFlowTests(TestCase):
         self.client.post(f'/app/cards/{self.card.pk}/edit',payload)
         self.card.refresh_from_db()
         self.assertEqual(self.card.draft['typography'],typography)
+
+    def test_selected_text_formatting_survives_save_publication_and_reload(self):
+        typography={'fields':{'name':{'fontSize':18,'fontWeight':'normal','runs':[
+            {'start':2,'end':3,'fontSize':30,'fontWeight':'bold','fontStyle':'italic','color':'#123456'}]}}}
+        response=self.client.post(f'/app/cards/{self.card.pk}/edit',{
+            'name':'Я 😀адвокат','template':'classic','accent':'#2457db',
+            'draft_version':self.card.draft_version,'typography_data':json.dumps(typography)})
+        self.assertEqual(response.status_code,303,response.content)
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.draft['typography'],typography)
+        publish_card(self.user,self.card.pk,self.card.draft_version)
+        page=self.client.get(f'/c/{self.card.public_id}')
+        self.assertContains(page,'--run-size:30px;--run-weight:bold;--run-style:italic')
+        self.assertContains(page,'>😀</span>')
 
     def test_template_copies_fonts_and_button_colors_without_stale_name_ranges(self):
         item=CardTemplate.objects.create(name='Адвокат',draft=deepcopy(DEFAULT))

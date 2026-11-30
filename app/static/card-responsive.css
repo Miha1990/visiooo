@@ -6,6 +6,9 @@
 .contact-card.layout-custom .contact-body[data-responsive-layout]:not([data-responsive-layout=""])>[data-layout-block],.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons[data-responsive-layout]:not([data-responsive-layout=""])>.builder-contact-button{grid-column:var(--element-grid-position,span 1)!important;width:100%!important;max-width:100%!important;min-width:0!important;flex-basis:auto!important;box-sizing:border-box}
 .contact-card.layout-custom .contact-body[data-responsive-layout]:not([data-responsive-layout=""])>[data-responsive-width=fixed],.contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons[data-responsive-layout]:not([data-responsive-layout=""])>.builder-contact-button[data-responsive-width=fixed]{width:min(100%,var(--element-width))!important;justify-self:center}
 .contact-card.layout-custom[data-button-layout=tiles] .builder-contact-buttons[data-responsive-layout]:not([data-responsive-layout=""])>.builder-contact-button[data-size-shape=icon]{min-width:0!important;width:100%!important;max-width:100%!important;min-height:44px!important;height:auto!important;aspect-ratio:1}
-.block-panel-icon{display:flex;align-items:center;justify-content:center;grid-column:1/-1;max-width:100%;margin-bottom:8px;pointer-events:none}.block-panel-icon:empty{display:none}
+.block-panel-icon{display:flex;align-items:center;justify-content:center;grid-column:1/-1;max-width:100%;margin-bottom:var(--configured-icon-gap,8px);pointer-events:none}.block-panel-icon:empty{display:none}
 .contact-card.layout-custom [data-responsive-background=true]{background:var(--element-background)!important}
 .contact-card.layout-custom .contact-body[data-responsive-layout]:not([data-responsive-layout=""])>[data-layout-block=contacts]{min-width:0!important}
+.block-panel-icon[data-icon-position=left]{justify-content:flex-start}
+.block-panel-icon[data-icon-position=right]{justify-content:flex-end}
+.block-panel-icon[data-icon-position=bottom]{order:100;margin-top:var(--configured-icon-gap,8px);margin-bottom:0}

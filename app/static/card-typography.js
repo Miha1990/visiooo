@@ -1,13 +1,23 @@
-/* Text stays plain; only bounded font IDs, alignments and Unicode color ranges are stored. */
+/* Text stays plain; only bounded fonts, alignments and Unicode style ranges are stored. */
 (function(root,factory){const api=factory();if(typeof module==='object')module.exports=api;else root.CardTypography=api;})(typeof window==='object'?window:globalThis,function(){
   const fonts={default:['Как в оформлении','inherit'],golos:['Golos Text','"Golos Text",sans-serif'],montserrat:['Montserrat','Montserrat,sans-serif'],lora:['Lora','Lora,serif'],oswald:['Oswald','Oswald,sans-serif']};
   const chars=text=>Array.from(String(text||''));
   function colorRange(runs,start,end,color){
     if(!/^#[0-9a-f]{6}$/i.test(color)||start>=end)return runs;
-    const next=[];
-    for(const run of runs||[]){if(run.end<=start||run.start>=end)next.push({...run});else{if(run.start<start)next.push({...run,end:start});if(run.end>end)next.push({...run,start:end});}}
-    next.push({start,end,color});next.sort((a,b)=>a.start-b.start);
-    return next.reduce((all,run)=>{const last=all.at(-1);if(last&&last.end===run.start&&last.color===run.color)last.end=run.end;else all.push({...run});return all;},[]);
+    return styleRange(runs,start,end,{color});
+  }
+  function styleRange(runs,start,end,patch){
+    if(start>=end)return runs;
+    const points=[...new Set([start,end,...(runs||[]).flatMap(run=>[run.start,run.end])])].sort((a,b)=>a-b),result=[];
+    for(let i=0;i<points.length-1;i++){
+      const a=points[i],b=points[i+1],old=(runs||[]).find(run=>run.start<=a&&run.end>=b);
+      const style=old?Object.fromEntries(Object.entries(old).filter(([key])=>!['start','end'].includes(key))):{};
+      if(a>=start&&b<=end)Object.assign(style,patch);
+      if(!Object.keys(style).length)continue;
+      const last=result.at(-1),signature=value=>JSON.stringify(Object.entries(value).filter(([key])=>!['start','end'].includes(key)).sort());
+      if(last&&last.end===a&&signature(last)===signature(style))last.end=b;else result.push({start:a,end:b,...style});
+    }
+    return result;
   }
   function remap(runs,before,after){
     const a=chars(before),b=chars(after);let start=0,suffix=0;
@@ -41,13 +51,19 @@
     const style=config.fields?.[key]||{},signature=JSON.stringify([text,style]);
     if(el.dataset.textSignature===signature&&el.textContent===text)return;
     el.dataset.textKey=key;el.dataset.textSignature=signature;el.dataset.textAlign=style.align||'';
-    for(const [name,value]of Object.entries({'--text-font':fonts[style.font]?.[1],'--text-color':style.color,'--text-size':style.fontSize?style.fontSize+'px':null,'--text-align':style.align})){
+    for(const [name,value]of Object.entries({'--text-font':fonts[style.font]?.[1],'--text-color':style.color,'--text-size':style.fontSize?style.fontSize+'px':null,'--text-align':style.align,'--text-weight':style.fontWeight,'--text-style':style.fontStyle})){
       if(value&&value!=='inherit')el.style.setProperty(name,value);else el.style.removeProperty(name);
     }
     const textChars=chars(text),parts=[];let position=0;
     for(const run of style.runs||[]){const start=Math.max(position,run.start),end=Math.min(run.end,textChars.length);if(start>=end)continue;
       parts.push(document.createTextNode(textChars.slice(position,start).join('')));
-      const span=document.createElement('span');span.className='text-color-run';span.style.color=run.color;span.textContent=textChars.slice(start,end).join('');parts.push(span);position=end;
+      const span=document.createElement('span');span.className='text-color-run';
+      if(run.color)span.style.color=run.color;
+      if(run.font)span.style.setProperty('--text-font',fonts[run.font]?.[1]||'inherit');
+      if(run.fontSize)span.style.setProperty('--run-size',run.fontSize+'px');
+      if(run.fontWeight)span.style.setProperty('--run-weight',run.fontWeight);
+      if(run.fontStyle)span.style.setProperty('--run-style',run.fontStyle);
+      span.textContent=textChars.slice(start,end).join('');parts.push(span);position=end;
     }
     parts.push(document.createTextNode(textChars.slice(position).join('')));const wrapper=document.createElement('span');wrapper.className='typography-text-content';wrapper.append(...parts);el.replaceChildren(wrapper);
   }
@@ -75,7 +91,7 @@
     face.el.addEventListener('change',()=>{(config.fields[targets.el.value]??={}).font=face.el.value;persist();samplePaint();});
     align.el.addEventListener('change',()=>{const style=config.fields[targets.el.value]??={};if(align.el.value)style.align=align.el.value;else delete style.align;persist();samplePaint();});
     apply.addEventListener('click',()=>{const key=targets.el.value;if(!key)return;const style=config.fields[key]??={},start=chars(preview.value.slice(0,preview.selectionStart)).length,end=chars(preview.value.slice(0,preview.selectionEnd)).length;
-      if(start!==end)style.runs=colorRange(style.runs,start,end,color.value);else{style.color=color.value;delete style.runs;}
+      if(start!==end)style.runs=colorRange(style.runs,start,end,color.value);else{style.color=color.value;if(style.runs){style.runs=style.runs.map(({color,...run})=>run).filter(run=>Object.keys(run).length>2);if(!style.runs.length)delete style.runs;}}
       persist();samplePaint();status.textContent=start!==end?'Цвет выделенных букв изменён.':'Цвет всего текста изменён.';
     });
     reset.addEventListener('click',()=>{delete config.fields[targets.el.value];persist();show();});
@@ -89,5 +105,5 @@
     for(const {key,el}of nodes(card))previous.set(key,el.textContent);refresh(card);
   }
   function removeButton(form,index,prefix='button'){states.get(form)?.remove(prefix,index);}
-  return {nodes,fonts,colorRange,remap,removeIndex,refresh,mount,removeButton};
+  return {nodes,fonts,colorRange,styleRange,remap,removeIndex,refresh,mount,removeButton};
 });

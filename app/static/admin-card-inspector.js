@@ -8,7 +8,7 @@
  const emit=name=>field(name)?.dispatchEvent(new Event('input',{bubbles:true}));
  const panel=node('aside',{class:'admin-card-inspector','aria-label':'Свойства выделенного элемента'}),heading=node('h2',{},'Свойства'),hint=node('p',{class:'inspector-hint'},'Выберите блок или кнопку на визитке.'),body=node('div',{hidden:''}),selectionList=node('select',{'aria-label':'Выделенный элемент'});
  const stage=editor.querySelector('.builder-editor');stage.append(panel);panel.append(heading,hint,selectionList,body);editor.classList.add('inspector-active');
- let selectedKey='',loading=false,queued=false;
+ let selectedKey='',loading=false,queued=false,textSelection=null;
  const isButton=()=>selectedKey.startsWith('button:');
  const element=()=>selectedKey?card.querySelector(isButton()?`[data-layout-button="${selectedKey.split(':')[1]}"]`:`[data-layout-block="${selectedKey}"]`):null;
  const item=()=>isButton()?window.CardBuilder.getButton(Number(selectedKey.split(':')[1])):null;
@@ -18,7 +18,7 @@
   layout.order??=[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].map(el=>el.dataset.layoutBlock);
   window.CardLayout.set(card,layout);field('layout_data').value=JSON.stringify(layout);emit('layout_data');
  }
- const section=(title)=>{const el=node('section',{class:'inspector-section'});el.append(node('h3',{},title));body.append(el);return el;};
+ const section=(title,open=false)=>{const el=node('details',{class:'inspector-section'});el.open=open;el.append(node('summary',{},title));body.append(el);return el;};
  const control=(parent,title,type,attrs,onChange)=>{const label=node('label',{},title),input=node(type==='select'?'select':'input',{'aria-label':title,...(type==='select'?{}:{type}),...attrs}),out=node('output');label.append(input);if(type==='range')label.append(out);parent.append(label);input.addEventListener(type==='select'?'change':'input',()=>{out.textContent=input.value;if(!loading)onChange(input.value);});return input;};
  const select=(parent,title,choices,fn)=>{const el=control(parent,title,'select',{},fn);for(const [value,text]of choices)el.append(node('option',{value},text));return el;};
  const range=(parent,title,min,max,fn)=>control(parent,title,'range',{min,max,step:1},value=>fn(Number(value)));
@@ -33,18 +33,16 @@
  ],value=>{editor.style.setProperty('--inspector-preview-width',value+'px');});
  preview.value='390';editor.style.setProperty('--inspector-preview-width','390px');
  viewport.append(node('p',{class:'inspector-hint'},'Выберите ширину экрана. Если визитка шире рабочей области, прокрутите её по горизонтали.'));
- const geometry=section('Размер и положение');
+ const geometry=section('Размер и положение',true);
  const widthMode=select(geometry,'Адаптация ширины',[['','Как в оформлении'],['fill','Растянуть по ширине'],['percent','Доля ширины, %'],['fixed','Фиксированный размер, px']],value=>persistLayout((layout,cfg)=>{if(value)cfg.widthMode=value;else delete cfg.widthMode;if(value==='fixed'&&selectedKey==='avatar'){window.CardLayout.preserveAvatarSize(card,layout);cfg.widthPx=layout.avatarWidth;}}));
  const width=range(geometry,'Ширина, %',5,100,value=>persistLayout((layout,cfg)=>{cfg.widthMode='percent';cfg.widthPercent=value;}));
  const pixels=range(geometry,'Ширина, px',16,1200,value=>persistLayout((layout,cfg)=>{cfg.widthMode='fixed';cfg.widthPx=value;if(selectedKey==='avatar')layout.avatarWidth=value;}));
  const height=range(geometry,'Высота, px · 0 = автоматически',0,720,value=>persistLayout((layout,cfg)=>{cfg.height=value;cfg.shape='auto';}));
  const shape=select(geometry,'Форма',[['auto','По содержимому'],['square','Квадрат'],['circle','Круг'],['icon','Только значок']],value=>persistLayout((layout,cfg)=>{cfg.shape=value;cfg.height=0;}));
- const background=control(geometry,'Фон блока','color',{},value=>persistLayout((layout,cfg)=>cfg.backgroundColor=value));
- const radius=range(geometry,'Скругление блока, px',0,180,value=>persistLayout((layout,cfg)=>{cfg.radius=value;if(cfg.shape==='circle')cfg.shape='auto';}));
  const x=range(geometry,'Смещение X, %',-50,50,value=>persistLayout((layout,cfg)=>cfg.offsetX=value));
  const y=range(geometry,'Смещение Y, px',-240,240,value=>persistLayout((layout,cfg)=>cfg.offsetY=value));
  action(geometry,'Сбросить смещение',()=>persistLayout((layout,cfg)=>{delete cfg.offsetX;delete cfg.offsetY;}));
- const flow=section('Автолэйаут');
+ const flow=section('Сетка и адаптация');
  const flowScope=node('p',{class:'inspector-hint'});flow.append(flowScope);
  const containerName=()=>isButton()||selectedKey==='contacts'?'contacts':'body';
  flow.append(node('p',{class:'inspector-hint'},'Сетка сохраняет число колонок на всех экранах. Размер ячеек меняется вместе с шириной визитки.'));
@@ -52,32 +50,61 @@
  const columns=range(flow,'Количество колонок',1,6,value=>persistLayout(layout=>{const name=containerName();(layout.containers??={})[name]={...layout.containers[name],mode:'grid',columns:value};}));
  const gap=range(flow,'Расстояние между элементами, px',0,40,value=>persistLayout(layout=>{const name=containerName();(layout.containers??={})[name]={mode:'grid',columns:3,...layout.containers[name],gap:value};}));
  const span=range(flow,'Занимать колонок',1,6,value=>persistLayout((layout,cfg)=>cfg.span=value));
- const textSection=section('Текст'),textTarget=select(textSection,'Текст элемента',[],()=>syncText());
+ const textSection=section('Текст'),textTarget=select(textSection,'Текст элемента',[],()=>{textSelection=null;syncText();});
+ const textPreview=node('textarea',{class:'inspector-text-selection',rows:'3',readonly:'','aria-label':'Выделите текст для оформления'});
+ const textScope=node('p',{class:'inspector-text-scope','aria-live':'polite'});
+ textSection.append(textPreview,textScope);
+ function captureTextRange(){const start=Array.from(textPreview.value.slice(0,textPreview.selectionStart)).length,end=Array.from(textPreview.value.slice(0,textPreview.selectionEnd)).length;textSelection=start<end?{key:textTarget.value,start,end,text:textPreview.value}:null;syncText();}
+ textPreview.addEventListener('select',captureTextRange);textPreview.addEventListener('keyup',captureTextRange);textPreview.addEventListener('mouseup',captureTextRange);
  const font=select(textSection,'Шрифт',Object.entries(window.CardTypography.fonts).map(([key,[title]])=>[key,title]),value=>textStyle({font:value}));
  const fontSize=range(textSection,'Размер текста, px',8,72,value=>textStyle({fontSize:value}));
  const color=control(textSection,'Цвет текста','color',{},value=>textStyle({color:value}));
  const align=select(textSection,'Выравнивание текста',[['left','Слева'],['center','По центру'],['right','Справа'],['justify','По ширине']],value=>textStyle({align:value}));
- function textStyle(patch){const key=textTarget.value;if(!key)return;const data=read('typography_data');data.fields??={};data.fields[key]={...data.fields[key],...patch};field('typography_data').value=JSON.stringify(data);emit('typography_data');}
- function syncText(){const cfg=read('typography_data').fields?.[textTarget.value]||{};font.value=cfg.font||'default';setRange(fontSize,cfg.fontSize||14);color.value=cfg.color||'#263342';align.value=cfg.align||'left';}
- const icons=section('Значок');
+ const weight=select(textSection,'Начертание',[['normal','Обычный'],['bold','Жирный']],value=>textStyle({fontWeight:value}));
+ const italic=select(textSection,'Наклон',[['normal','Прямой'],['italic','Курсив']],value=>textStyle({fontStyle:value}));
+ action(textSection,'Применять ко всему тексту',()=>{textSelection=null;textPreview.setSelectionRange?.(0,0);syncText();});
+ function textStyle(patch){
+  const key=textTarget.value;if(!key)return;const data=read('typography_data');data.fields??={};const cfg=data.fields[key]??={};
+  if(textSelection?.key===key&&!('align' in patch))cfg.runs=window.CardTypography.styleRange(cfg.runs,textSelection.start,textSelection.end,patch);
+  else{Object.assign(cfg,patch);if(cfg.runs){cfg.runs=cfg.runs.map(run=>Object.fromEntries(Object.entries(run).filter(([name])=>!(name in patch)))).filter(run=>Object.keys(run).length>2);if(!cfg.runs.length)delete cfg.runs;}}
+  field('typography_data').value=JSON.stringify(data);emit('typography_data');
+ }
+ function syncText(){
+  const entry=window.CardTypography.nodes(card).find(entry=>entry.key===textTarget.value),text=entry?.el.textContent||'';
+  if(textPreview.value!==text){textPreview.value=text;textSelection=null;}
+  if(textSelection?.key!==textTarget.value||textSelection?.text!==text)textSelection=null;
+  const base=read('typography_data').fields?.[textTarget.value]||{},run=textSelection?base.runs?.find(run=>run.start<=textSelection.start&&run.end>textSelection.start):null,cfg={...base,...run};
+  font.value=cfg.font||'default';setRange(fontSize,cfg.fontSize||14);color.value=cfg.color||'#263342';align.value=base.align||'left';weight.value=cfg.fontWeight||'normal';italic.value=cfg.fontStyle||'normal';
+  textScope.textContent=textSelection?'Выделено: «'+Array.from(text).slice(textSelection.start,textSelection.end).join('')+'»':'Весь текст · выделите слово или буквы выше';
+ }
+
+ const icons=section('Значок'),iconPreview=node('div',{class:'inspector-icon-preview','aria-label':'Предпросмотр значка'});icons.append(iconPreview);
+ const currentIcon=()=>({...window.ButtonIcon.defaults,...(isButton()?item()?.icon:read('button_settings')[selectedKey]?.icon)});
+ const iconPosition=select(icons,'Положение значка',[['left','Слева'],['top','Сверху'],['right','Справа'],['bottom','Снизу']],value=>setIcon({...currentIcon(),position:value}));
+ const iconSize=range(icons,'Размер значка, px',12,48,value=>setIcon({...currentIcon(),size:value}));
+ const iconMode=select(icons,'Цвет значка',[['theme','Цвет темы'],['text','Цвет текста'],['brand','Исходный цвет'],['custom','Свой цвет']],value=>setIcon({...currentIcon(),colorMode:value}));
+ const iconColor=control(icons,'Свой цвет значка','color',{},value=>setIcon({...currentIcon(),colorMode:'custom',color:value}));
+ const iconGap=range(icons,'Отступ значка, px',0,24,value=>setIcon({...currentIcon(),gap:value}));
  action(icons,'Библиотека / загрузить с ПК',async()=>{
   const key=selectedKey,current=isButton()?item()?.icon:read('button_settings')[key]?.icon;
   try{await window.IconSettings.open({item:{kind:isButton()?item().kind:key,value:item()?.value||'',label:item()?.label||labels[key]||''},icon:current||{...window.ButtonIcon.defaults},fallback:new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href,uploadUrl:`/app/cards/${editor.dataset.cardId}/icons/upload`,csrf:field('csrfmiddlewaretoken').value,onChange:icon=>{if(selectedKey!==key)return;setIcon(icon||{source:'none',enabled:false});}});}catch{hint.textContent='Не удалось открыть библиотеку значков. Повторите попытку.';}
  });
  action(icons,'Удалить значок',()=>setIcon({source:'none',enabled:false}));
  function setIcon(icon){
-  if(isButton())window.CardBuilder.updateButton(Number(selectedKey.split(':')[1]),{icon});
+  if(isButton()){window.CardBuilder.updateButton(Number(selectedKey.split(':')[1]),{icon});if(icon.size)persistLayout((layout,cfg)=>{cfg.iconSize=icon.size;if(cfg.shape==='icon')cfg.height=icon.size;});}
   else{const data=read('button_settings');(data[selectedKey]??={}).icon=icon;field('button_settings').value=JSON.stringify(data);emit('button_settings');if(!['save','primary'].includes(selectedKey))window.CardResponsive.setBlockIcon(card,selectedKey,icon,new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href);}
  }
- const appearance=section('Оформление кнопки'),styleControls=window.ButtonAppearance.controls(style=>{
+ const appearance=section('Оформление'),styleControls=window.ButtonAppearance.controls(style=>{
   if(isButton())window.CardBuilder.updateButton(Number(selectedKey.split(':')[1]),{style});
-  else{const data=read('button_settings');(data[selectedKey]??={}).style=style;field('button_settings').value=JSON.stringify(data);emit('button_settings');}
- });appearance.append(styleControls.element);
- const actions=section('Содержимое');
- action(actions,'Редактировать содержимое',()=>{if(isButton())window.CardBuilder.choose('all',Number(selectedKey.split(':')[1]));else if(selectedKey==='save')window.CardActionButtons.open('save');else if(['identity','bio'].includes(selectedKey))window.CardBuilder.profile();else if(['carousel','video','map','document'].includes(selectedKey))window.CardBuilder.openMedia(selectedKey);else if(selectedKey==='business')window.CardBuilder.features();else if(selectedKey==='daisy')window.CardBuilder.daisy();else editor.querySelector(`.builder-image-${selectedKey==='cover'?'header':selectedKey} input[type=file]`)?.click();});
- action(actions,'Сбросить размер и положение',()=>persistLayout((layout,cfg)=>{for(const key of Object.keys(cfg))delete cfg[key];if(selectedKey==='avatar')delete layout.avatarWidth;}));
+  else if(selectedKey==='save'){const data=read('button_settings');(data[selectedKey]??={}).style=style;field('button_settings').value=JSON.stringify(data);emit('button_settings');}else persistLayout((layout,cfg)=>{cfg.style=style;delete cfg.backgroundColor;delete cfg.radius;});
+ });appearance.append(styleControls.element);body.append(flow);
+ const actions=node('div',{class:'inspector-actions'});body.prepend(actions);
+ action(actions,'Редактировать содержимое',()=>{if(isButton())window.CardBuilder.choose('all',Number(selectedKey.split(':')[1]));else if(selectedKey==='save')window.CardActionButtons.open('save');else if(['identity','bio'].includes(selectedKey))window.CardBuilder.profile();else if(['carousel','video','map','document'].includes(selectedKey))window.CardBuilder.openMedia(selectedKey);else if(selectedKey==='business')window.CardBuilder.features();else if(selectedKey==='daisy')window.CardBuilder.daisy();else if(['contacts','socials'].includes(selectedKey))window.CardBuilder.choose(selectedKey==='socials'?'social':'all');else editor.querySelector(`.builder-image-${selectedKey==='cover'?'header':selectedKey} input[type=file]`)?.click();});
+ action(actions,'Сбросить размер и положение',()=>persistLayout((layout,cfg)=>{for(const key of ['width','height','iconSize','radius','shape','widthMode','widthPercent','widthPx','offsetX','offsetY','span'])delete cfg[key];if(selectedKey==='avatar')delete layout.avatarWidth;}));
+ const variantControl=styleControls.element.querySelector('[aria-label="Вид кнопки"]');if(variantControl){const label=variantControl.parentElement;label.textContent='Вид элемента';label.append(variantControl);variantControl.setAttribute('aria-label','Вид элемента');}
+ for(const label of styleControls.element.children){if(label.tagName==='LEGEND')label.hidden=true;const input=label.querySelector?.('[aria-label="Размер текста"],[aria-label="Цвет текста"]');if(input)label.hidden=true;}
  function setRange(input,value){input.value=value;input.parentElement.querySelector('output').textContent=String(value);}
- function selectElement(el){if(!el)return;selectedKey=el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;window.CardLayout.select(card,el);sync();}
+ function selectElement(el){if(!el)return;const nextKey=el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;if(selectedKey!==nextKey)textSelection=null;selectedKey=el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;window.CardLayout.select(card,el);sync();}
  function sync(){
   if(loading)return;loading=true;try{
    panel.hidden=editor.dataset.view==='preview';const el=element();body.hidden=!el;hint.textContent=el?'Изменения видны сразу. Сохраните визитку, чтобы записать их.':'Выберите блок или кнопку на визитке.';
@@ -88,16 +115,26 @@
    const layout=window.CardLayout.get(card),cfg=config(layout),container=layout.containers?.[containerName()]||{};
    widthMode.value=cfg.widthMode||'';setRange(width,cfg.widthPercent||cfg.width||100);setRange(pixels,cfg.widthPx||120);setRange(height,cfg.height||0);shape.value=cfg.shape||'auto';setRange(x,cfg.offsetX||0);setRange(y,cfg.offsetY||0);shape.parentElement.hidden=!isButton();
    width.parentElement.hidden=widthMode.value!=='percent';pixels.parentElement.hidden=widthMode.value!=='fixed';
-   background.parentElement.hidden=isButton();radius.parentElement.hidden=isButton();background.value=cfg.backgroundColor||'#ffffff';setRange(radius,cfg.radius||0);
    mode.value=container.mode||'';setRange(columns,container.columns||3);setRange(gap,container.gap??8);setRange(span,cfg.span||1);
    flowScope.textContent=containerName()==='contacts'?'Контейнер контактных кнопок':'Контейнер блоков визитки';icons.hidden=['cover','avatar','logo'].includes(selectedKey);
+   const icon=currentIcon();iconPosition.value=icon.position==='only'?'top':icon.position||'top';setRange(iconSize,cfg.iconSize||icon.size||22);iconMode.value=icon.colorMode||'text';iconColor.value=icon.color||'#263342';iconColor.parentElement.hidden=iconMode.value!=='custom';setRange(iconGap,icon.gap??8);
+   iconPreview.replaceChildren();if(window.ButtonIcon.create){const sample=window.ButtonIcon.create({kind:isButton()?item().kind:selectedKey,value:item()?.value||'',icon:{...icon,size:cfg.iconSize||icon.size||22}},new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href);if(sample)iconPreview.append(sample);else iconPreview.textContent='Без значка';}
    const texts=window.CardTypography.nodes(card).filter(entry=>el===entry.el||el.contains(entry.el));const old=textTarget.value;
    if(textTarget.dataset.keys!==texts.map(entry=>entry.key).join('|')){textTarget.replaceChildren();for(const entry of texts)textTarget.append(node('option',{value:entry.key},entry.el.textContent.slice(0,45)||entry.key));textTarget.dataset.keys=texts.map(entry=>entry.key).join('|');if(texts.some(entry=>entry.key===old))textTarget.value=old;}
-   textSection.hidden=!texts.length;syncText();appearance.hidden=!(isButton()||selectedKey==='save');styleControls.set(isButton()?item()?.style||{}:read('button_settings')[selectedKey]?.style||{});
+   textSection.hidden=!texts.length;syncText();styleControls.set(isButton()?item()?.style||{}:selectedKey==='save'?read('button_settings').save?.style||{}:cfg.style||{...(cfg.backgroundColor?{backgroundColor:cfg.backgroundColor}:{}),...(cfg.radius!==undefined?{radius:cfg.radius}:{})});
   }finally{loading=false;}
  }
+ function captureCanvasText(){
+  const selection=window.getSelection?.();if(!selection||selection.isCollapsed||!selection.rangeCount){textSelection=null;syncText();return;}
+  const range=selection.getRangeAt(0),entry=window.CardTypography.nodes(card).find(entry=>entry.el.contains(range.startContainer)&&entry.el.contains(range.endContainer));if(!entry)return;
+  const el=entry.el.closest('[data-layout-button],[data-layout-block]');if(!el)return;selectElement(el);textTarget.value=entry.key;syncText();
+  const prefix=range.cloneRange();prefix.selectNodeContents(entry.el);prefix.setEnd(range.startContainer,range.startOffset);
+  const start=Array.from(prefix.toString()).length,end=start+Array.from(range.toString()).length;
+  textSelection={key:entry.key,start,end,text:entry.el.textContent};textSection.open=true;syncText();
+ }
+ card.addEventListener('pointerup',captureCanvasText);card.addEventListener('keyup',captureCanvasText);
  selectionList.addEventListener('change',()=>{selectedKey=selectionList.value;selectElement(element());});
- editor.querySelector('.phone-preview').addEventListener('click',event=>{if(editor.dataset.view==='preview'||event.target.closest('.size-handle,[data-inline-media],.inline-remove-block,.inline-add-contact,input,select,textarea'))return;const el=event.target.closest('[data-layout-button],[data-layout-block]');if(!el)return;event.preventDefault();event.stopPropagation();selectElement(el);},true);
+ editor.querySelector('.phone-preview').addEventListener('click',event=>{if(editor.dataset.view==='preview'||event.target.closest('.size-handle,[data-inline-media],.inline-remove-block,.inline-add-contact,input,select,textarea'))return;const el=event.target.closest('[data-layout-button],[data-layout-block]');if(!el)return;event.preventDefault();event.stopPropagation();selectElement(el);const target=window.CardTypography.nodes(card).find(entry=>entry.el===event.target||entry.el.contains(event.target));if(target){textTarget.value=target.key;textSection.open=true;syncText();}captureCanvasText();},true);
  card.addEventListener('card:selection',event=>{const el=event.detail.element;selectedKey=el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;sync();});
  const schedule=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;sync();});};form.addEventListener('input',schedule);card.addEventListener('card:layout-applied',schedule);form.addEventListener('card:editor-view',sync);
  window.CardInspector={select(key,index){selectElement(card.querySelector(index!==undefined?`[data-layout-button="${index}"]`:`[data-layout-block="${key}"]`));}};editor.querySelector('[data-edit-mode="advanced"]')?.click();sync();
