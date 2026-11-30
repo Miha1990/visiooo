@@ -114,6 +114,26 @@ class ClientContentTests(TestCase):
         self.assertContains(response,'data-design-block="carousel"');self.assertContains(response,'data-design-block="document"')
         self.post_media('remove_pdf');self.card.refresh_from_db();self.assertNotIn('assetId',self.card.draft['document'])
 
+    def test_document_is_an_independent_movable_block_in_tiles_after_save_and_publish(self):
+        from cards.client_content import block_has_content
+        self.post_media('gallery',file=photo())
+        self.post_media('pdf',file=SimpleUploadedFile('document.pdf',b'%PDF-1.4\n%%EOF'))
+        order=['carousel','document','identity','contacts']
+        for designed in (False,True):
+            if designed:self.layout()
+            response=self.client.post(f'/app/cards/{self.card.pk}/edit',self.form_data(
+                builder_mode='tiles',button_items='[]',layout_data=json.dumps({'order':order})))
+            self.assertEqual(response.status_code,303,response.content)
+            self.card.refresh_from_db()
+            self.assertEqual(self.card.draft['layout']['order'],order)
+            self.assertTrue(block_has_content(self.card.draft,'document'))
+            publish_card(self.user,self.card.pk,self.card.draft_version)
+            page=Client().get(f'/c/{self.card.public_id}')
+            marker='data-design-block' if designed else 'data-content-block'
+            self.assertContains(page,f'{marker}="document"')
+            self.assertContains(page,f'{marker}="carousel"')
+            self.assertContains(page,json.dumps({'order':order}))
+
     def test_multiple_gallery_photos_save_together_and_respect_admin_limit(self):
         from cards.models import CardBlockSettings, Asset
         self.layout();self.customer()

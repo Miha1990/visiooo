@@ -4,6 +4,14 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const drag=require('../../static/card-editor-drag.js');
 const rect=(top,height=100,left=0,width=300)=>({top,bottom:top+height,left,right:left+width,width,height});
 
+test('block insertion places documents after the carousel and moves existing blocks without duplicates',()=>{
+ assert.deepEqual(drag.insertOrder(['identity','carousel','video'],'document','carousel',true),['identity','carousel','document','video']);
+ assert.deepEqual(drag.insertOrder(['document','carousel','video'],'document','carousel',true),['carousel','document','video']);
+ assert.deepEqual(drag.insertOrder(['carousel','video'],'map','carousel',false),['map','carousel','video']);
+ assert.deepEqual(drag.insertOrder(['carousel','video'],'carousel','carousel',true),['carousel','video']);
+ assert.deepEqual(drag.insertOrder(['carousel','video'],'document','missing'),['carousel','video','document']);
+});
+
 test('a bottom block can be dropped before the first block and into gaps',()=>{
  const entries=[{element:'first',rect:rect(150)},{element:'second',rect:rect(300)}];
  assert.deepEqual(drag.destination(entries,150,80),{element:'first',after:false});
@@ -51,7 +59,7 @@ test('only gaps wide enough for the dragged icon are offered and empty rows are 
  assert.equal(drag.contactSpaces([],{left:0,right:300},28).length,0);
 });
 
-function fixture(contacts=false){
+function fixture(contacts=false,keys=['identity','bio','video']){
  class Element{
   constructor(attrs={}){this.attrs={};this.dataset={};this.children=[];this.events={};this.style={values:{},setProperty(key,value){this.values[key]=value;},removeProperty(key){delete this.values[key];},getPropertyValue(key){return this.values[key]||'';},getPropertyPriority(){return '';}};this.hidden=false;this.isConnected=true;this.rect=rect(0);const classes=new Set();this.classList={add:v=>classes.add(v),remove:v=>classes.delete(v),contains:v=>classes.has(v),toggle(v,on){if(on)classes.add(v);else classes.delete(v);}};for(const [key,value]of Object.entries(attrs))this.setAttribute(key,value);}
   setAttribute(key,value){this.attrs[key]=value;if(key.startsWith('data-'))this.dataset[key.slice(5).replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]=value;if(key==='class')value.split(' ').forEach(v=>this.classList.add(v));}
@@ -61,6 +69,7 @@ function fixture(contacts=false){
   get nextSibling(){const siblings=this.parentElement?.children||[];return siblings[siblings.indexOf(this)+1]||null;}
   insertBefore(el,before){el.remove();el.parentElement=this;const index=before?this.children.indexOf(before):-1;if(index<0)this.children.push(el);else this.children.splice(index,0,el);}
   append(...children){for(const child of children){child.parentElement=this;this.children.push(child);}}
+  replaceChildren(...children){this.children=[];this.append(...children);}
   prepend(...children){this.append(...children);}
   addEventListener(key,fn){(this.events[key]??=[]).push(fn);}
   fire(key,event={}){for(const fn of this.events[key]||[])fn(event);}
@@ -73,12 +82,12 @@ function fixture(contacts=false){
  }
  const body=new Element(),editor=new Element(),form=new Element(),card=new Element(),preview=new Element();card.parentElement=body;card.rect=rect(0,1800);
  editor.dataset.view='edit';
- const blocks=['identity','bio','video'].map((key,i)=>{const el=new Element({'data-layout-block':key});el.rect=rect(150+i*300,200);card.append(el);return el;});
+ const blocks=keys.map((key,i)=>{const el=new Element({'data-layout-block':key});el.rect=rect(150+i*300,200);card.append(el);return el;});
  const buttons=Array.from({length:contacts===true?1:Number(contacts)||0},(_,index)=>new Element({'data-layout-button':String(index)}));for(const [index,button]of buttons.entries()){button.rect=rect(150,28,index*40,28);card.append(button);}
  const fields={layout_data:{value:'{}',dispatchEvent(){}},map_address:{value:''},daisy_data:{value:'{}'},button_items:{value:'[]'}};
  form.elements={namedItem:key=>fields[key]};
  const originalQuery=card.querySelector.bind(card);
- card.querySelector=selector=>{if(selector.startsWith('[data-layout-block='))return blocks.find(el=>el.dataset.layoutBlock===selector.match(/"(\w+)"/)[1])||null;if(selector.startsWith('[data-layout-button='))return buttons.find(el=>el.dataset.layoutButton===selector.match(/"(\d+)"/)[1])||null;return originalQuery(selector);};
+ card.querySelector=selector=>{if(selector==='.carousel-slide'&&keys.includes('carousel'))return {};if(selector.startsWith('[data-layout-block='))return blocks.find(el=>el.dataset.layoutBlock===selector.match(/"(\w+)"/)[1])||null;if(selector.startsWith('[data-layout-button='))return buttons.find(el=>el.dataset.layoutButton===selector.match(/"(\d+)"/)[1])||null;return originalQuery(selector);};
  card.querySelectorAll=selector=>selector.includes('[data-layout-block')?[...blocks,...buttons]:selector===':scope>[data-layout-button]'?card.children.filter(el=>el.hasAttribute('data-layout-button')):selector.includes('.inline-remove-block')?blocks.flatMap(el=>el.children.filter(c=>c.classList.contains('inline-edit-block')||c.classList.contains('inline-remove-block')||c.classList.contains('block-move-grip'))):[];
  editor.querySelector=selector=>selector==='.phone-preview'?preview:null;preview.querySelector=()=>card;
  const config={},selected=[];let editingOptions;let frame,timer,scroll=0;
@@ -99,6 +108,15 @@ test('simple mode drags a newly added bottom block to the top and persists its o
  f.fire('pointerup',{...down,clientY:80});
  assert.deepEqual(Array.from(f.config.order),['video','identity','bio']);
  assert.deepEqual(JSON.parse(f.fields.layout_data.value).order,['video','identity','bio']);
+});
+
+test('a document block can be dragged immediately below a photo carousel',()=>{
+ const f=fixture(false,['document','carousel','video']),down={...f.event(f.blocks[0]),clientY:200};
+ f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:640});f.fire('pointerup',{...down,clientY:640});
+ assert.deepEqual(JSON.parse(f.fields.layout_data.value).order,['carousel','document','video']);
+ const g=fixture(false,['document','carousel','video']),touch={identifier:2,clientX:150,clientY:200},event={...g.event(g.blocks[0]),touches:[touch]};
+ g.card.fire('touchstart',event);g.hold();g.fire('touchmove',{...event,touches:[{...touch,clientY:640}]});g.fire('touchend',{...event,changedTouches:[{...touch,clientY:640}]});
+ assert.deepEqual(JSON.parse(g.fields.layout_data.value).order,['carousel','document','video']);
 });
 
 test('all blocks stay free of six-dot drag handles',()=>{

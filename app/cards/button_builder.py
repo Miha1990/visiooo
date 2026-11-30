@@ -153,6 +153,7 @@ def apply_buttons(content, buttons):
         elif kind == 'website': content.setdefault('website',item['value'])
         elif kind in networks: content.setdefault('socials',{}).setdefault(kind,item['value'])
     local_file = next((item for item in buttons if item['kind']=='file' and not item['value']), None)
-    if local_file: content.setdefault('document', {})['label'] = local_file['label']
-    else: content.pop('document', None)
+    standalone = 'document' in content.get('layout', {}).get('order', [])
+    if local_file and not standalone: content.setdefault('document', {})['label'] = local_file['label']
+    elif not local_file and not standalone: content.pop('document', None)
     return content

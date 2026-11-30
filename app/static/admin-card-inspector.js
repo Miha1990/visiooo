@@ -15,7 +15,7 @@
  function config(layout,create=false){const key=isButton()?selectedKey.split(':')[1]:selectedKey,map=isButton()?(create?layout.buttons??={}:layout.buttons):(create?layout.blocks??={}:layout.blocks);return create?map[key]??={}:map?.[key]||{};}
  function persistLayout(update){
   if(loading||!selectedKey)return;const layout=structuredClone(window.CardLayout.get(card));update(layout,config(layout,true));
-  layout.order??=[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].map(el=>el.dataset.layoutBlock);
+  layout.order??=[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].filter(el=>!el.hidden&&!el.closest('[hidden]')).map(el=>el.dataset.layoutBlock);
   window.CardLayout.set(card,layout);field('layout_data').value=JSON.stringify(layout);emit('layout_data');
  }
  const section=(title,open=false)=>{const el=node('details',{class:'inspector-section'});el.open=open;el.append(node('summary',{},title));body.append(el);return el;};
@@ -130,6 +130,8 @@
   else if(selectedKey==='save'){const data=read('button_settings');(data[selectedKey]??={}).style=style;field('button_settings').value=JSON.stringify(data);emit('button_settings');}else persistLayout((layout,cfg)=>{cfg.style=style;delete cfg.backgroundColor;delete cfg.radius;});
  });appearance.append(styleControls.element);body.append(flow);
  const actions=node('div',{class:'inspector-actions'});body.prepend(actions);
+ action(actions,'Добавить блок перед этим',()=>window.CardBuilder.addAt(isButton()?'contacts':selectedKey,false));
+ action(actions,'Добавить блок после этого',()=>window.CardBuilder.addAt(isButton()?'contacts':selectedKey,true));
  const editContent=action(actions,'Редактировать содержимое',()=>{if(isButton())window.CardBuilder.choose('all',Number(selectedKey.split(':')[1]));else if(selectedKey==='save')window.CardActionButtons.open('save');else if(['identity','bio'].includes(selectedKey))window.CardBuilder.profile();else if(['carousel','video','map','document'].includes(selectedKey))window.CardBuilder.openMedia(selectedKey);else if(selectedKey==='business')window.CardBuilder.features();else if(selectedKey==='daisy')window.CardBuilder.daisy();else if(['contacts','socials'].includes(selectedKey))window.CardBuilder.choose(selectedKey==='socials'?'social':'all');else editor.querySelector(`.builder-image-${selectedKey==='cover'?'header':selectedKey} input[type=file]`)?.click();});
  action(actions,'Сбросить размер и положение',()=>persistLayout((layout,cfg)=>{for(const key of ['width','height','iconSize','radius','shape','widthMode','widthPercent','widthPx','offsetX','offsetY','span'])delete cfg[key];if(selectedKey==='avatar')delete layout.avatarWidth;}));
  const variantControl=styleControls.element.querySelector('[aria-label="Вид кнопки"]');if(variantControl){const label=variantControl.parentElement;label.textContent='Вид элемента';label.append(variantControl);variantControl.setAttribute('aria-label','Вид элемента');}

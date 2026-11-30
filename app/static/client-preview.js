@@ -45,7 +45,7 @@
       if(section){const title=section.querySelector('[data-map-title]');title.textContent=value('map_title');title.hidden=!title.textContent;section.querySelector('[data-map-address]').textContent=address;embed(section.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
     }
     const pdf=card.querySelector('[data-document-link]');
-    visibility('document',card.dataset.buttonLayout!=='tiles'&&Boolean(pdf?.getAttribute('href')));
+    visibility('document',Boolean(pdf?.getAttribute('href'))&&(card.dataset.buttonLayout!=='tiles'||window.CardLayout?.get(card).order?.includes('document')));
     if(pdf&&field('pdf_label'))pdf.textContent=value('pdf_label')||'Скачать прайс-лист (PDF)';
     window.CardWidgets?.refresh(card);
   }

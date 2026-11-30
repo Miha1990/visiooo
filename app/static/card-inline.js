@@ -30,11 +30,27 @@
   const advanced=()=>editor.dataset.editMode==='advanced';
   for(const [mode,label]of [['simple','Простой'],['advanced','Продвинутый']]){const button=node('button',{type:'button','data-edit-mode':mode,'aria-pressed':String(mode==='simple')},label);button.addEventListener('click',()=>{endGesture();suppressClickUntil=0;editor.dataset.editMode=mode;status.textContent='';sync();});modes.append(button);}
   host.append(modes);if(tools)host.append(tools);host.append(preview,status);form.prepend(host);editor.classList.add('inline-builder');
-  let syncing=false,pendingContact=null;
+  let syncing=false,pendingContact=null,pendingInsertion=null;
+  const insertion=node('div',{class:'inline-insert-toolbar'}),insertionLabel=node('label',{},'Добавить блок'),insertionPosition=node('select',{'aria-label':'Место для нового блока'}),insertionButton=node('button',{type:'button'},'+ Добавить блок');
+  insertionLabel.append(insertionPosition);insertion.append(insertionLabel,insertionButton);host.prepend(insertion);
+  insertionButton.addEventListener('click',()=>{const [side,anchor]=insertionPosition.value.split(':');api.addAt(anchor||'',side!=='before');});
+  form.addEventListener('card:prepare-insert',event=>{pendingInsertion={...event.detail,count:JSON.parse(input('button_items')?.value||'[]').length};});
   const input=name=>form.elements.namedItem(name),value=name=>input(name)?.value.trim()||'';
   function hasContent(key){if(api.isRemoved(key))return false;if(key==='carousel')return Boolean(card.querySelector('.carousel-slide'));if(key==='video')return Boolean(window.CardVideos?.fromForm(form).length);if(key==='business')return Boolean(value('work_status')||Array.from({length:7},(_,day)=>value(`work_${day}_open`)&&value(`work_${day}_close`)).some(Boolean));if(key==='map')return Boolean(value('map_address'));if(key==='daisy'){try{return (JSON.parse(input('daisy_data').value||'{}').items||[]).length>0;}catch{return false;}}return true;}
   function persist(){const source=input('layout_data');source.value=JSON.stringify(layout.get(card));source.dispatchEvent(new Event('input',{bubbles:true}));}
-  function insert(key){const config=layout.get(card);const known=['cover','avatar','identity','bio','business','save','contacts','socials','carousel','video','document','map','daisy'];config.order=config.order||known.filter(item=>card.querySelector(`[data-layout-block="${item}"]:not([hidden])`));if(!config.order.includes(key))config.order.push(key);layout.set(card,config);persist();sync();}
+  function insert(key){
+    const config=layout.get(card),order=config.order||[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].filter(el=>!el.hidden&&!el.closest('[hidden]')).map(keyFor);
+    config.order=window.CardEditorDrag.insertOrder(order,key,pendingInsertion?.anchor,pendingInsertion?.after??true);pendingInsertion=null;
+    layout.set(card,config);persist();sync();
+  }
+  function insertionControls(editing){
+    insertion.hidden=!editing;if(!editing)return;
+    const blocks=[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].filter(el=>!el.hidden&&!el.closest('[hidden]'));
+    const signature=blocks.map(keyFor).join('|');if(insertionPosition.dataset.signature===signature)return;
+    const selected=insertionPosition.value;insertionPosition.replaceChildren(node('option',{value:'end'},'В конец визитки'));
+    for(const block of blocks){const key=keyFor(block),title=labels[key]||key;insertionPosition.append(node('option',{value:'before:'+key},'Перед: '+title),node('option',{value:'after:'+key},'После: '+title));}
+    if([...insertionPosition.children].some(el=>el.value===selected))insertionPosition.value=selected;insertionPosition.dataset.signature=signature;
+  }
   function placeholders(){
     for(const key of ['carousel','video','map','daisy','business','document']){
       const block=card.querySelector(`[data-layout-block="${key}"]`);
@@ -55,8 +71,9 @@
     add.addEventListener('click',()=>{let count=0;try{count=JSON.parse(value('button_items')||'[]').length;}catch{}const widths=[25,33,50,66,75,100],width=widths.reduce((a,b)=>Math.abs(a-span/columns*100)<=Math.abs(b-span/columns*100)?a:b);pendingContact={count,config:{width,shape:last.dataset.sizeShape||'square'}};api.choose();});
     grid.append(add);
   }
+  form.addEventListener('input',event=>{if(event.target.name==='button_items'&&pendingInsertion){let items;try{items=JSON.parse(event.target.value);}catch{return;}if(items.length>pendingInsertion.count)insert('contacts');}},true);
   form.addEventListener('input',event=>{if(event.target.name!=='button_items'||!pendingContact)return;let items;try{items=JSON.parse(event.target.value);}catch{return;}if(items.length>pendingContact.count){const config=layout.get(card);config.buttons??={};for(let i=pendingContact.count;i<items.length;i++)config.buttons[i]={...pendingContact.config,...config.buttons[i]};input('layout_data').value=JSON.stringify(config);layout.set(card,config);pendingContact=null;}},true);
-  editor.addEventListener('close',()=>{setTimeout(()=>{if(!editor.querySelector('dialog[open]'))pendingContact=null;},0);},true);
+  editor.addEventListener('close',()=>{setTimeout(()=>{if(!editor.querySelector('dialog[open]')){pendingContact=null;pendingInsertion=null;}},0);},true);
   function edit(key,index){if(editor.dataset.adminEditor==='true'&&window.CardInspector){window.CardInspector.select(key,index);return;}if(index!==undefined)api.choose('all',Number(index));else if(['identity','bio'].includes(key))api.profile();else if(['cover','avatar','logo'].includes(key))editor.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`)?.click();else if(key==='save')window.CardActionButtons?.open('save');else if(key==='daisy')api.daisy();else if(['carousel','video','map','document'].includes(key))api.openMedia(key);else if(key==='business')api.features();else api.choose();}
   card.addEventListener('card:edit-block',event=>edit(event.detail.key,event.detail.index));
   function keyFor(el){return el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;}
@@ -178,7 +195,7 @@
     const remove=node('button',{type:'button',class:'inline-remove-block','data-inline-edit':key,'aria-label':'Удалить '+(labels[key]||'контакт'),title:'Удалить блок'},'×');
     remove.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();api.removeBlock(el.dataset.layoutBlock,el.dataset.layoutButton);status.textContent='Блок удалён. Сохраните визитку.';});el.append(remove);
   }
-  function sync(){if(syncing)return;syncing=true;try{const editing=editor.dataset.view!=='preview',design=editing&&advanced();if(!editing)endGesture();layout.refresh(card);mediaControls(editing);placeholders(editing);layout.setEditing(card,editing,{simple:!advanced()});card.classList.toggle('content-editing',editing&&!design);controls(editing);modes.hidden=!editing;modes.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.editMode===editor.dataset.editMode)));}finally{syncing=false;}}
+  function sync(){if(syncing)return;syncing=true;try{const editing=editor.dataset.view!=='preview',design=editing&&advanced();if(!editing)endGesture();layout.refresh(card);mediaControls(editing);placeholders(editing);layout.setEditing(card,editing,{simple:!advanced()});card.classList.toggle('content-editing',editing&&!design);controls(editing);insertionControls(editing);modes.hidden=!editing;modes.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.editMode===editor.dataset.editMode)));}finally{syncing=false;}}
   form.addEventListener('card:insert-block',event=>insert(event.detail.key));form.addEventListener('card:editor-view',sync);form.addEventListener('input',sync);form.addEventListener('change',sync);
   const observer=new MutationObserver(()=>{if(!syncing)sync();});observer.observe(editor,{attributes:true,attributeFilter:['data-view']});
   sync();

@@ -1,5 +1,10 @@
 /* Shared geometry for dragging cards and filling contact rows. */
 ((root)=>{
+  function insertOrder(order,key,anchor='',after=true){
+    const current=[...new Set(order||[])];if(key===anchor)return current;
+    if(!anchor||!current.includes(anchor))return current.includes(key)?current:[...current,key];
+    const next=current.filter(item=>item!==key);next.splice(next.indexOf(anchor)+(after?1:0),0,key);return next;
+  }
   function destination(entries,x,y,buttons=false,spaces=[]){
     if(buttons){
       const free=spaces.find(({rect:r})=>x>=r.left-6&&x<=r.right+6&&y>=r.top-6&&y<=r.bottom+6);
@@ -39,6 +44,6 @@
     }
     return spaces;
   }
-  const api={destination,scrollSpeed,contactGap,contactSpaces};
+  const api={destination,scrollSpeed,contactGap,contactSpaces,insertOrder};
   if(typeof module==='object')module.exports=api;else root.CardEditorDrag=api;
 })(typeof window==='object'?window:globalThis);

@@ -32,7 +32,9 @@ def block_has_content(content, key):
     if key == 'video':
         from .blocks import video_items
         return bool(video_items(content))
-    if key == 'document': return content.get('buttonLayout') != 'tiles' and bool(content.get('document', {}).get('assetId'))
+    if key == 'document':
+        standalone = content.get('buttonLayout') != 'tiles' or 'document' in content.get('layout', {}).get('order', [])
+        return standalone and bool(content.get('document', {}).get('assetId'))
     if key == 'map': return bool(content.get('map', {}).get('address', '').strip())
     return True
 
