@@ -15,3 +15,6 @@
 .card-text-block{padding:14px;box-sizing:border-box;min-width:0;overflow-wrap:anywhere}.card-text-block>[data-text-block-content]{margin:0;line-height:1.55;white-space:pre-wrap}
 .editor .card-text-block [data-text-empty=true]:before{content:'Введите текст';color:#8b96a2;font:14px/1.5 system-ui}
 .text-block-dialog label{display:grid;gap:6px;margin:12px 0}.text-block-dialog textarea{min-height:120px;resize:vertical}
+.contact-card.layout-custom [data-layout-block=map]{min-width:min(100%,80px)!important}
+.contact-card [data-layout-block=map] .card-map{height:var(--map-height,320px)!important;min-height:0!important;aspect-ratio:auto}
+.contact-card [data-layout-block=map] .card-map iframe{height:100%!important;min-height:0!important;flex:1;max-width:100%}

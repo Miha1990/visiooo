@@ -54,7 +54,11 @@
   const sources=new Map();
   for(const key of ['video','map','document']){
     const fields=sourceBox.querySelector(`fieldset:has([name="${({video:'video_url',map:'map_address',document:'pdf_label'})[key]}"])`);
-    if(fields){const d=dialog(({video:'Видео и видеокарусель',map:'Адрес на карте',document:'Название файла'})[key],form);d.append(fields,button('Готово',()=>d.close(),'button'));sources.set(key,d);}
+    if(fields){const d=dialog(({video:'Видео и видеокарусель',map:'Адрес на карте',document:'Название файла'})[key],form);d.append(fields,button('Готово',()=>d.close(),'button'));if(key==='map'){
+      const label=node('label',{},'Высота карты, px'),size=node('input',{type:'range',min:80,max:720,step:1,value:window.CardLayout.get(editor.querySelector('.contact-card')).blocks?.map?.height||320}),out=node('output',{},size.value);
+      label.append(size,out);d.append(label);size.addEventListener('input',()=>{out.textContent=size.value;const card=editor.querySelector('.contact-card'),layout=window.CardLayout.get(card);((layout.blocks??={}).map??={}).height=Number(size.value);window.CardLayout.set(card,layout);field('layout_data').value=JSON.stringify(layout);field('layout_data').dispatchEvent(new Event('input',{bubbles:true}));});
+      form.addEventListener('input',event=>{if(event.target.name==='layout_data'){size.value=window.CardLayout.get(editor.querySelector('.contact-card')).blocks?.map?.height||320;out.textContent=size.value;}});
+    }sources.set(key,d);}
   }
   const media=new Map();
   editor.querySelectorAll('[data-builder-media]').forEach(section=>{const key=section.dataset.builderMedia,d=dialog(key==='carousel'?'Карусель фотографий':'Загрузить PDF');d.append(section);media.set(key,d);});
@@ -300,5 +304,5 @@
   for(const [key,d]of [...sources,...media,['business',features],['daisy',daisySettings]])d.append(button('Удалить блок',()=>removeBlock(key),'builder-remove'));
   featureSettings.append(button('Удалить главную кнопку',()=>removeBlock('primaryAction'),'builder-remove'));
   form.addEventListener('card:saved',()=>{removed.clear();if(removedSource)removedSource.value='[]';});
-  window.CardBuilder={addAt(anchor,after=true){form.dispatchEvent(new CustomEvent('card:prepare-insert',{detail:{anchor,after}}));choose();},getButton:index=>structuredClone(items[index]),updateButton(index,patch){if(!items[index])return;items[index]={...items[index],...patch};persist();},choose,openMedia,setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
+  window.CardBuilder={addAt(){choose();},getButton:index=>structuredClone(items[index]),updateButton(index,patch){if(!items[index])return;items[index]={...items[index],...patch};persist();},choose,openMedia,setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
 })();

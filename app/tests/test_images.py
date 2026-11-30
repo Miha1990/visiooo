@@ -110,11 +110,18 @@ class ImageTests(TestCase):
         with self.assertRaises(ValidationError):
             normalize_image(photo(size=(4500, 4500)))
 
-    def test_thumbnail_size_and_alpha(self):
+    def test_full_resolution_webp_is_the_only_stored_file(self):
         asset = self.upload(photo(size=(2000, 1000)))
-        self.assertEqual((asset.width, asset.height), (1600, 800))
+        self.assertEqual((asset.width, asset.height), (2000, 1000))
         self.assertTrue(asset.object_key.endswith('.webp'))
         self.assertNotIn('untrusted-name', asset.object_key)
+        files = [path for path in Path(self.directory.name).rglob('*') if path.is_file()]
+        self.assertEqual(len(files), 1)
+        self.assertEqual(files[0].suffix, '.webp')
+        with Image.open(files[0]) as image:
+            self.assertEqual(image.format, 'WEBP')
+            self.assertEqual(image.size, (2000, 1000))
+        self.assertEqual(Asset.objects.count(), 1)
 
     def test_animation_rejected(self):
         output = BytesIO()

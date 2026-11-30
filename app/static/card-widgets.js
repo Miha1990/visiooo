@@ -98,6 +98,7 @@
       const empty=box.querySelector('[data-embed-empty]');if(empty)empty.hidden=true;box.append(iframe);
   }
   function refresh(root=document) {
+    window.PhotoViewer?.refresh(root);
     const cards=root.matches?.('.contact-card')?[root]:[...root.querySelectorAll('.contact-card')];
     cards.forEach(card=>{card.querySelectorAll('[data-external-embed]').forEach(renderEmbed);card.querySelectorAll('[data-video-block]').forEach(videoCarousel);canvas(card);card.querySelectorAll('[data-card-carousel]').forEach(carousel);card.querySelectorAll('[data-contact-sun]').forEach(el=>sun(el,card.dataset.socialMode==='radial'));});
   }

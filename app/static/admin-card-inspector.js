@@ -72,6 +72,7 @@
  const width=range(geometry,'Ширина, %',5,100,value=>persistLayout((layout,cfg)=>{cfg.widthMode='percent';cfg.widthPercent=value;}));
  const pixels=range(geometry,'Ширина, px',16,1200,value=>persistLayout((layout,cfg)=>{cfg.widthMode='fixed';cfg.widthPx=value;if(selectedKey==='avatar')layout.avatarWidth=value;}));
  const height=range(geometry,'Высота, px · 0 = автоматически',0,720,value=>persistLayout((layout,cfg)=>{cfg.height=value;cfg.shape='auto';}));
+ const mapHeight=range(geometry,'Высота карты, px',80,720,value=>persistLayout((layout,cfg)=>cfg.height=value));
  const shape=select(geometry,'Форма',[['auto','По содержимому'],['square','Квадрат'],['circle','Круг'],['icon','Только значок']],value=>persistLayout((layout,cfg)=>{cfg.shape=value;cfg.height=0;}));
  const x=range(geometry,'Смещение X, %',-50,50,value=>persistLayout((layout,cfg)=>cfg.offsetX=value));
  const y=range(geometry,'Смещение Y, px',-240,240,value=>persistLayout((layout,cfg)=>cfg.offsetY=value));
@@ -133,8 +134,7 @@
   else if(selectedKey==='save'){const data=read('button_settings');(data[selectedKey]??={}).style=style;field('button_settings').value=JSON.stringify(data);emit('button_settings');}else persistLayout((layout,cfg)=>{cfg.style=style;delete cfg.backgroundColor;delete cfg.radius;});
  });appearance.append(styleControls.element);body.append(flow);
  const actions=node('div',{class:'inspector-actions'});body.prepend(actions);
- action(actions,'Добавить блок перед этим',()=>window.CardBuilder.addAt(isButton()?'contacts':selectedKey,false));
- action(actions,'Добавить блок после этого',()=>window.CardBuilder.addAt(isButton()?'contacts':selectedKey,true));
+ action(actions,'Добавить блок',()=>window.CardBuilder.choose());
  const deleteText=action(actions,'Удалить текстовый блок',()=>window.CardTextBlocks.remove(selectedKey));
  const editContent=action(actions,'Редактировать содержимое',()=>{if(isButton())window.CardBuilder.choose('all',Number(selectedKey.split(':')[1]));else if(selectedKey==='save')window.CardActionButtons.open('save');else if(isTextBlock())window.CardTextBlocks.open(selectedKey);else if(['identity','bio'].includes(selectedKey))window.CardBuilder.profile();else if(['carousel','video','map','document'].includes(selectedKey))window.CardBuilder.openMedia(selectedKey);else if(selectedKey==='business')window.CardBuilder.features();else if(selectedKey==='daisy')window.CardBuilder.daisy();else if(['contacts','socials'].includes(selectedKey))window.CardBuilder.choose(selectedKey==='socials'?'social':'all');else editor.querySelector(`.builder-image-${selectedKey==='cover'?'header':selectedKey} input[type=file]`)?.click();});
  action(actions,'Сбросить размер и положение',()=>persistLayout((layout,cfg)=>{for(const key of ['width','height','iconSize','radius','shape','widthMode','widthPercent','widthPx','offsetX','offsetY','span'])delete cfg[key];if(selectedKey==='avatar')delete layout.avatarWidth;}));
@@ -152,6 +152,7 @@
    const layout=window.CardLayout.get(card),cfg=config(layout),container=layout.containers?.[containerName()]||{};
    syncContent();deleteText.hidden=!isTextBlock();editContent.hidden=isButton()||isTextBlock()||selectedKey==='save';if(isButton()||isTextBlock()||selectedKey==='save')textSection.open=true;
    widthMode.value=cfg.widthMode||'';setRange(width,cfg.widthPercent||cfg.width||100);setRange(pixels,cfg.widthPx||120);setRange(height,cfg.height||0);shape.value=cfg.shape||'auto';setRange(x,cfg.offsetX||0);setRange(y,cfg.offsetY||0);shape.parentElement.hidden=!isButton();
+   height.parentElement.hidden=selectedKey==='map';mapHeight.parentElement.hidden=selectedKey!=='map';setRange(mapHeight,cfg.height||320);
    width.parentElement.hidden=widthMode.value!=='percent';pixels.parentElement.hidden=widthMode.value!=='fixed';
    mode.value=container.mode||'';setRange(columns,container.columns||3);setRange(gap,container.gap??8);setRange(span,cfg.span||1);
    flowScope.textContent=containerName()==='contacts'?'Контейнер контактных кнопок':'Контейнер блоков визитки';icons.hidden=['cover','avatar','logo'].includes(selectedKey);

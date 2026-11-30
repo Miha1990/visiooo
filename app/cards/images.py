@@ -45,7 +45,7 @@ def normalize_image(upload):
             with Image.open(BytesIO(raw)) as source:
                 source.load()
                 image = ImageOps.exif_transpose(source).convert('RGBA')
-                image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+                # Keep the uploaded resolution for full-size viewing; persist only WebP.
                 # Fresh RGB canvas ensures EXIF, ICC, XMP and comments cannot survive.
                 clean = Image.new('RGB', image.size, 'white')
                 clean.paste(image, mask=image.getchannel('A'))
