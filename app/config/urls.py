@@ -19,7 +19,6 @@ from billing import views as billing
 from . import legal_views
 from . import webapp
 from . import seo
-from . import analytics
 
 urlpatterns = [
     path('app/icons/config', icon_views.config, name='icon_config'),
@@ -42,7 +41,6 @@ urlpatterns = [
     path('control/icons', studio.icons, name='template_icons'),
     path('template-icons/<uuid:pk>.svg', studio.icon, name='template_icon'),
     path('app/cards/<uuid:pk>/templates', studio.catalog, name='template_catalog'),
-    path('analytics/consent', analytics.consent, name='analytics_consent'),
     path('robots.txt', seo.robots, name='robots'),
     path('sitemap.xml', seo.sitemap, name='sitemap'),
     path('favicon.ico', webapp.favicon, name='favicon'),

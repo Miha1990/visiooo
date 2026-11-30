@@ -31,5 +31,6 @@ test -s "$backup"
 "${dc[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 120 gateway
 "${dc[@]}" exec -T web python manage.py cleanup_unused_assets
 "${dc[@]}" exec -T web python manage.py cleanup_analytics_consents
+"${dc[@]}" exec -T web python manage.py cleanup_card_analytics
 "${dc[@]}" ps
 echo "Обновление завершено. Резервная копия базы: $backup"

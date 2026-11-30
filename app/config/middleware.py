@@ -27,7 +27,7 @@ class SensitiveRequestLimit:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.method == 'POST' and (request.path.startswith('/accounts/') or request.path == '/analytics/consent'):
+        if request.method == 'POST' and request.path.startswith('/accounts/'):
             remote = request.META.get('REMOTE_ADDR', '')
             if settings.TRUST_PROXY:
                 # The loopback-only upstream accepts headers overwritten by our Nginx.

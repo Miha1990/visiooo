@@ -15,6 +15,22 @@ from cards.services import create_card, save_card, Conflict
 
 @skipUnless(connection.vendor == 'postgresql', 'Requires PostgreSQL row locks')
 class ConcurrentRequestsTests(TransactionTestCase):
+    def test_parallel_detailed_analytics_keeps_views_and_deduplicates_visitors(self):
+        from cards.analytics import increment_details, MOSCOW
+        from cards.models import CardTrafficDay, CardVisitorDay
+        from django.test import RequestFactory
+        card = create_card(self.user)
+        day = timezone.localdate(timezone=MOSCOW)
+
+        def operation(user, index):
+            request = RequestFactory().get('/c/test?utm_source=telegram')
+            for _ in range(20):
+                increment_details(request, card, day, 'Mozilla/5.0 (iPhone) Safari/604.1')
+
+        self.parallel(operation)
+        self.assertEqual(CardTrafficDay.objects.get(card=card, day=day).views, 40)
+        self.assertEqual(CardVisitorDay.objects.filter(card=card, day=day).count(), 1)
+
     def test_parallel_public_view_counts_do_not_lose_increments(self):
         from cards.analytics import increment_view, MOSCOW
         from cards.models import CardDailyViews
