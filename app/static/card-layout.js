@@ -79,7 +79,7 @@
     for(const [index,item] of (data.items||[]).entries()){const href=window.CardButtons?.href(item,card.dataset.localFileUrl||'')||(card.closest('.editor')&&!item.value?'#':'');if(!href)continue;
       const a=node('a',{class:'daisy-petal',href,'aria-label':item.label||item.kind,tabindex:'-1','aria-hidden':'true'});
       a.dataset.buttonAppearance=item.appearance||'framed';a.dataset.daisyIndex=String(index);
-      if(!href.startsWith('tel:')&&!href.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}if(item.kind==='file')a.download='';
+      if(!href.startsWith('tel:')&&!href.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}
       const fallback=new URL(window.CardButtons.icon(item.kind)+'.svg',base).href;
       a.append(node('img',{src:fallback,width:24,height:24,alt:''}),node('span',{},item.label));window.ButtonIcon?.apply(a,item,fallback);list.append(a);
     }

@@ -242,7 +242,7 @@ def asset(request, pk, asset_id, *, icon=False):
     from .models import Asset, ButtonIconAsset
     from .image_slots import content_asset_ids
     from .button_icons import all_buttons
-    from .asset_views import image_response
+    from .asset_views import document_response
     from .icon_views import asset_response
     from django.http import Http404
     item = get_object_or_404(CardTemplate, pk=pk, status='published')
@@ -254,7 +254,7 @@ def asset(request, pk, asset_id, *, icon=False):
     if str(asset_id) not in refs:
         raise Http404
     resource = get_object_or_404(ButtonIconAsset if icon else Asset, pk=asset_id, workspace=item.editing_card.workspace)
-    response = asset_response(resource, True) if icon else image_response(resource)
+    response = asset_response(resource, True) if icon else document_response(request, resource)
     response['Cache-Control'] = 'private, no-store'
     return response
 

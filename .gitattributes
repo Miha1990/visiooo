@@ -5,3 +5,4 @@
 Dockerfile text eol=lf
 *.webp binary
 app/static/fonts/* -text
+app/static/vendor/pdfjs-6.5.438/** -text

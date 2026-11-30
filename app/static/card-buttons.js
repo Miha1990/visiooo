@@ -54,7 +54,7 @@
       a.className='builder-contact-button';a.dataset.layoutButton=String(index);a.href=url;img.src=base+icon(item.kind)+'.svg';img.width=28;img.height=28;img.alt='';label.textContent=item.label;label.hidden=!item.label;a.setAttribute('aria-label',item.label||item.kind);
       a.dataset.buttonAppearance=item.appearance||'framed';
       if(!url.startsWith('tel:')&&!url.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}
-      if(item.kind==='file')a.download='';a.append(img,label);if(typeof window!=='undefined')window.ButtonIcon?.apply(a,item,img.src);target.append(a);
+      a.append(img,label);if(typeof window!=='undefined')window.ButtonIcon?.apply(a,item,img.src);target.append(a);
     }
     target.hidden=!target.childElementCount;
     const wrapper=target.closest('[data-design-block="contacts"]');if(wrapper)wrapper.hidden=wrapper.dataset.templateHidden==='true'||!target.childElementCount;

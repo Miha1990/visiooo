@@ -22,12 +22,25 @@ def image_response(asset):
     response = FileResponse(photo, content_type='application/pdf' if asset.kind == 'pdf' else 'image/webp')
     response['X-Content-Type-Options'] = 'nosniff'
     if asset.kind == 'pdf':
-        response['Content-Disposition'] = 'attachment; filename="document.pdf"'
+        response['Content-Disposition'] = 'inline; filename="document.pdf"'
         response['Content-Security-Policy'] = "default-src 'none'; sandbox"
         response['X-Robots-Tag'] = 'noindex, nofollow'
         return response
     response['X-Robots-Tag'] = 'noindex, nofollow'
     response['Content-Disposition'] = 'inline; filename="photo.webp"'
+    return response
+
+
+def document_response(request, asset):
+    if asset.kind == 'pdf' and not (request.GET.get('raw') == '1' or request.GET.get('download') == '1'):
+        from urllib.parse import urlencode
+        from django.templatetags.static import static
+        from django.shortcuts import redirect
+        viewer = static('vendor/pdfjs-6.5.438/web/viewer.html')
+        return redirect(viewer + '?' + urlencode({'file': request.path + '?raw=1'}))
+    response = image_response(asset)
+    if asset.kind == 'pdf' and request.GET.get('download') == '1':
+        response['Content-Disposition'] = 'attachment; filename="document.pdf"'
     return response
 
 
@@ -78,7 +91,7 @@ def preview(request, pk, asset_id):
     if str(asset_id) not in content_asset_ids(card.draft):
         raise Http404
     asset = get_object_or_404(Asset, pk=asset_id, workspace=card.workspace)
-    return image_response(asset)
+    return document_response(request, asset)
 
 
 @never_cache
@@ -89,4 +102,4 @@ def public(request, public_id, asset_id):
     if str(asset_id) not in content_asset_ids(content):
         raise Http404
     asset = get_object_or_404(Asset, pk=asset_id, workspace=card.workspace)
-    return image_response(asset)
+    return document_response(request, asset)

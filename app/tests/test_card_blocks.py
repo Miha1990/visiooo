@@ -90,13 +90,15 @@ class CardBlockTests(TestCase):
         self.card.refresh_from_db();publish_card(self.user,self.card.pk,self.card.draft_version)
         url=f'/c/{self.card.public_id}/assets/{old}'
         response=Client().get(url)
+        self.assertEqual(response.status_code,302)
+        response=Client().get(url+'?raw=1')
         self.assertEqual(response['Content-Type'],'application/pdf')
-        self.assertIn('attachment',response['Content-Disposition'])
+        self.assertIn('inline',response['Content-Disposition'])
         self.assertIn(b'first',b''.join(response.streaming_content))
         response=self.upload('pdf',SimpleUploadedFile('new.pdf',b'%PDF-1.4\nsecond\n%%EOF\n'))
         self.assertEqual(response.status_code,200);new=response.json()['id']
         cleanup_unused_assets(self.space.pk)
-        response=Client().get(url);self.assertIn(b'first',b''.join(response.streaming_content))
+        response=Client().get(url+'?raw=1');self.assertIn(b'first',b''.join(response.streaming_content))
         self.assertEqual(Client().get(f'/c/{self.card.public_id}/assets/{new}').status_code,404)
         self.card.refresh_from_db();publish_card(self.user,self.card.pk,self.card.draft_version)
         cleanup_unused_assets(self.space.pk)

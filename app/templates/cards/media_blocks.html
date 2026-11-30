@@ -12,7 +12,7 @@
 {% elif block == 'document' %}
 {% document_url as pdf_url %}
 <section class="card-media-block" data-document-block>
-  <a class="card-pdf-button" data-document-link {% if pdf_url %}href="{{ pdf_url }}" download{% else %}hidden{% endif %}>{% rich_text content 'documentLabel' content.document.label|default:'Скачать прайс-лист (PDF)' %}</a>
+  <a class="card-pdf-button" data-document-link {% if pdf_url %}href="{{ pdf_url }}"{% else %}hidden{% endif %}>{% rich_text content 'documentLabel' content.document.label|default:'Скачать прайс-лист (PDF)' %}</a>
   <p data-document-empty {% if pdf_url %}hidden{% endif %}>Добавьте PDF-файл</p>
 </section>
 {% elif block == 'map' %}

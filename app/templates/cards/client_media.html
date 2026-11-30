@@ -27,7 +27,7 @@
   <h2>Прайс-лист или документ PDF</h2>
   <p class="micro muted">Один PDF до 10 МБ. Посетители смогут скачать его после публикации. Пока файл не загружен, блока на визитке нет.</p>
   {% if card.draft.document.assetId %}
-  <p><a href="{% url 'preview_asset' card.pk card.draft.document.assetId %}" download>Скачать текущий PDF</a></p>
+  <p><a href="{% url 'preview_asset' card.pk card.draft.document.assetId %}" >Открыть текущий PDF</a></p>
   <form method="post" action="{% url 'card_content_media' card.pk %}">{% csrf_token %}<input type="hidden" name="draft_version" value="{{ card.draft_version }}"><button class="text-button" name="operation" value="remove_pdf">Удалить файл из черновика</button></form>
   {% endif %}
   <form method="post" enctype="multipart/form-data" action="{% url 'card_content_media' card.pk %}" class="stack">{% csrf_token %}

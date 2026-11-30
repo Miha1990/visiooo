@@ -1,0 +1,4 @@
+/* Keep the requested reading actions on the top bar, including narrow phones. */
+.visiooo-pdf-actions{display:flex!important;flex-shrink:0}
+#editorModeButtons,#editorModeSeparator,#secondaryOpenFile{display:none!important}
+@media(max-width:600px){#toolbarViewer{padding-inline:4px;gap:2px}#toolbarViewerLeft{flex-shrink:1;min-width:0}#toolbarViewerRight{flex-shrink:0}#printButton,#downloadButton{min-width:40px;min-height:40px}#toolbarViewerMiddle{display:none!important}#toolbarViewer .toolbarButtonWithContainer:has(#viewFindButton){display:none}}
