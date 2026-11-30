@@ -17,7 +17,6 @@
 </span>
     {% if preview or visual_editor %}<span class="avatar-qr-face" hidden><img width="180" height="180" alt="QR со ссылкой на визитку" data-avatar-qr="{% if example_assets %}{{ example_qr_url }}{% else %}{% url 'qr' card.pk %}{% endif %}"></span>
 </button>
-  <p class="avatar-toggle-hint">Нажмите на фото, чтобы показать QR</p>
   {% else %}</div>{% endif %}
 {% elif block == 'identity' %}
     <{{ name_heading|default:"h1" }} data-preview="name">{% rich_text content "name" content.name %}</{{ name_heading|default:"h1" }}>

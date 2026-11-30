@@ -14,7 +14,6 @@
 </span>
     {% if preview %}<span class="avatar-qr-face" hidden><img width="180" height="180" alt="QR со ссылкой на визитку" data-avatar-qr="{% url 'qr' card.pk %}"></span>
 </button>
-  <p class="avatar-toggle-hint" {% if not content.avatarAssetId %}hidden{% endif %}>Нажмите на фото, чтобы показать QR</p>
   {% else %}</div>{% endif %}
   {% endif %}<div class="contact-body">
     {% if publication_conditions %}<aside class="publication-conditions"><strong>Условия обработки опубликованных данных</strong><p>{{ publication_conditions|linebreaksbr }}</p></aside>{% endif %}
