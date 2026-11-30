@@ -9,6 +9,7 @@ from cards import views
 from cards import asset_views
 from cards import physical_views
 from cards import examples
+from cards import site_analytics
 from cards import address_search
 from cards import icon_views
 from cards import studio_views as studio
@@ -60,6 +61,7 @@ urlpatterns = [
     path('examples/<slug:slug>', examples.detail, name='example'),
     path('examples/<slug:slug>/qr.png', examples.qr, name='example_qr'),
     path('examples/<slug:slug>/contact.vcf', examples.vcard, name='example_vcard'),
+    path('admin/analytics/', admin.site.admin_view(site_analytics.dashboard), name='admin_site_analytics'),
     path('admin/', admin.site.urls),
     path('accounts/register', registration.start, name='register'),
     path('accounts/registration-code', registration.confirm, name='registration_code'),

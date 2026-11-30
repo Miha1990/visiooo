@@ -30,6 +30,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware', 'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware', 'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'cards.site_analytics.SiteAnalyticsMiddleware',
 ]
 ROOT_URLCONF = 'config.urls'
 if os.getenv('SERVE_STATIC', 'false').lower() == 'true':

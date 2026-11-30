@@ -1,0 +1,23 @@
+{% extends 'admin/base_site.html' %}{% load static l10n %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'admin-site-analytics.css' %}">{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Начало</a> &rsaquo; Аналитика сайта</div>{% endblock %}
+{% block content %}<div class="site-analytics">
+<p>Посещаемость публичных страниц Visiooo: главной, тарифов, контактов, примеров и документов. Просмотры визиток учитываются отдельно в аналитике пользователей.</p>
+<form method="get" class="site-analytics-filter"><label for="period">Период</label><select name="period" id="period">
+<option value="day" {% if period == 'day' %}selected{% endif %}>30 дней · по дням</option>
+<option value="week" {% if period == 'week' %}selected{% endif %}>12 недель · по неделям</option>
+<option value="month" {% if period == 'month' %}selected{% endif %}>12 месяцев · по месяцам</option>
+</select><input type="submit" value="Показать"></form>
+<p>{{ period_title }} · {{ start|date:'d.m.Y' }} — {{ end|date:'d.m.Y' }} · московское время</p>
+<div class="site-analytics-totals"><div><strong>{{ total_views }}</strong>Просмотров страниц</div><div><strong>{{ unique_visitors }}</strong>Уникальных посетителей · оценка</div></div>
+{% if not total_views %}<p class="site-analytics-empty">За выбранный период посещений пока нет. Сбор начнётся после установки обновления.</p>{% endif %}
+<div class="site-analytics-grid">{% for group in breakdowns %}<section class="module"><h2>{{ group.title }}</h2><div class="site-analytics-table"><table><thead><tr><th scope="col">{{ group.title }}</th><th scope="col">Просмотры</th><th scope="col">Доля</th></tr></thead><tbody>
+{% for item in group.items %}<tr><th scope="row">{{ item.label }}</th><td>{{ item.views }}</td><td>{{ item.percent }}%</td></tr>{% empty %}<tr><td colspan="3">Нет данных</td></tr>{% endfor %}
+</tbody></table></div></section>{% endfor %}</div>
+<section class="module"><h2>Динамика посещаемости</h2><div class="site-analytics-table" tabindex="0" role="region" aria-label="Посещаемость по периодам"><table><thead><tr><th scope="col">Период</th><th scope="col">Просмотры</th><th scope="col">Уникальные посетители</th><th scope="col">График просмотров</th></tr></thead><tbody>
+{% for row in rows reversed %}<tr><th scope="row">{{ row.label }}</th><td>{{ row.views }}</td><td>{{ row.unique_visitors }}</td><td class="site-analytics-chart"><span style="width:{{ row.percent|unlocalize }}%" aria-hidden="true"></span></td></tr>{% endfor %}
+</tbody></table></div></section>
+<p>Источники определяются по сайту, с которого пришёл посетитель, или метке <code>utm_source</code>. Например: <code>https://visiooo.ru/?utm_source=telegram</code>. Внутренние переходы показаны отдельно. Прямой переход также может означать, что приложение или браузер скрыл источник.</p>
+<p>Уникальные посетители — приблизительная оценка по сети и браузеру без аналитических cookie. Один посетитель учитывается один раз за выбранный период. Смена сети или браузера может дать повторный подсчёт; общая сеть может объединить разных людей. Устройства и браузеры определяются приблизительно.</p>
+<p>Известные роботы, предварительные загрузки, посещения вошедших сотрудников и запросы с запретом отслеживания исключаются. Личный кабинет, админка, файлы и технические запросы не учитываются. Данные хранятся 400 дней. История до установки обновления недоступна.</p>
+</div>{% endblock %}

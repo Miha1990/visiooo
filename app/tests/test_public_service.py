@@ -1,10 +1,12 @@
 from django.test import SimpleTestCase, override_settings
+from unittest.mock import patch
 
 from billing.services import PRICES
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False,
                    PUBLIC_BASE_URL='https://visiooo.ru')
+@patch('cards.site_analytics.record', new=lambda request: None)
 class PublicServiceTests(SimpleTestCase):
     def test_information_is_public_without_account_or_database(self):
         for url in ['/', '/pricing', '/contacts', '/legal/offer', '/legal/privacy']:

@@ -133,6 +133,30 @@ class CardVisitorDay(models.Model):
         constraints = [models.UniqueConstraint(fields=['card', 'day', 'visitor_key'], name='unique_card_visitor_day')]
 
 
+class SiteTrafficDay(models.Model):
+    day = models.DateField(db_index=True)
+    source = models.CharField(max_length=253)
+    device = models.CharField(max_length=16)
+    browser = models.CharField(max_length=20)
+    platform = models.CharField(max_length=16)
+    views = models.PositiveBigIntegerField(default=0)
+
+    class Meta:
+        verbose_name = 'аналитика сайта'
+        verbose_name_plural = 'Аналитика сайта'
+        default_permissions = ('view',)
+        constraints = [models.UniqueConstraint(fields=['day', 'source', 'device', 'browser', 'platform'], name='unique_site_traffic_day')]
+
+
+class SiteVisitorDay(models.Model):
+    day = models.DateField(db_index=True)
+    visitor_key = models.CharField(max_length=64)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [models.UniqueConstraint(fields=['day', 'visitor_key'], name='unique_site_visitor_day')]
+
+
 class CardRevision(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name='Идентификатор')
     card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name='revisions', verbose_name='Визитка')

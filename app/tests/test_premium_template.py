@@ -1,5 +1,6 @@
 from copy import deepcopy
 from io import StringIO
+from unittest.mock import patch
 from django.core.management import call_command
 from django.test import TestCase, SimpleTestCase
 from cards.models import CardTemplate, TemplatePhoto
@@ -9,6 +10,7 @@ from cards.services import publish_card
 from tests import test_visual_editor as fixtures
 
 
+@patch('cards.site_analytics.record', new=lambda request: None)
 class PremiumExampleTests(SimpleTestCase):
     def test_public_premium_example_shows_every_block_without_customer_data(self):
         response=self.client.get('/examples/premium')

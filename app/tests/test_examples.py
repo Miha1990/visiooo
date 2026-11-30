@@ -10,6 +10,7 @@ from django.test import SimpleTestCase, override_settings
 
 @override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False,
                    PUBLIC_BASE_URL='https://cards.example')
+@patch('cards.site_analytics.record', new=lambda request: None)
 class ExampleTests(SimpleTestCase):
     def test_examples_work_without_customer_data_or_login(self):
         for slug in ['designer', 'photographer', 'property']:

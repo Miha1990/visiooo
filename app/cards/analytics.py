@@ -13,7 +13,7 @@ from django.db import DatabaseError, transaction, connection
 from django.db.models import Sum, Count
 from django.db.models.functions import TruncDay, TruncWeek, TruncMonth
 from django.utils import timezone
-from .models import CardDailyViews, CardTrafficDay, CardVisitorDay
+from .models import CardDailyViews, CardTrafficDay, CardVisitorDay, SiteTrafficDay, SiteVisitorDay
 
 MOSCOW = ZoneInfo('Europe/Moscow')
 logger = logging.getLogger(__name__)
@@ -89,8 +89,8 @@ def visitor_key(request, card, agent):
         remote = str(ip_address(remote))
     except ValueError:
         return None
-    value = json.dumps([str(card.workspace_id), remote, agent[:512]], ensure_ascii=True)
-    return salted_hmac('card-visitor-v1', value, algorithm='sha256').hexdigest()
+    value = json.dumps([str(card.workspace_id) if card is not None else 'site', remote, agent[:512]], ensure_ascii=True)
+    return salted_hmac('card-visitor-v1' if card is not None else 'site-visitor-v1', value, algorithm='sha256').hexdigest()
 
 
 def increment_details(request, card, day, agent):
@@ -145,7 +145,7 @@ def month_shift(day, offset):
     return day.replace(year=number // 12, month=number % 12 + 1, day=1)
 
 
-def report(cards, period='day', today=None):
+def report(cards, period='day', today=None, *, site=False):
     today = today or timezone.localdate(timezone=MOSCOW)
     period = period if period in ('day', 'week', 'month') else 'day'
     if period == 'month':
@@ -162,7 +162,8 @@ def report(cards, period='day', today=None):
         keys = [start + timedelta(days=index) for index in range(30)]
         bucket = lambda day: day
     counters = dict.fromkeys(keys, 0)
-    daily = CardDailyViews.objects.filter(card__in=cards, day__gte=start, day__lte=today).values('day').annotate(total=Sum('views'))
+    daily_records = SiteTrafficDay.objects.all() if site else CardDailyViews.objects.filter(card__in=cards)
+    daily = daily_records.filter(day__gte=start, day__lte=today).values('day').annotate(total=Sum('views'))
     for item in daily:
         counters[bucket(item['day'])] += item['total']
     maximum = max(counters.values(), default=0)
@@ -176,13 +177,15 @@ def report(cards, period='day', today=None):
         else:
             label = f'{day:%d.%m.%Y}'
         rows.append({'label': label, 'views': count, 'percent': max(2, round(count * 100 / maximum)) if count else 0})
-    visitors = CardVisitorDay.objects.filter(card__in=cards, day__gte=start, day__lte=today)
+    visitor_records = SiteVisitorDay.objects.all() if site else CardVisitorDay.objects.filter(card__in=cards)
+    visitors = visitor_records.filter(day__gte=start, day__lte=today)
     trunc = {'day': TruncDay, 'week': TruncWeek, 'month': TruncMonth}[period]
     unique_buckets = {item['bucket'].date() if isinstance(item['bucket'], datetime) else item['bucket']: item['total']
                       for item in visitors.annotate(bucket=trunc('day')).values('bucket').annotate(total=Count('visitor_key', distinct=True))}
     for row, day in zip(rows, keys):
         row['unique_visitors'] = unique_buckets.get(day, 0)
-    traffic = CardTrafficDay.objects.filter(card__in=cards, day__gte=start, day__lte=today)
+    traffic_records = SiteTrafficDay.objects.all() if site else CardTrafficDay.objects.filter(card__in=cards)
+    traffic = traffic_records.filter(day__gte=start, day__lte=today)
     classified = traffic.aggregate(total=Sum('views'))['total'] or 0
     breakdowns = []
     for field, title, labels in [('source', 'Источники переходов', {'direct': 'Прямой переход или источник скрыт', 'internal': 'Внутренний переход'}),

@@ -10,6 +10,7 @@ from config import seo
 
 @override_settings(ALLOWED_HOSTS=['testserver'], SECURE_SSL_REDIRECT=False,
                    PUBLIC_BASE_URL='https://visiooo.ru')
+@patch('cards.site_analytics.record', new=lambda request: None)
 class DiscoveryTests(SimpleTestCase):
     def test_discovery_exposes_only_public_service_pages(self):
         robots = self.client.get('/robots.txt')

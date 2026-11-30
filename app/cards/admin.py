@@ -1,6 +1,7 @@
 from django.contrib import admin
 from .models import Card, CardRevision, PhysicalCard, PhysicalCardEvent
 from .models import CardTemplate, TemplateIcon
+from .models import SiteTrafficDay
 from django.shortcuts import redirect
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -8,6 +9,23 @@ from django.db import transaction
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html
+
+
+@admin.register(SiteTrafficDay)
+class SiteAnalyticsAdmin(admin.ModelAdmin):
+    def changelist_view(self, request, extra_context=None):
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        return redirect('admin_site_analytics')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(CardTemplate)
