@@ -118,3 +118,23 @@ def refresh(payment):
     if not payment.provider_id or not re.fullmatch(r'[a-zA-Z0-9-]{1,64}', payment.provider_id):
         raise gateway.GatewayError('Платёж ещё не создан в ЮКассе.')
     return apply(payment.pk, gateway.request('GET', 'payments/' + payment.provider_id))
+
+
+def create_embedded(payment):
+    if payment.provider_id:
+        payment = refresh(payment)
+        if payment.status in ('succeeded', 'canceled'):
+            return payment, None
+    if timezone.now() - payment.created_at >= timedelta(hours=23):
+        raise gateway.GatewayError('Срок попытки оплаты истёк. Обновите редактор для новой оплаты.')
+    data = gateway.request('POST', 'payments', {
+        'amount': {'value': str(payment.amount), 'currency': 'RUB'}, 'capture': True,
+        'confirmation': {'type': 'embedded'},
+        'description': 'Визитка — подписка на ' + ('месяц' if payment.period == 'month' else 'год'),
+        'metadata': {'order_id': str(payment.pk), 'workspace_id': str(payment.workspace_id)},
+    }, key=payment.pk)
+    payment = apply(payment.pk, data)
+    token = (data.get('confirmation') or {}).get('confirmation_token')
+    if payment.status == 'pending' and (not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9._-]{1,2048}', token)):
+        raise gateway.GatewayError('Не удалось открыть форму оплаты. Повторите попытку.')
+    return payment, token

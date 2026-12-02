@@ -157,7 +157,11 @@ def edit(request, pk):
     source_id = content.get('design', {}).get('sourceId')
     selected_category = (CardTemplate.objects.filter(pk=source_id, status='published')
                          .values_list('category', flat=True).first() or '') if source_id else ''
+    from billing.checkout_options import plans_for
+    from billing.services import enabled as payments_enabled
     return render(request, 'cards/edit.html', {'card': card, 'form': form, 'content': content,
+        'publication_plans': plans_for(card.workspace, card.pk) if not card.template_id and not active_subscription(card.workspace) else [],
+        'payment_enabled': payments_enabled(), 'payment_test': settings.YOOKASSA_TEST_MODE,
         'template_categories': category_navigation(reverse('template_catalog', args=[card.pk]), selected_category) if not card.template_id else [],
         'template_mode': bool(card.template_id),
         'admin_editor': request.user.is_staff and (request.user.has_perm('cards.change_cardtemplate') or request.user.has_perm('cards.change_card')),
@@ -208,6 +212,8 @@ def publish(request, pk):
         return HttpResponse(str(error), status=409)
     except ValidationError as error:
         return HttpResponse(' '.join(error.messages), status=422)
+    if request.headers.get('Accept') == 'application/json':
+        return JsonResponse({'published': True, 'url': public_url(published)})
     messages.success(request, 'Визитка опубликована. Ссылка и QR остались прежними.')
     return redirect303(f'/app/cards/{pk}/edit')
 

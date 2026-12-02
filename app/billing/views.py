@@ -29,9 +29,8 @@ from .forms import PromoCodeForm
 @require_GET
 def index(request):
     workspace = workspace_for(request.user)
-    plans = [{'period': period, 'price': price, 'label': 'Месяц' if period == 'month' else 'Год',
-              'token': signing.dumps({'workspace': str(workspace.pk), 'period': period, 'id': str(uuid.uuid4())}, salt='checkout')}
-             for period, price in services.PRICES.items()]
+    from .checkout_options import plans_for
+    plans = plans_for(workspace)
     return render(request, 'billing/index.html', {'plans': plans, 'payment_enabled': services.enabled(),
         'payment_test': settings.YOOKASSA_TEST_MODE, 'subscription': Subscription.objects.filter(workspace=workspace).first(),
         'payments': Payment.objects.filter(workspace=workspace)[:30], 'promo_form': PromoCodeForm(),
@@ -87,6 +86,13 @@ def checkout(request):
         payment_id = uuid.UUID(token['id'])
     except (signing.BadSignature, ValueError, KeyError, TypeError):
         return HttpResponse('Сессия оплаты устарела. Откройте страницу подписки заново.', status=422)
+    embedded = token.get('mode') == 'embedded'
+    if embedded:
+        from cards.services import own_card
+        try:
+            own_card(request.user, uuid.UUID(token['card_id']), allow_template=False)
+        except (ValueError, KeyError, TypeError):
+            return HttpResponse('Некорректная визитка для оплаты.', status=422)
     with transaction.atomic():
         Workspace.objects.select_for_update().get(pk=workspace.pk)
         payment, created = Payment.objects.get_or_create(pk=payment_id, defaults={
@@ -100,8 +106,17 @@ def checkout(request):
             record_acceptance(request, 'offer', scope)
             record_acceptance(request, 'processing', scope)
     try:
+        if embedded:
+            payment, confirmation_token = services.create_embedded(payment)
+            retry = {**token, 'id': str(uuid.uuid4())}
+            return JsonResponse({'payment_id': str(payment.pk), 'status': payment.status,
+                'confirmation_token': confirmation_token,
+                'check_url': f'/app/payments/{payment.pk}/check',
+                'retry_token': signing.dumps(retry, salt='checkout')})
         payment = services.create_or_resume(payment)
     except gateway.GatewayError as error:
+        if embedded:
+            return JsonResponse({'error': str(error)}, status=502)
         messages.error(request, str(error))
         return redirect303(f'/app/payments/{payment.pk}')
     if payment.status == 'pending' and payment.confirmation_url:
@@ -129,8 +144,13 @@ def check(request, pk):
     if not services.enabled():
         return HttpResponse('Проверка оплаты временно недоступна.', status=503)
     try:
+        if request.headers.get('Accept') == 'application/json':
+            payment = services.refresh(payment)
+            return JsonResponse({'status': payment.status})
         services.create_or_resume(payment)
     except gateway.GatewayError as error:
+        if request.headers.get('Accept') == 'application/json':
+            return JsonResponse({'error': str(error)}, status=502)
         messages.error(request, str(error))
     return redirect303(f'/app/payments/{pk}')
 

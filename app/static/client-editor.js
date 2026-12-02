@@ -12,32 +12,38 @@
   form.addEventListener('submit',event=>{if(!event.defaultPrevented)leaving=true;});
   form.addEventListener('input',event=>event.target.setCustomValidity?.(''));
   const editor=form.closest('.editor');
+  async function saveDraft(force=false){
+    if(busy)return false;
+    if(!force&&fingerprint()===saved)return true;
+    if(!form.checkValidity()){reveal(form.querySelector(':invalid'));form.reportValidity();return false;}
+    if(form.confirmAddress&&!form.confirmAddress())return false;
+    busy=true;form.inert=true;
+    try{
+      const response=await fetch(form.action||location.href,{method:'POST',body:new FormData(form),headers:{Accept:'application/json'}}),result=await response.json();
+      if(!response.ok||!result.version){
+        const errors=result.errors||{};let first=null;
+        for(const [name,items]of Object.entries(errors)){const input=form.elements.namedItem(name);if(input&&input.type!=='hidden'){input.setCustomValidity(items.map(item=>item.message).join(' '));first??=input;}}
+        form.inert=false;showError(Object.values(errors).flat().map(item=>item.message).join(' ')||result.error||'Не удалось сохранить правки.',first);return false;
+      }
+      if(result.address)form.dispatchEvent(new CustomEvent('card:saved',{detail:result}));
+      saved=fingerprint();if(form.dataset)delete form.dataset.pendingBuilder;editor.querySelectorAll('input[name="draft_version"]').forEach(input=>input.value=result.version);
+      return true;
+    }catch{form.inert=false;showError('Не удалось сохранить данные. Проверьте соединение и повторите. Введённые данные остались в форме.');return false;}
+    finally{busy=false;form.inert=false;}
+  }
+  form.saveForPublication=()=>saveDraft(form.dataset?.pendingBuilder==='true');
   editor.querySelectorAll('form[enctype="multipart/form-data"],form[action*="/content-media"],form[action$="/avatar/remove"],form[action$="/publish"]').forEach(target=>{
     target.addEventListener('submit',async event=>{
+      if(window.InlinePublication&&target.hasAttribute('data-inline-publication'))return;
       if(approved.has(target)){approved.delete(target);leaving=!target.hasAttribute('data-ajax-media');return;}
       if(fingerprint()===saved&&!(form.dataset?.pendingBuilder==='true'&&target.action?.endsWith('/publish'))){leaving=!target.hasAttribute('data-ajax-media');return;}
       event.preventDefault();if(busy)return;
-      if(!form.checkValidity()){reveal(form.querySelector(':invalid'));form.reportValidity();target.dispatchEvent(new Event('card:submit-failed'));return;}
-      if(form.confirmAddress&&!form.confirmAddress()){target.dispatchEvent(new Event('card:submit-failed'));return;}
-      busy=true;const submitter=event.submitter,payload=new FormData(form);
-      form.inert=true;target.inert=true;if(submitter)submitter.disabled=true;
+      const submitter=event.submitter;target.inert=true;if(submitter)submitter.disabled=true;
       try{
-        const response=await fetch(form.action||location.href,{method:'POST',body:payload,headers:{Accept:'application/json'}});
-        const result=await response.json();
-        if(!response.ok||!result.version){
-          const errors=result.errors||{};let first=null;
-          for(const [name,items]of Object.entries(errors)){const input=form.elements.namedItem(name);if(input&&input.type!=='hidden'){input.setCustomValidity(items.map(item=>item.message).join(' '));first??=input;}}
-          form.inert=false;
-          showError(Object.values(errors).flat().map(item=>item.message).join(' ')||result.error||'Не удалось сохранить правки.',first);
-          target.dispatchEvent(new Event('card:submit-failed'));
-          return;
-        }
-        if(result.address)form.dispatchEvent(new CustomEvent('card:saved',{detail:result}));
-        saved=fingerprint();if(form.dataset)delete form.dataset.pendingBuilder;editor.querySelectorAll('input[name="draft_version"]').forEach(input=>input.value=result.version);
-        form.inert=false;target.inert=false;if(submitter)submitter.disabled=false;
+        if(!await saveDraft(form.dataset?.pendingBuilder==='true'&&target.action?.endsWith('/publish'))){target.dispatchEvent(new Event('card:submit-failed'));return;}
+        target.inert=false;if(submitter)submitter.disabled=false;
         approved.add(target);target.requestSubmit(submitter||undefined);
-      }catch{form.inert=false;showError('Не удалось сохранить данные. Проверьте соединение и повторите загрузку. Введённые данные остались в форме.');target.dispatchEvent(new Event('card:submit-failed'));}
-      finally{busy=false;form.inert=false;target.inert=false;if(submitter)submitter.disabled=false;}
+      }finally{target.inert=false;if(submitter)submitter.disabled=false;}
     });
   });
   window.addEventListener('beforeunload',event=>{if(!leaving&&fingerprint()!==saved){event.preventDefault();event.returnValue='';}});
