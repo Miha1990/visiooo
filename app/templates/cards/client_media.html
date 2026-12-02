@@ -1,5 +1,5 @@
 {% if 'carousel' in content_blocks %}
-<section class="panel" aria-label="Карусель товаров и фотографий" data-builder-media="carousel">
+<section class="panel" aria-label="Карусель товаров и фотографий" data-builder-media="carousel" data-gallery-limit="{{ gallery_limit }}">
   <h2>Карусель товаров и фотографий</h2>
   <p class="micro muted">Загрузите фотографии товаров, работ или услуг. Лимит: {{ gallery_limit }}. Пустая карусель не показывается посетителям.</p>
   <p class="micro muted">Удерживайте фото и перетаскивайте, чтобы поменять порядок.</p>
@@ -14,10 +14,11 @@
   </div>
   <form method="post" action="{% url 'card_content_media' card.pk %}" data-gallery-reorder data-ajax-media hidden>{% csrf_token %}<input type="hidden" name="draft_version" value="{{ card.draft_version }}"><input type="hidden" name="operation" value="reorder_gallery"><input type="hidden" name="order"></form>
   <p class="micro" data-gallery-status role="status" aria-live="polite"></p>
-  <form method="post" enctype="multipart/form-data" action="{% url 'card_content_media' card.pk %}" class="stack">{% csrf_token %}
+  <form method="post" enctype="multipart/form-data" action="{% url 'card_content_media' card.pk %}" class="stack" data-gallery-upload>{% csrf_token %}
     <input type="hidden" name="draft_version" value="{{ card.draft_version }}"><input type="hidden" name="operation" value="gallery">
     <label for="gallery-file">Фотографии JPEG, PNG или WebP, до 5 МБ каждая</label><input type="file" id="gallery-file" name="file" accept="image/jpeg,image/png,image/webp" multiple required>
     <p class="helptext">Можно выбрать сразу несколько фотографий. Они добавятся в карусель в порядке выбора. Всего доступно до {{ gallery_limit }} фотографий.</p>
+    <p class="micro" data-gallery-capacity role="status" aria-live="polite"></p>
     <button class="button">Добавить фотографии</button>
   </form>
 </section>

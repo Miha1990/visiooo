@@ -3,6 +3,27 @@
   const grid=document.querySelector('[data-gallery-editor]');if(!grid)return;
   const section=grid.closest('[data-builder-media]'),editor=grid.closest('.editor'),orderForm=section.querySelector('[data-gallery-reorder]'),status=section.querySelector('[data-gallery-status]');
   const photos=()=>[...grid.querySelectorAll(':scope>[data-gallery-id]')],ids=()=>photos().map(el=>el.dataset.galleryId);
+  const upload=section.querySelector('[data-gallery-upload]'),file=upload?.querySelector('input[type="file"]'),capacity=section.querySelector('[data-gallery-capacity]'),limit=Number(section.dataset.galleryLimit)||10;
+  function restrictSelection(){
+    if(!file)return;
+    const remaining=Math.max(0,limit-photos().length),selected=[...file.files];
+    file.setCustomValidity('');
+    if(selected.length>remaining){
+      const message=`В карусели доступно до ${limit} фотографий. Можно добавить ещё: ${remaining}.`;
+      if(typeof DataTransfer!=='undefined'){
+        const transfer=new DataTransfer();for(const photo of selected.slice(0,remaining))transfer.items.add(photo);file.files=transfer.files;
+        status.textContent=message+' Лишние фотографии не добавлены в выбор.';
+      }else{file.setCustomValidity(message);status.textContent=message;}
+    }
+    file.disabled=remaining===0;
+    upload.querySelector('button[type="submit"],button:not([type])').disabled=remaining===0;
+    capacity.textContent=remaining===0?`Загружено ${photos().length} из ${limit}. Чтобы добавить новое фото, удалите одно из загруженных.`:`Загружено ${photos().length} из ${limit}. Выбрано: ${file.files.length}. Можно добавить ещё: ${remaining}.`;
+  }
+  if(file){
+    file.addEventListener('change',()=>{status.textContent='';restrictSelection();});
+    upload.addEventListener('submit',event=>{restrictSelection();if(file.disabled||!file.checkValidity()){event.preventDefault();file.reportValidity();}},true);
+    new MutationObserver(restrictSelection).observe(grid,{childList:true});restrictSelection();
+  }
   let busy=false,gesture=null,before=null,suppressUntil=0;
   function restore(){if(before)for(const id of before){const photo=photos().find(el=>el.dataset.galleryId===id);if(photo)grid.append(photo);}before=null;}
   function failed(message){restore();status.textContent=message||'Изменения не сохранены. Попробуйте ещё раз.';}
