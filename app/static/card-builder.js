@@ -104,10 +104,20 @@
     previewIcon();if(!draftIcon||draftIcon.source!=='auto')return;
     const serial=++iconSerial,name=window.ButtonIcon.detect(iconItem())[0];try{await window.ButtonIcon.resolve(name);if(serial===iconSerial&&edit.open)previewIcon();}catch{}
   }
+  function saveIconSelection(config){
+    const item=activeItems()[editing];if(editing<0||!item)return;
+    if(config)item.icon=structuredClone(config);else delete item.icon;
+    if(!editingDaisy&&config){
+      const card=editor.querySelector('.contact-card'),layout=window.CardLayout.get(card),size=((layout.buttons??={})[editing]??={});
+      size.iconSize=config.size;if(size.shape==='icon')size.height=config.size;
+      field('layout_data').value=JSON.stringify(layout);
+    }
+    persist();previewIcon();
+  }
   async function openIconSettings(){
     iconOpen.disabled=true;
-    try{await window.IconSettings.open({item:iconItem(),icon:draftIcon,fallback:iconBase+(types.get(kind)?.icon||'link')+'.svg',uploadUrl:editor.dataset.cardId?`/app/cards/${editor.dataset.cardId}/icons/upload`:null,csrf:field('csrfmiddlewaretoken').value,
-      onChange:config=>{draftIcon=config;iconSize.min=config?12:16;iconSize.max=config?48:64;if(config)iconSize.value=config.size;else source.dispatchEvent(new Event('input',{bubbles:true}));sizeValue.textContent=iconSize.value+' px';previewIcon();}});}
+    try{const selection=await window.IconSettings.open({item:iconItem(),icon:draftIcon,fallback:iconBase+(types.get(kind)?.icon||'link')+'.svg',uploadUrl:editor.dataset.cardId?`/app/cards/${editor.dataset.cardId}/icons/upload`:null,csrf:field('csrfmiddlewaretoken').value,
+      onChange:config=>{draftIcon=config;iconSize.min=config?12:16;iconSize.max=config?48:64;if(config)iconSize.value=config.size;else source.dispatchEvent(new Event('input',{bubbles:true}));sizeValue.textContent=iconSize.value+' px';previewIcon();}});saveIconSelection(selection);}
     catch{error.textContent='Не удалось открыть настройки иконки. Обновите страницу и повторите.';}finally{iconOpen.disabled=false;}
   }
   target.addEventListener('input',()=>{clearTimeout(iconTimer);iconTimer=setTimeout(prepareAutoIcon,300);});
