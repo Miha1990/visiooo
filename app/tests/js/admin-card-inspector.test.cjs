@@ -95,11 +95,12 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  const disclosureBody=new El('p');disclosureBody.textContent=disclosure.text;disclosureBlock.append(disclosureBody);
  window.CardTextBlocks={get:()=>[disclosure],updateTitle:(id,value)=>{assert.equal(id,disclosure.id);disclosure.title=value;},update:(id,value)=>{assert.equal(id,disclosure.id);disclosure.text=value;disclosureBody.textContent=value;}};
  window.CardTypography.nodes=()=>[{key:disclosure.id,el:disclosureBody}];
+ window.CardBlockTitles={get:key=>key===disclosure.id?disclosure.title:'',set:(key,value)=>{if(key===disclosure.id)disclosure.title=value;}};
  window.CardInspector.select(disclosure.id);
- const disclosureTitle=find('Заголовок раскрывающегося списка');assert.equal(disclosureTitle.parentElement.hidden,false);assert.equal(disclosureTitle.value,'Что можно заказать?');
+ const disclosureTitle=find('Заголовок блока');assert.equal(disclosureTitle.parentElement.hidden,false);assert.equal(disclosureTitle.value,'Что можно заказать?');
  disclosureTitle.value='Условия заказа';await disclosureTitle.fire('input');assert.equal(disclosure.title,'Условия заказа');
  text.value='Доставка по договорённости';await text.fire('input');assert.equal(disclosure.text,'Доставка по договорённости');assert.equal(disclosure.title,'Условия заказа');
- window.CardInspector.select('contacts');assert.equal(disclosureTitle.parentElement.hidden,true);
+ window.CardInspector.select('contacts');assert.equal(disclosureTitle.parentElement.hidden,false);
  window.CardInspector.select(undefined,0);
  assert.equal(panel.all().some(el=>el.tagName==='BUTTON'&&/^[124]×[124]$/.test(el.textContent)),false);
  layout.containers.contacts.mode='tiles';window.CardInspector.select(undefined,0);

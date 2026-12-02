@@ -47,7 +47,7 @@
  caption.addEventListener('input',()=>{if(role==='save')(settings.save??={}).label=caption.value;else{const input=form.elements.namedItem('action_label');input.value=caption.value;input.dispatchEvent(new Event('input',{bubbles:true}));}persist();});
  dialog.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();dialog.close();}});
  function open(next='save'){
-  role=next;message.textContent='';heading.textContent=role==='save'?'Кнопка «Сохранить контакт»':'Оформление главной кнопки';caption.value=role==='save'?(settings.save?.label??fallbackLabel):(form.elements.namedItem('action_label')?.value||'');controls.set(settings[role]?.style||{});preview();dialog.showModal();
+  role=next;dialog.dataset.blockTitleEditor=role==='primary'?'primaryAction':role;window.CardBlockTitles?.enhance(dialog);message.textContent='';heading.textContent=role==='save'?'Кнопка «Сохранить контакт»':'Оформление главной кнопки';caption.value=role==='save'?(settings.save?.label??fallbackLabel):(form.elements.namedItem('action_label')?.value||'');controls.set(settings[role]?.style||{});preview();dialog.showModal();
  }
  form.addEventListener('input',paint);window.CardActionButtons={open};paint();
 })();

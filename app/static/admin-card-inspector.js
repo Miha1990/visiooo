@@ -65,11 +65,10 @@
   }
   const showFile=isButton()&&button.kind==='file'&&fileMedia;filePanel.hidden=!showFile;
   if(showFile&&fileMedia.parentElement!==filePanel)filePanel.append(fileMedia);else if(!showFile&&fileMedia?.parentElement===filePanel)fileParent.append(fileMedia);
-  disclosureTitle.parentElement.hidden=!isTextBlock()||window.CardTextBlocks?.get().find(block=>block.id===selectedKey)?.type!=='disclosure';
-  if(!disclosureTitle.parentElement.hidden)setValue(disclosureTitle,window.CardTextBlocks.get().find(block=>block.id===selectedKey).title);
   textPreview.readOnly=!editable;textPreview.maxLength=isTextBlock()?1000:80;
  }
  const geometry=section('Размер и положение',true);
+ const blockTitle=control(geometry,'Заголовок блока','text',{maxlength:120},value=>window.CardBlockTitles?.set(selectedKey,value));
  const keepButtonHeight=cfg=>{if(isButton()&&!cfg.height)cfg.height=Math.round(element()?.offsetHeight||44);};
  const widthMode=select(geometry,'Адаптация ширины',[['','Как в оформлении'],['fill','Растянуть по ширине'],['percent','Доля ширины, %'],['fixed','Фиксированный размер, px']],value=>persistLayout((layout,cfg)=>{keepButtonHeight(cfg);if(value)cfg.widthMode=value;else delete cfg.widthMode;if(value==='fixed'&&selectedKey==='avatar'){window.CardLayout.preserveAvatarSize(card,layout);cfg.widthPx=layout.avatarWidth;}}));
  const width=range(geometry,'Ширина, %',5,100,value=>persistLayout((layout,cfg)=>{keepButtonHeight(cfg);cfg.widthMode='percent';cfg.widthPercent=value;}));
@@ -89,7 +88,7 @@
  const gap=range(flow,'Расстояние между элементами, px',0,40,value=>persistLayout(layout=>{const name=containerName();(layout.containers??={})[name]={...(name==='body'?{mode:'grid',columns:3}:{}),...layout.containers[name],gap:value};}));
  const span=range(flow,'Занимать колонок',1,6,value=>persistLayout((layout,cfg)=>cfg.span=value));
  const textSection=section('Текст'),textTarget=select(textSection,'Текст элемента',[],()=>{textSelection=null;syncText();});
- const disclosureTitle=control(textSection,'Заголовок раскрывающегося списка','text',{maxlength:120},value=>{if(isTextBlock())window.CardTextBlocks.updateTitle(selectedKey,value);});disclosureTitle.parentElement.hidden=true;
+
  const textPreview=node('textarea',{class:'inspector-text-selection',rows:'3',readonly:'','aria-label':'Выделите текст для оформления'});
  const textScope=node('p',{class:'inspector-text-scope','aria-live':'polite'});
  textSection.append(textPreview,textScope);textPreview.addEventListener('input',updateTextContent);
@@ -154,6 +153,7 @@
    if(selectionList.dataset.signature!==signature){selectionList.replaceChildren(node('option',{value:''},'Выделить элемент…'));for(const el of choices){const button=el.hasAttribute('data-layout-button'),key=button?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;selectionList.append(node('option',{value:key},button?'Кнопка '+(Number(el.dataset.layoutButton)+1):blockLabel(key)));}selectionList.dataset.signature=signature;}
    selectionList.value=selectedKey;if(!el){if(fileMedia?.parentElement===filePanel)fileParent.append(fileMedia);return;}card.querySelectorAll('.size-selected').forEach(node=>node.classList.remove('size-selected'));el.classList.add('size-selected');heading.textContent=isButton()?'Кнопка '+(Number(selectedKey.split(':')[1])+1):blockLabel(selectedKey);
    const layout=window.CardLayout.get(card),cfg=config(layout),container=layout.containers?.[containerName()]||{};
+   blockTitle.parentElement.hidden=isButton();setValue(blockTitle,window.CardBlockTitles?.get(selectedKey)||'');
    syncContent();deleteText.hidden=!isTextBlock();editContent.hidden=isButton()||isTextBlock()||selectedKey==='save';if(isButton()||isTextBlock()||selectedKey==='save')textSection.open=true;
    widthMode.value=cfg.widthMode||'';setRange(width,cfg.widthPercent||cfg.width||100);setRange(pixels,cfg.widthPx||120);setRange(height,cfg.height||0);shape.value=cfg.shape||'auto';setRange(x,cfg.offsetX||0);setRange(y,cfg.offsetY||0);shape.parentElement.hidden=!isButton();
    height.parentElement.hidden=selectedKey==='map';mapHeight.parentElement.hidden=selectedKey!=='map';setRange(mapHeight,cfg.height||320);

@@ -280,7 +280,7 @@
   const topbar=node('nav',{class:'builder-topbar','aria-label':'Редактирование визитки'}),back=node('a',{href:templateMode?'/control/templates':'/app/cards','aria-label':templateMode?'К шаблонам':'На главную'},'← На главную'),save=button('Сохранить и закрыть',()=>saveChoices.showModal());
   topbar.append(back,save);editor.prepend(topbar);
   const toolbar=node('div',{class:'builder-toolbar'}),addField=button('+ Добавить блок',()=>choose(),'builder-add-row'),preview=button('Предпросмотр',()=>setView(editor.dataset.view==='preview'?'edit':'preview'));
-  toolbar.append(button('Заголовки',()=>window.CardBlockTitles?.open()),preview);editor.append(toolbar);form.append(addField);
+  toolbar.append(preview);editor.append(toolbar);form.append(addField);
   function setView(view){editor.dataset.view=view;preview.textContent=view==='preview'?'Редактировать':'Предпросмотр';form.dispatchEvent(new CustomEvent('card:editor-view',{detail:{view}}));}
   const returnToEdit=button('Вернуться к редактированию',()=>setView('edit'),'builder-preview-back');editor.querySelector('.preview-column')?.prepend(returnToEdit);
   for(const child of [...editor.children])if(![topbar,built,toolbar].includes(child)&&child.tagName!=='DIALOG'&&!child.classList.contains('editor-grid'))child.hidden=true;
@@ -313,8 +313,16 @@
     persist();form.dispatchEvent(new Event('input',{bubbles:true}));
   }
   for(const [key,d]of [...sources,...media,['business',features],['daisy',daisySettings]])d.append(button('Удалить блок',()=>removeBlock(key),'builder-remove'));
-  for(const [key,d]of [...sources,...media,['business',features],['daisy',daisySettings]]){const control=button('Заголовок блока',()=>window.CardBlockTitles?.open(key),'button secondary');d.querySelector('.builder-dialog-head')?.after(control);}
+  for(const [key,d]of [...sources,...media,['business',features],['daisy',daisySettings],['identity bio',profile],['primaryAction',featureSettings]])d.dataset.blockTitleEditor=key;
+  const blockEditors=new Map([['primaryAction',featureSettings]]);
+  for(const [key,label]of [['cover','Обложка'],['avatar','Фото профиля'],['logo','Логотип']]){
+    const upload=cover.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`);if(!upload)continue;
+    const d=dialog(label,form);d.dataset.blockTitleEditor=key;d.append(button('Изменить изображение',()=>upload.click(),'button secondary'),button('Готово',()=>d.close(),'button'));blockEditors.set(key,d);
+  }
+  for(const [key,label]of [['contacts','Контакты'],['socials','Соцсети']]){
+    const d=dialog(label,form);d.dataset.blockTitleEditor=key;d.append(button('Добавить контакт или ссылку',()=>{d.close();choose(key==='socials'?'social':'all');},'button secondary'),button('Готово',()=>d.close(),'button'));blockEditors.set(key,d);
+  }
   featureSettings.append(button('Удалить главную кнопку',()=>removeBlock('primaryAction'),'builder-remove'));
   form.addEventListener('card:saved',()=>{removed.clear();if(removedSource)removedSource.value='[]';});
-  window.CardBuilder={addAt(){choose();},getButton:index=>structuredClone(items[index]),updateButton(index,patch){if(!items[index])return;items[index]={...items[index],...patch};lastStyled.button=index;persist();},choose,openMedia,setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
+  window.CardBuilder={addAt(){choose();},getButton:index=>structuredClone(items[index]),updateButton(index,patch){if(!items[index])return;items[index]={...items[index],...patch};lastStyled.button=index;persist();},choose,openMedia,editBlock:key=>{const d=blockEditors.get(key);if(d){window.CardBlockTitles?.enhance(d);d.showModal();}},setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
 })();

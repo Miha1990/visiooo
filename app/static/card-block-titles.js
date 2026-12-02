@@ -25,25 +25,30 @@
    if(key.startsWith('text-'))return blocks().find(block=>block.id===key)?.title||'';
    return title.dataset.titleDefault||'';
   }
-  function paint(){const titles=read();for(const title of slots()){const text=resolve(titles,title.dataset.blockTitle,fallback(title));if(title.textContent!==text)title.textContent=text;title.hidden=!text;}}
-  let dialog,select,input,active='carousel';
+  function paint(){const titles=read();for(const title of slots()){const text=resolve(titles,title.dataset.blockTitle,fallback(title));if(title.textContent!==text)title.textContent=text;title.hidden=!text;}for(const binding of bindings)if(document.activeElement!==binding.input)binding.input.value=titleValue(binding.key);}
+  const bindings=[];
   const persist=titles=>{source.value=JSON.stringify(titles);source.dispatchEvent(new Event('input',{bubbles:true}));paint();};
-  function fill(){const title=slots().find(el=>el.dataset.blockTitle===active);input.value=resolve(read(),active,title?fallback(title):'');select.value=active;}
-  function open(key){
-   if(!dialog){
-    dialog=node('dialog',{class:'builder-dialog','aria-label':'Заголовки блоков'});const head=node('div',{class:'builder-dialog-head'}),close=node('button',{type:'button',class:'builder-close'},'Готово');head.append(node('h2',{},'Заголовки блоков'),close);close.addEventListener('click',()=>dialog.close());
-    select=node('select',{'aria-label':'Блок'});const selection=node('label',{},'Блок');selection.append(select);
-    input=node('input',{type:'text',maxlength:120,'aria-label':'Заголовок блока',placeholder:'Без заголовка'});const caption=node('label',{},'Заголовок блока');caption.append(input);
-    const remove=node('button',{type:'button',class:'button secondary'},'Удалить заголовок'),restore=node('button',{type:'button',class:'text-button'},'Вернуть название из шаблона');
-    dialog.append(head,selection,caption,node('p',{class:'helptext'},'Пустое поле убирает заголовок. Содержимое блока останется.'),remove,restore);form.append(dialog);window.DialogBackdrop?.bind(dialog);
-    select.addEventListener('change',()=>{active=select.value;fill();});input.addEventListener('input',()=>{persist(update(read(),active,input.value));});
-    remove.addEventListener('click',()=>{persist(update(read(),active,''));fill();});restore.addEventListener('click',()=>{persist(reset(read(),active));fill();});
-    dialog.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target===input){event.preventDefault();dialog.close();}});
+  function titleValue(key){const title=slots().find(el=>el.dataset.blockTitle===key);return resolve(read(),key,title?fallback(title):'');}
+  function enhance(host){
+   const keys=(host.dataset.blockTitleEditor||'').split(' ').filter(valid);
+   for(const [index,key]of keys.entries()){
+    let binding=bindings.find(entry=>entry.host===host&&entry.index===index);
+    if(!binding){
+     const group=node('div',{class:'block-title-editor'}),label=node('label'),caption=node('span',{},'Заголовок блока'),input=node('input',{type:'text',maxlength:120,'aria-label':'Заголовок блока',placeholder:'Без заголовка'});
+     label.append(caption,input);const remove=node('button',{type:'button',class:'text-button'},'Удалить заголовок'),restore=node('button',{type:'button',class:'text-button'},'Вернуть название из шаблона');
+     group.append(label,remove,restore);const head=host.querySelector('.builder-dialog-head');if(head)head.after(group);else host.prepend(group);
+     binding={host,index,input,caption,key};bindings.push(binding);
+     input.addEventListener('input',()=>persist(update(read(),binding.key,input.value)));
+     input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();}});
+     remove.addEventListener('click',()=>{input.value='';persist(update(read(),binding.key,''));});
+     restore.addEventListener('click',()=>{persist(reset(read(),binding.key));input.value=titleValue(binding.key);});
+    }
+    binding.key=key;binding.input.value=titleValue(key);
+    binding.caption.textContent=keys.length>1?'Заголовок блока: '+(labels[key]||key):'Заголовок блока';binding.input.setAttribute('aria-label',binding.caption.textContent);
    }
-   const keys=[...new Set(slots().map(el=>el.dataset.blockTitle))];select.replaceChildren();for(const next of keys)select.append(node('option',{value:next},labels[next]||'Текстовый блок '+(blocks().findIndex(block=>block.id===next)+1)));
-   active=keys.includes(key)?key:keys.includes(active)?active:keys[0];if(!active)return;fill();dialog.showModal();input.focus();
   }
-  api.open=open;api.refresh=paint;api.set=(key,text)=>persist(update(read(),key,text));api.get=(key,fallback='')=>resolve(read(),key,fallback);
+  api.enhance=enhance;api.refresh=paint;api.set=(key,text)=>persist(update(read(),key,text));api.get=(key,defaultTitle)=>resolve(read(),key,defaultTitle===undefined?titleValue(key):defaultTitle);
+  editor.querySelectorAll?.('[data-block-title-editor]').forEach(enhance);
   let queued=false;form.addEventListener('input',()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;paint();});});card.addEventListener('card:layout-applied',paint);paint();
  }
  return api;
