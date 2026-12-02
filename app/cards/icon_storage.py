@@ -9,10 +9,17 @@ MAX_BYTES=512*1024
 NS='http://www.w3.org/2000/svg'
 TAGS={'svg','g','path','rect','circle','ellipse','line','polyline','polygon','defs','linearGradient','radialGradient','stop','clipPath','mask','use','title','desc'}
 ATTRS={'viewBox','width','height','x','y','x1','x2','y1','y2','cx','cy','r','rx','ry','d','points','fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-miterlimit','fill-rule','clip-rule','opacity','fill-opacity','stroke-opacity','transform','id','clip-path','mask','gradientUnits','gradientTransform','offset','stop-color','stop-opacity','maskUnits','maskContentUnits','preserveAspectRatio','vector-effect'}
+STYLE_ATTRS={'fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-miterlimit','fill-rule','clip-rule','opacity','fill-opacity','stroke-opacity','stop-color','stop-opacity','clip-path','mask','vector-effect'}
 
 
 def sanitize(raw):
-    if len(raw)>MAX_BYTES or b'<!' in raw.upper():raise ValidationError('SVG: до 512 КБ, без DTD и сущностей.')
+    if len(raw)>MAX_BYTES or b'\x00' in raw:raise ValidationError('SVG: до 512 КБ, без DTD и сущностей.')
+    # Export comments and external document declarations are not artwork.
+    # Remove them without fetching a DTD; internal subsets/entities stay forbidden.
+    raw=raw.removeprefix(b'\xef\xbb\xbf')
+    raw=re.sub(br'<!--.*?-->',b'',raw,flags=re.S)
+    raw=re.sub(br'''<!DOCTYPE\s+svg\s+(?:PUBLIC\s+["'][^"'<>\[\]]+["']\s+|SYSTEM\s+)["'][^"'<>\[\]]+["']\s*>''',b'',raw,flags=re.I)
+    if b'<!' in raw.upper():raise ValidationError('SVG: до 512 КБ, без DTD и сущностей.')
     raw=re.sub(br'^\s*<\?xml[^?]*\?>',b'',raw)
     try:root=ET.fromstring(raw)
     except (ET.ParseError,ValueError):raise ValidationError('Не удалось прочитать SVG.') from None
@@ -26,6 +33,12 @@ def sanitize(raw):
         for child in list(node):
             if child.tag.removeprefix('{'+NS+'}') not in TAGS:node.remove(child)
             else:clean(child)
+        # Convert only supported presentation properties, then validate them like
+        # regular attributes. Scripts, URLs and arbitrary CSS are never retained.
+        for declaration in node.get('style','').split(';'):
+            key,separator,value=declaration.partition(':')
+            if separator and key.strip().lower() in STYLE_ATTRS:
+                node.set(key.strip().lower(),re.sub(r'\s*!important\s*$','',value.strip(),flags=re.I))
         for key,value in list(node.attrib.items()):
             if key in ('href','{http://www.w3.org/1999/xlink}href'):
                 if not re.fullmatch(r'#[A-Za-z_][A-Za-z0-9_-]{0,80}',value):del node.attrib[key]
@@ -56,7 +69,7 @@ def normalize(upload):
     if upload.size>MAX_BYTES:raise ValidationError('Размер иконки — не больше 512 КБ.')
     raw=upload.read(MAX_BYTES+1)
     if len(raw)>MAX_BYTES:raise ValidationError('Размер иконки — не больше 512 КБ.')
-    if raw.lstrip().startswith((b'<svg',b'<?xml')):
+    if raw.removeprefix(b'\xef\xbb\xbf').lstrip().startswith(b'<'):
         data,mono=sanitize(raw);return data,'image/svg+xml',mono
     try:
         with warnings.catch_warnings():

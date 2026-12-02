@@ -54,6 +54,30 @@ class IconInputTests(SimpleTestCase):
         self.assertFalse(sanitize(b'<svg><path stroke="red" d="M0 0h10v10z"/></svg>')[1])
         self.assertFalse(sanitize(b'<svg><path fill="red" d="M0 0h10v10z"/><path fill="blue" d="M2 2h5v5z"/></svg>')[1])
 
+    def test_svg_export_headers_and_bom_are_accepted_by_content(self):
+        headers=[b'\xef\xbb\xbf', b'<!-- Exported by a vector editor -->\n',
+                 b'<?xml version="1.0" encoding="UTF-8"?>\n<!-- Logo -->\n',
+                 b'<?xml version="1.0"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">']
+        for header in headers:
+            with self.subTest(header=header):
+                data,mime,mono=normalize(SimpleUploadedFile('logo.svg',header+SVG,content_type='application/octet-stream'))
+                self.assertEqual(mime,'image/svg+xml');self.assertTrue(mono)
+                self.assertIn(b'<path',data);self.assertNotIn(b'<!',data)
+        data,mime,_=normalize(SimpleUploadedFile('logo.svg',b'<s:svg xmlns:s="http://www.w3.org/2000/svg"><s:path d="M0 0h24v24z"/></s:svg>'))
+        self.assertEqual(mime,'image/svg+xml');self.assertIn(b'<path',data)
+
+    def test_svg_inline_export_styles_keep_paint_and_drop_active_content(self):
+        data,mono=sanitize(b'<svg viewBox="0 0 24 24"><path d="M0 0h24v24z" style="fill:none;stroke:#123456;stroke-width:2;stroke-linecap:round!important;filter:url(https://evil.test/x)"/></svg>')
+        for attribute in (b'fill="none"',b'stroke="#123456"',b'stroke-width="2"',b'stroke-linecap="round"'):
+            self.assertIn(attribute,data)
+        self.assertTrue(mono)
+        for value in (b'style=',b'filter=',b'evil.test'):
+            self.assertNotIn(value,data)
+        for raw in (b'<!DOCTYPE svg SYSTEM "file:///x" [<!ENTITY x "expanded">]>'+SVG,
+                    b'<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]>'+SVG,
+                    b'<!ENTITY x "expanded">'+SVG):
+            with self.assertRaises(ValidationError):sanitize(raw)
+
     def test_actual_file_type_raster_alpha_and_limits(self):
         out=BytesIO();Image.new('RGBA',(32,32),(255,0,0,80)).save(out,'PNG')
         data,mime,mono=normalize(SimpleUploadedFile('fake.svg',out.getvalue(),content_type='image/svg+xml'))
@@ -112,6 +136,24 @@ class ButtonIconTests(TestCase):
         self.assertContains(Client().get(f'/c/{self.card.public_id}'),public)
         self.card.status='draft';self.card.save(update_fields=['status'])
         self.assertEqual(Client().get(public).status_code,404)
+
+    def test_exported_svg_upload_preview_save_and_publication(self):
+        exported=(b'\xef\xbb\xbf<?xml version="1.0" encoding="UTF-8"?>\n<!-- Exported logo -->\n'
+                  b'<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">'
+                  b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+                  b'<path d="M4 4L60 60" style="fill:none;stroke:#2457db;stroke-width:4"/></svg>')
+        response=self.client.post(f'/app/cards/{self.card.pk}/icons/upload',{'file':SimpleUploadedFile('logo.svg',exported,content_type='image/svg+xml')})
+        self.assertEqual(response.status_code,201,response.content)
+        meta=response.json();preview=self.client.get(meta['url'])
+        self.assertEqual(preview['Content-Type'],'image/svg+xml')
+        clean=b''.join(preview.streaming_content)
+        self.assertIn(b'stroke="#2457db"',clean);self.assertNotIn(b'<!',clean)
+        self.save_buttons([self.button(source='custom',customAssetId=meta['id'],colorMode='brand')])
+        publish_card(self.user,self.card.pk,self.card.draft_version)
+        public=f'/c/{self.card.public_id}/icon-assets/{meta["id"]}'
+        response=Client().get(public);self.assertEqual(response.status_code,200)
+        self.assertEqual(b''.join(response.streaming_content),clean)
+        self.assertContains(Client().get(f'/c/{self.card.public_id}'),public)
 
     def test_other_workspace_cannot_read_upload_or_reference_asset(self):
         meta=self.client.post(f'/app/cards/{self.card.pk}/icons/upload',{'file':SimpleUploadedFile('safe.svg',SVG)}).json()
