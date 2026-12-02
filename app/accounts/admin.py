@@ -3,6 +3,21 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserCreationForm, UserChangeForm
 from .models import User, LegalAcceptance, AnalyticsConsent
 from config.admin_localization import RussianPermissionLabelsMixin
+from workspaces.models import Workspace
+
+
+class AccountOptionsInline(admin.StackedInline):
+    model = Workspace
+    fk_name = 'owner'
+    verbose_name = 'Дополнительные опции аккаунта'
+    verbose_name_plural = 'Дополнительные опции аккаунта'
+    fields = ('name', 'chat_enabled', 'chat_access_until')
+    readonly_fields = ('name',)
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 class AccountCreationForm(UserCreationForm):
@@ -19,6 +34,7 @@ class AccountChangeForm(UserChangeForm):
 
 @admin.register(User)
 class AccountAdmin(RussianPermissionLabelsMixin, UserAdmin):
+    inlines = (AccountOptionsInline,)
     add_form = AccountCreationForm
     form = AccountChangeForm
     ordering = ('email',)

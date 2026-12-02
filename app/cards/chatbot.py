@@ -39,10 +39,10 @@ class AnswerCleaner(HTMLParser):
     styles = {'text-align': {'left','right','center','justify'}, 'font-weight': {'bold','700','400','normal'},
               'font-style': {'normal','italic'}, 'text-decoration': {'underline','line-through'}}
 
-    def __init__(self, card=None):
+    def __init__(self, workspace=None):
         super().__init__(convert_charrefs=True)
         self.output, self.text, self.stack = [], [], []
-        self.images, self.skip, self.card = 0, 0, card
+        self.images, self.skip, self.workspace = 0, 0, workspace
 
     def handle_starttag(self, tag, attrs):
         if tag in ('script','style','iframe','object','svg','math','template'):
@@ -61,10 +61,10 @@ class AnswerCleaner(HTMLParser):
             match = re.fullmatch(r'/chat-images/([a-f0-9-]{36})\.webp', src)
             if not match:
                 return
-            if self.card:
+            if self.workspace:
                 from .models import CardChatImage
-                if not CardChatImage.objects.filter(pk=match[1], card=self.card).exists():
-                    raise ValidationError('Изображение ответа недоступно в этой визитке.')
+                if not CardChatImage.objects.filter(pk=match[1], workspace=self.workspace).exists():
+                    raise ValidationError('Изображение ответа недоступно в этом аккаунте.')
             safe = {'src':src, 'alt':attrs.get('alt','')[:240], 'loading':'lazy'}
             self.images += 1
         style = []
@@ -102,7 +102,7 @@ class AnswerCleaner(HTMLParser):
             self.text.append(data)
 
 
-def sanitize_answer(value, card=None):
+def sanitize_answer(value, workspace=None):
     if not isinstance(value, str) or not value.strip():
         raise ValidationError('Добавьте ответ: текст, картинку или кнопку.')
     if not value.startswith(RICH_PREFIX):
@@ -111,7 +111,7 @@ def sanitize_answer(value, card=None):
         return value.strip()
     if len(value) > 30000:
         raise ValidationError('Ответ слишком большой. Сократите форматирование.')
-    cleaner = AnswerCleaner(card)
+    cleaner = AnswerCleaner(workspace)
     cleaner.feed(value[len(RICH_PREFIX):])
     cleaner.close()
     if len(''.join(cleaner.text)) > 4000 or cleaner.images > 10:
@@ -121,7 +121,7 @@ def sanitize_answer(value, card=None):
     return RICH_PREFIX + ''.join(cleaner.output) + ''.join(f'</{tag}>' for tag in reversed(cleaner.stack))
 
 
-def validate_chatbot(raw, card=None):
+def validate_chatbot(raw, workspace=None):
     if not isinstance(raw, dict) or type(raw.get('enabled')) is not bool:
         raise ValidationError('Проверьте настройки чат-бота.')
     result = {'enabled':raw['enabled']}
@@ -150,7 +150,7 @@ def validate_chatbot(raw, card=None):
         if not isinstance(key,str) or not re.fullmatch(r'[\w-]{1,80}',key) or key in ids:
             key = str(uuid.uuid4())
         ids.add(key)
-        result['rules'].append({'id':key,'triggers':triggers,'answer':sanitize_answer(rule.get('answer'),card),
+        result['rules'].append({'id':key,'triggers':triggers,'answer':sanitize_answer(rule.get('answer'),workspace),
                                 'enabled':rule.get('enabled') is not False})
     return result
 

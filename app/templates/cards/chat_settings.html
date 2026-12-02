@@ -1,9 +1,10 @@
 {% extends 'base.html' %}{% load static %}
 {% block title %}Настройки чата — Визитка{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'card-chat.css' %}"><script src="{% static 'card-chat-common.js' %}" defer></script><script src="{% static 'card-chat-settings.js' %}" defer></script>{% endblock %}
-{% block content %}<section class="shell vchat-settings" data-chat-settings="{% url 'card_chat_save' card.pk %}" data-preview-url="{% url 'card_chat_preview' card.pk %}" data-upload-url="{% url 'card_chat_image_upload' card.pk %}" data-version="{{ chat_version }}">
-<p><a href="{% url 'edit' card.pk %}">← Редактор визитки</a> · <a href="{% url 'card_chat_inbox' card.pk %}">Диалоги визитки</a></p>
-<h1>Чат визитки</h1><p>Помощник отвечает на кодовые слова. Неизвестный вопрос передаётся вам в диалоги. После вашего ответа помощник молчит до завершения переписки.</p>
+{% block content %}<section class="shell vchat-settings" data-chat-settings="{% url 'card_chat_save' %}" data-preview-url="{% url 'card_chat_preview' %}" data-upload-url="{% url 'card_chat_image_upload' %}" data-version="{{ chat_version }}">
+<p><a href="{% url 'dashboard' %}">← Мой аккаунт</a> · <a href="{% url 'card_chat_inbox' %}">Диалоги</a></p>
+<h1>Чат аккаунта</h1><p>Общие настройки для всех ваших визиток. Помощник отвечает на кодовые слова. Неизвестный вопрос передаётся вам в диалоги. После вашего ответа помощник молчит до завершения переписки.</p>
+{% if legacy_chat_configs %}<details class="panel"><summary>Настройки до объединения чатов</summary><p>Настройки прежних визиток объединены. При совпадении кодовых слов оставлен ответ из основного набора. Все исходные наборы сохранены в резервной копии.</p><button type="button" class="button secondary" data-chat-export-legacy>Скачать исходные настройки</button></details>{{ legacy_chat_configs|json_script:'chat-legacy-configs' }}{% endif %}
 <form data-chat-settings-form class="stack">{% csrf_token %}
 <label class="vchat-check"><input type="checkbox" data-bot-enabled> Показывать чат на опубликованной визитке</label>
 <label>Имя помощника<input data-bot-title maxlength="60" required></label>

@@ -1,4 +1,4 @@
-"""Optional card chat. Access is granted separately from card/template content."""
+"""Account chat, shared by every card in the owner's workspace."""
 import uuid
 from django.db import models
 
@@ -11,14 +11,16 @@ def default_chatbot():
 
 
 class CardChatSettings(models.Model):
-    card = models.OneToOneField('cards.Card', on_delete=models.CASCADE, related_name='chat_settings')
+    workspace = models.OneToOneField('workspaces.Workspace', on_delete=models.CASCADE, related_name='chat_settings')
     config = models.JSONField(default=default_chatbot)
     version = models.PositiveIntegerField(default=1)
+    legacy_configs = models.JSONField(default=list, blank=True)
 
 
 class CardChatThread(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    card = models.ForeignKey('cards.Card', on_delete=models.CASCADE, related_name='chat_threads')
+    workspace = models.ForeignKey('workspaces.Workspace', on_delete=models.CASCADE, related_name='chat_threads')
+    card = models.ForeignKey('cards.Card', on_delete=models.SET_NULL, null=True, blank=True, related_name='chat_threads')
     visitor_hash = models.CharField(max_length=64)
     visitor_name = models.CharField(max_length=80, blank=True)
     status = models.CharField(max_length=8, default='BOT', choices=[
@@ -31,8 +33,8 @@ class CardChatThread(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['card', 'visitor_hash'], name='unique_card_chat_visitor')]
-        indexes = [models.Index(fields=['card', 'status', '-updated_at'], name='chat_card_status_idx')]
+        constraints = [models.UniqueConstraint(fields=['workspace', 'visitor_hash'], name='unique_account_chat_visitor')]
+        indexes = [models.Index(fields=['workspace', 'status', '-updated_at'], name='chat_account_status_idx')]
 
 
 class CardChatMessage(models.Model):
@@ -52,7 +54,7 @@ class CardChatMessage(models.Model):
 
 class CardChatImage(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    card = models.ForeignKey('cards.Card', on_delete=models.CASCADE, related_name='chat_images')
+    workspace = models.ForeignKey('workspaces.Workspace', on_delete=models.CASCADE, related_name='chat_images')
     image = models.BinaryField()
     bytes = models.PositiveIntegerField()
     created_at = models.DateTimeField(auto_now_add=True)

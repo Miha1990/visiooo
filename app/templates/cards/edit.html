@@ -16,7 +16,7 @@
   </div>
   <p><a class="button small" href="{% url 'template_catalog' card.pk %}">Выбрать шаблон из каталога</a></p>
   {% include 'cards/template_categories.html' %}
-  {% if card.chat_enabled and not template_mode %}<p class="builder-chat-controls" data-card-chat-controls><a class="button small" href="{% url 'card_chat_settings' card.pk %}">Настроить чат</a> <a class="button small secondary" href="{% url 'card_chat_inbox' card.pk %}">Диалоги визитки</a></p>{% endif %}
+  {% if card.workspace.chat_available and not template_mode %}<p class="builder-chat-controls" data-card-chat-controls><a class="button small" href="{% url 'card_chat_settings' %}">Чат аккаунта</a> <a class="button small secondary" href="{% url 'card_chat_inbox' %}">Диалоги</a></p>{% endif %}
 {% if not template_mode and user.is_staff and perms.cards.add_cardtemplate and perms.cards.change_cardtemplate %}<form method="post" action="{% url 'template_from_card' card.pk %}">{% csrf_token %}<p><button class="text-button">Сохранить оформление как шаблон</button></p><p class="micro muted">Сначала сохраните черновик. Личные фотографии и контакты не копируются.</p></form>{% endif %}
 <div class="editor-grid">
     <div class="editor-form-column">

@@ -96,6 +96,12 @@
     C.rich(preview,rule.answer); list.append(section); updateOrder();
   }
   initial.rules.forEach(add); dirty = false;
+  root.querySelector('[data-chat-export-legacy]')?.addEventListener('click',() => {
+    const data = document.getElementById('chat-legacy-configs').textContent;
+    const url = URL.createObjectURL(new Blob([data],{type:'application/json;charset=utf-8'}));
+    const link = C.node('a'); link.href = url; link.download = 'chat-original-settings.json';
+    document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url),1000);
+  });
   root.querySelector('[data-add-chat-rule]').addEventListener('click',() => { add(); dirty = true; list.lastElementChild?.querySelector('input[data-rule-triggers]').focus(); });
   form.addEventListener('input',() => { dirty = true; });
   form.addEventListener('submit',async event => {

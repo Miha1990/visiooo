@@ -1,4 +1,4 @@
-"""Card-scoped chat endpoints; the admin grant is checked on every request."""
+"""Account chat endpoints; the separate add-on entitlement is checked on every request."""
 import json
 import secrets
 import uuid
@@ -11,7 +11,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Sum, F
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.crypto import salted_hmac
 from django.views.decorators.cache import never_cache
@@ -21,7 +21,8 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from .chatbot import chatbot_reply, message_text, validate_chatbot
 from .chat_models import default_chatbot
 from .models import Card, CardChatSettings, CardChatThread, CardChatMessage, CardChatImage
-from .services import own_card, public_card, Conflict
+from .services import own_card, public_card, workspace_for, Conflict
+from workspaces.models import Workspace
 
 COOKIE = 'visiooo_chat_visitor'
 
@@ -50,22 +51,29 @@ def payload(request):
     return data
 
 
-def owned(request, pk):
-    card = own_card(request.user, pk, allow_template=False)
-    if not card.chat_enabled:
+def owned(request):
+    workspace = workspace_for(request.user)
+    if not workspace.chat_available:
         raise Http404
-    return card
+    return workspace
+
+
+def locked_workspace(workspace):
+    workspace = get_object_or_404(Workspace.objects.select_for_update(),pk=workspace.pk)
+    if not workspace.chat_available:
+        raise Http404
+    return workspace
 
 
 def available(request, public_id):
     card = public_card(public_id, workspace=getattr(request, 'domain_workspace', None), load_content=False)
-    if not card.chat_enabled:
+    if not card.workspace.chat_available:
         raise Http404
     return card
 
 
-def bot_for(card):
-    record = CardChatSettings.objects.filter(card=card).first()
+def bot_for(workspace):
+    record = CardChatSettings.objects.filter(workspace=workspace).first()
     return record.config if record else default_chatbot()
 
 
@@ -83,14 +91,14 @@ def visitor_response(request, data, token):
     return response
 
 
-def throttle(request, card):
+def throttle(request, workspace):
     from config.middleware import cache_unavailable
     from redis.exceptions import RedisError
     # REMOTE_ADDR is the local proxy in production; X-Real-IP is overwritten by nginx.
     remote = request.META.get('HTTP_X_REAL_IP' if settings.TRUST_PROXY else 'REMOTE_ADDR', '')
     identity = salted_hmac('chat-rate', remote).hexdigest()
     try:
-        for key, limit in [(f'chat-ip:{identity}',90), (f'chat-send:{card.pk}:{identity}',30)]:
+        for key, limit in [(f'chat-ip:{identity}',90), (f'chat-send:{workspace.pk}:{identity}',30)]:
             cache.add(key, 0, 60)
             try:
                 count = cache.incr(key)
@@ -143,22 +151,22 @@ def thread_data(thread, *, owner=False, before=None):
 @login_required
 @never_cache
 @require_GET
-def settings_page(request, pk):
-    card = owned(request, pk)
-    record, _ = CardChatSettings.objects.get_or_create(card=card)
-    return render(request,'cards/chat_settings.html',{'card':card,'chat_config':record.config,'chat_version':record.version})
+def settings_page(request):
+    workspace = owned(request)
+    record, _ = CardChatSettings.objects.get_or_create(workspace=workspace)
+    return render(request,'cards/chat_settings.html',{'workspace':workspace,'chat_config':record.config,'chat_version':record.version,'legacy_chat_configs':record.legacy_configs})
 
 
 @login_required
 @require_POST
 @api
-def settings_save(request, pk):
-    card = owned(request, pk)
+def settings_save(request):
+    workspace = owned(request)
     data = payload(request)
-    config = validate_chatbot(data.get('config'),card)
+    config = validate_chatbot(data.get('config'),workspace)
     with transaction.atomic():
-        get_object_or_404(Card.objects.select_for_update(),pk=card.pk,chat_enabled=True)
-        record, _ = CardChatSettings.objects.get_or_create(card=card)
+        locked_workspace(workspace)
+        record, _ = CardChatSettings.objects.get_or_create(workspace=workspace)
         if record.version != number(data,'version'):
             raise Conflict('Настройки изменились в другой вкладке. Обновите страницу.')
         record.config, record.version = config, record.version+1
@@ -169,10 +177,10 @@ def settings_save(request, pk):
 @login_required
 @require_POST
 @api
-def preview(request, pk):
-    card = owned(request, pk)
+def preview(request):
+    workspace = owned(request)
     data = payload(request)
-    return JsonResponse(chatbot_reply(validate_chatbot(data.get('config'),card),data.get('message')))
+    return JsonResponse(chatbot_reply(validate_chatbot(data.get('config'),workspace),data.get('message')))
 
 
 @require_http_methods(['GET','POST'])
@@ -180,12 +188,13 @@ def preview(request, pk):
 @api
 def public_chat(request, public_id):
     card = available(request,public_id)
-    bot = bot_for(card)
+    workspace = card.workspace
+    bot = bot_for(workspace)
     if not bot['enabled']:
         raise Http404
     token, identity = visitor(request)
     if request.method == 'GET':
-        thread = CardChatThread.objects.filter(card=card,visitor_hash=identity).first()
+        thread = CardChatThread.objects.filter(workspace=workspace,visitor_hash=identity).first()
         before = request.GET.get('before')
         if before is not None and (len(before) > 10 or not before.isdecimal() or not 0 < int(before) < 2**31):
             raise ValidationError('Проверьте номер сообщения.')
@@ -193,7 +202,7 @@ def public_chat(request, public_id):
     else:
         if request.COOKIES.get(COOKIE) != token:
             raise ValidationError('Разрешите cookie и откройте чат ещё раз.')
-        limited = throttle(request,card)
+        limited = throttle(request,workspace)
         if limited is not None:
             return limited
         body = payload(request)
@@ -202,16 +211,18 @@ def public_chat(request, public_id):
         if not isinstance(name,str) or len(name) > 80:
             raise ValidationError('Имя — до 80 символов.')
         with transaction.atomic():
-            # Serializes first-thread creation as well as messages for this card.
-            get_object_or_404(Card.objects.select_for_update(),pk=card.pk,chat_enabled=True)
-            bot = bot_for(card)
+            # Serialize thread creation and sends across every card of the account.
+            locked_workspace(workspace)
+            available(request,public_id)
+            bot = bot_for(workspace)
             if not bot['enabled']:
                 raise Http404
-            thread, _ = CardChatThread.objects.get_or_create(card=card,visitor_hash=identity)
+            thread, _ = CardChatThread.objects.get_or_create(workspace=workspace,visitor_hash=identity,defaults={'card':card})
             duplicate = thread.messages.filter(role='VISITOR',request_id=key).first()
             if duplicate and duplicate.text != text:
                 raise Conflict('Этот идентификатор отправки уже использован для другого сообщения.')
             if not duplicate:
+                thread.card = card
                 if name.strip():
                     thread.visitor_name = name.strip()
                 append(thread,'VISITOR',text,key)
@@ -230,13 +241,14 @@ def public_chat(request, public_id):
 @api
 def public_read(request, public_id):
     card = available(request,public_id)
-    if not bot_for(card)['enabled']:
+    workspace = card.workspace
+    if not bot_for(workspace)['enabled']:
         raise Http404
     _, identity = visitor(request)
     data = payload(request)
     seq = number(data,'seq')
     with transaction.atomic():
-        thread = CardChatThread.objects.select_for_update().filter(card=card,visitor_hash=identity).first()
+        thread = CardChatThread.objects.select_for_update().filter(workspace=workspace,visitor_hash=identity).first()
         if thread:
             thread.visitor_read = max(thread.visitor_read,min(seq,thread.last_seq))
             thread.save(update_fields=['visitor_read'])
@@ -246,16 +258,16 @@ def public_read(request, public_id):
 @login_required
 @never_cache
 @require_GET
-def inbox(request, pk):
-    return render(request,'cards/chat_inbox.html',{'card':owned(request,pk)})
+def inbox(request):
+    return render(request,'cards/chat_inbox.html',{'workspace':owned(request)})
 
 
 @login_required
 @require_GET
 @api
-def conversations(request, pk):
-    card = owned(request,pk)
-    threads = CardChatThread.objects.filter(card=card,escalated=True).order_by('-updated_at')
+def conversations(request):
+    workspace = owned(request)
+    threads = CardChatThread.objects.filter(workspace=workspace,escalated=True).order_by('-updated_at')
     status = request.GET.get('status')
     if status in ('WAITING','ACTIVE','CLOSED'):
         threads = threads.filter(status=status)
@@ -270,15 +282,15 @@ def conversations(request, pk):
                                     'unreadCount':t.unread,'preview':(t.last_text or '')[:160],
                                     'at':t.updated_at.isoformat()} for t in page],
                          'page':page.number,'pages':page.paginator.num_pages,
-                         'waiting':CardChatThread.objects.filter(card=card,status='WAITING').count()})
+                         'waiting':CardChatThread.objects.filter(workspace=workspace,status='WAITING').count()})
 
 
 @login_required
 @require_http_methods(['GET','POST'])
 @api
-def conversation(request, pk, thread_id):
-    card = owned(request,pk)
-    thread = get_object_or_404(CardChatThread,card=card,pk=thread_id,escalated=True)
+def conversation(request, thread_id):
+    workspace = owned(request)
+    thread = get_object_or_404(CardChatThread,workspace=workspace,pk=thread_id,escalated=True)
     if request.method == 'GET':
         before = request.GET.get('before')
         if before is not None and (len(before) > 10 or not before.isdecimal() or not 0 < int(before) < 2**31):
@@ -286,7 +298,7 @@ def conversation(request, pk, thread_id):
         return JsonResponse(thread_data(thread,owner=True,before=int(before) if before else None))
     body = payload(request)
     with transaction.atomic():
-        get_object_or_404(Card.objects.select_for_update(),pk=card.pk,chat_enabled=True)
+        locked_workspace(workspace)
         thread = CardChatThread.objects.select_for_update().get(pk=thread.pk)
         operation = body.get('operation')
         if operation == 'reply':
@@ -316,8 +328,8 @@ def conversation(request, pk, thread_id):
 @login_required
 @require_POST
 @api
-def upload_image(request, pk):
-    card = owned(request,pk)
+def upload_image(request):
+    workspace = owned(request)
     upload = request.FILES.get('file')
     if not upload:
         raise ValidationError('Выберите JPEG, PNG или WebP.')
@@ -330,29 +342,48 @@ def upload_image(request, pk):
         image.save(output,'WEBP',quality=85)
     data = output.getvalue()
     with transaction.atomic():
-        # Images are bounded per card and retained for historical bot answers.
-        get_object_or_404(Card.objects.select_for_update(),pk=card.pk,chat_enabled=True)
-        images = CardChatImage.objects.filter(card=card)
+        # Images are bounded per account and retained for historical bot answers.
+        locked_workspace(workspace)
+        images = CardChatImage.objects.filter(workspace=workspace)
         used = images.aggregate(total=Sum('bytes'))['total'] or 0
         if images.count() >= 300 or used + len(data) > 20*1024*1024:
             raise ValidationError('Достигнут лимит изображений чата: 300 файлов или 20 МБ.')
-        image = CardChatImage.objects.create(card=card,image=data,bytes=len(data))
+        image = CardChatImage.objects.create(workspace=workspace,image=data,bytes=len(data))
     return JsonResponse({'url':f'/chat-images/{image.pk}.webp'},status=201)
 
 
 @require_GET
 @never_cache
 def image(request, image_id):
-    image = get_object_or_404(CardChatImage.objects.select_related('card'),pk=image_id,card__chat_enabled=True)
-    binding = getattr(request,'domain_workspace',None)
-    if binding and image.card.workspace_id != binding.pk:
+    image = get_object_or_404(CardChatImage.objects.select_related('workspace__owner'),pk=image_id)
+    workspace = image.workspace
+    if not workspace.chat_available:
         raise Http404
-    owner = request.user.is_authenticated and image.card.workspace.owner_id == request.user.pk
+    binding = getattr(request,'domain_workspace',None)
+    if binding and workspace.pk != binding.pk:
+        raise Http404
+    owner = request.user.is_authenticated and workspace.owner_id == request.user.pk
     if not owner:
-        available(request,image.card.public_id)
-        if not bot_for(image.card)['enabled']:
+        card_id = Card.objects.filter(workspace=workspace,status='published',blocked=False,
+            template__isnull=True,published_revision__isnull=False).values_list('public_id',flat=True).first()
+        if not card_id:
+            raise Http404
+        available(request,card_id)
+        if not bot_for(workspace)['enabled']:
             raise Http404
     response = FileResponse(BytesIO(bytes(image.image)),content_type='image/webp')
     response['X-Content-Type-Options'] = 'nosniff'
     response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
+
+
+@login_required
+@never_cache
+@require_http_methods(['GET','POST'])
+def legacy(request, pk, destination, thread_id=None):
+    from django.urls import reverse
+    own_card(request.user,pk,allow_template=False)
+    owned(request)
+    response = HttpResponse(status=307 if request.method == 'POST' else 302)
+    response['Location'] = reverse(destination,kwargs={'thread_id':thread_id} if thread_id else None)
     return response

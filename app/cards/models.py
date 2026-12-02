@@ -66,8 +66,6 @@ class TemplatePhoto(models.Model):
 
 
 class Card(models.Model):
-    chat_enabled = models.BooleanField('Подключён чат визитки', default=False,
-                                      help_text='Дополнительная опция. Только после подключения клиенту доступны настройки и диалоги.')
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False, verbose_name='Идентификатор')
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, verbose_name='Личный кабинет')
     template = models.OneToOneField(CardTemplate, null=True, blank=True, on_delete=models.CASCADE,

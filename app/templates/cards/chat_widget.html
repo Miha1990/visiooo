@@ -1,5 +1,5 @@
 {% load static %}
-{% if card.chat_enabled %}
+{% if card.workspace.chat_available %}
 <link rel="stylesheet" href="{% static 'card-chat.css' %}">
 <section class="vchat-widget" data-public-chat="{% url 'card_chat_public' card.public_id %}" hidden aria-label="Чат визитки">
   <button class="vchat-heading" type="button" aria-expanded="true" aria-controls="vchat-panel"><span class="vchat-avatar" aria-hidden="true">✉</span><span><b data-chat-title>Помощник</b><small data-chat-subtitle>Напишите свой вопрос</small></span><span data-chat-unread hidden></span><span data-chat-toggle aria-hidden="true">−</span></button>

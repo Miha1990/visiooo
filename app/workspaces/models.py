@@ -1,12 +1,21 @@
 import uuid
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Workspace(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name='Владелец')
     name = models.CharField(max_length=160, default='Мои визитки', verbose_name='Название')
+    chat_enabled = models.BooleanField('Подключён чат аккаунта', default=False,
+        help_text='Отдельная дополнительная опция для всех визиток аккаунта. Пока подключается администратором для тестирования.')
+    chat_access_until = models.DateTimeField('Чат доступен до', null=True, blank=True,
+        help_text='Пусто — тестовый доступ без срока. Позже срок может продлеваться отдельной оплатой чата.')
+
+    @property
+    def chat_available(self):
+        return self.chat_enabled and (self.chat_access_until is None or self.chat_access_until > timezone.now())
 
     def __str__(self):
         return self.name

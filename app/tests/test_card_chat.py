@@ -75,14 +75,14 @@ class CardChatTests(TestCase):
         self.card = create_card(self.owner)
         publish_card(self.owner,self.card.pk,self.card.draft_version)
         self.client.force_login(self.owner)
-        self.base = f'/app/cards/{self.card.pk}'
+        self.base = '/app'
         self.public = f'/c/{self.card.public_id}/chat'
         self.visitor = Client(enforce_csrf_checks=True)
 
     def enable(self):
-        self.card.chat_enabled = True
-        self.card.save(update_fields=['chat_enabled'])
-        return CardChatSettings.objects.create(card=self.card,config=configured_bot())
+        self.workspace.chat_enabled = True
+        self.workspace.save(update_fields=['chat_enabled'])
+        return CardChatSettings.objects.create(workspace=self.workspace,config=configured_bot())
 
     def post(self,url,data,client=None):
         client = client or self.client
@@ -99,7 +99,7 @@ class CardChatTests(TestCase):
         for url in [self.base+'/chat',self.base+'/chats',self.base+'/chats/data',self.public]:
             self.assertEqual(self.client.get(url).status_code,404)
         self.assertEqual(self.post(self.base+'/chat/save',{'config':configured_bot(),'version':1}).status_code,404)
-        for url in ['/app/cards',self.base+'/edit',f'/c/{self.card.public_id}']:
+        for url in ['/app/cards',f'/app/cards/{self.card.pk}/edit',f'/c/{self.card.public_id}']:
             self.assertNotContains(self.client.get(url),'data-chat-')
         self.assertFalse(CardChatSettings.objects.exists())
         self.assertFalse(CardChatThread.objects.exists())
@@ -109,12 +109,16 @@ class CardChatTests(TestCase):
         self.assertNotContains(self.visitor.get(public),'data-public-chat')
         admin = User.objects.create_superuser('chat-admin@example.test','password')
         client = Client(); client.force_login(admin)
-        response = client.post(f'/admin/cards/card/{self.card.pk}/change/',{'chat_enabled':'on','_save':'Сохранить'})
+        response = client.post(f'/admin/workspaces/workspace/{self.workspace.pk}/change/',
+                               {'name':self.workspace.name,'chat_enabled':'on','chat_access_until_0':'',
+                                'chat_access_until_1':'','_save':'Сохранить'})
         self.assertEqual(response.status_code,302)
-        self.card.refresh_from_db(); self.assertTrue(self.card.chat_enabled)
+        self.workspace.refresh_from_db(); self.assertTrue(self.workspace.chat_enabled)
+        self.assertContains(client.get(f'/admin/accounts/user/{self.owner.pk}/change/'),'Подключён чат аккаунта')
+        self.assertNotContains(client.get(f'/admin/cards/card/{self.card.pk}/change/'),'name="chat_enabled"')
         self.assertContains(self.visitor.get(public),'data-public-chat')
-        self.assertContains(self.client.get('/app/cards'),'Диалоги визитки')
-        Card.objects.filter(pk=self.card.pk).update(chat_enabled=False)
+        self.assertContains(self.client.get('/app/cards'),'Диалоги аккаунта')
+        Workspace.objects.filter(pk=self.workspace.pk).update(chat_enabled=False)
         self.assertNotContains(self.visitor.get(public),'data-public-chat')
         self.assertEqual(self.visitor.get(self.public).status_code,404)
 
@@ -124,7 +128,7 @@ class CardChatTests(TestCase):
         bot = configured_bot(); bot['rules'][0]['answer'] = 'Новый ответ'
         preview = self.post(self.base+'/chat/preview',{'config':bot,'message':'ДОСТАВКА!'})
         self.assertEqual(preview.json(),{'answer':'Новый ответ','matched':True})
-        self.assertNotEqual(CardChatSettings.objects.get(card=self.card).config['rules'][0]['answer'],'Новый ответ')
+        self.assertNotEqual(CardChatSettings.objects.get(workspace=self.workspace).config['rules'][0]['answer'],'Новый ответ')
         saved = self.post(self.base+'/chat/save',{'config':bot,'version':1})
         self.assertEqual(saved.json()['version'],2)
         self.assertEqual(self.post(self.base+'/chat/save',{'config':bot,'version':1}).status_code,409)
@@ -191,11 +195,11 @@ class CardChatTests(TestCase):
 
     def test_unpublished_blocked_and_expired_cards_have_no_public_chat(self):
         self.enable(); self.send('Вопрос')
-        for changes in [{'blocked':True},{'status':'draft'},{'chat_enabled':False}]:
+        for changes in [{'blocked':True},{'status':'draft'}]:
             Card.objects.filter(pk=self.card.pk).update(**changes)
             self.assertEqual(self.visitor.get(self.public).status_code,404)
             self.assertEqual(self.send().status_code,404)
-            Card.objects.filter(pk=self.card.pk).update(blocked=False,status='published',chat_enabled=True)
+            Card.objects.filter(pk=self.card.pk).update(blocked=False,status='published')
         self.sub.paid_until = timezone.now()-timedelta(days=1); self.sub.save()
         self.assertEqual(self.visitor.get(self.public).status_code,404)
 
@@ -205,6 +209,66 @@ class CardChatTests(TestCase):
         self.assertEqual(self.visitor.get(self.public).status_code,404)
         self.assertEqual(self.client.get(self.base+'/chats/data').json()['waiting'],1)
         self.assertTrue(CardChatThread.objects.exists())
+
+    def test_account_settings_and_conversation_are_shared_between_cards(self):
+        record = self.enable()
+        other_card = create_card(self.owner)
+        publish_card(self.owner,other_card.pk,other_card.draft_version)
+        other_chat = f'/c/{other_card.public_id}/chat'
+        data = self.send('Подскажите размер').json()
+        same = self.visitor.get(other_chat).json()
+        self.assertEqual(same['id'],data['id'])
+        self.assertEqual(same['messages'],data['messages'])
+        # A retry from another card is still the same account-wide request.
+        key = str(uuid.uuid4())
+        body = {'message':'доставка','requestId':key}
+        first = self.post(self.public,body,self.visitor).json()
+        repeated = self.post(other_chat,body,self.visitor).json()
+        self.assertEqual(repeated['lastSeq'],first['lastSeq'])
+        bot = configured_bot(); bot['rules'][0]['answer'] = 'Общий ответ'
+        self.post('/app/chat/save',{'config':bot,'version':record.version})
+        answer = self.post(other_chat,{'message':'доставка','requestId':str(uuid.uuid4())},self.visitor).json()
+        self.assertEqual(answer['messages'][-1]['text'],'Общий ответ')
+        self.assertEqual(CardChatSettings.objects.count(),1)
+        self.assertEqual(CardChatThread.objects.count(),1)
+
+    def test_account_access_expiry_and_pro_are_independent(self):
+        self.enable(); self.send('Вопрос')
+        Workspace.objects.filter(pk=self.workspace.pk).update(chat_access_until=timezone.now()-timedelta(seconds=1))
+        self.assertNotContains(self.visitor.get(f'/c/{self.card.public_id}'),'data-public-chat')
+        self.assertEqual(self.visitor.get(self.public).status_code,404)
+        self.assertEqual(self.client.get('/app/chat').status_code,404)
+        self.assertNotContains(self.client.get('/app/menu'),'Чат аккаунта')
+        Workspace.objects.filter(pk=self.workspace.pk).update(chat_access_until=timezone.now()+timedelta(days=30))
+        self.assertContains(self.visitor.get(f'/c/{self.card.public_id}'),'data-public-chat')
+        self.sub.status = 'pending'; self.sub.save()
+        # Public cards still require their own publication access, while the add-on
+        # settings/history remain available for the independently granted account.
+        self.assertEqual(self.visitor.get(self.public).status_code,404)
+        self.assertEqual(self.client.get('/app/chat').status_code,200)
+        self.assertEqual(self.client.get('/app/chats/data').json()['waiting'],1)
+
+    def test_chat_survives_removal_of_source_card_and_works_without_cards(self):
+        self.enable(); self.send('Вопрос')
+        image = CardChatImage.objects.create(workspace=self.workspace,image=b'webp',bytes=4)
+        self.card.delete()
+        thread = CardChatThread.objects.get()
+        self.assertIsNone(thread.card_id)
+        self.assertEqual(thread.workspace,self.workspace)
+        self.assertEqual(self.client.get('/app/chat').status_code,200)
+        self.assertContains(self.client.get('/app/cards'),'Диалоги аккаунта')
+        self.assertContains(self.client.get('/app/menu'),'Чат аккаунта')
+        self.assertEqual(self.client.get('/app/chats/data').json()['waiting'],1)
+        self.assertTrue(CardChatImage.objects.filter(pk=image.pk).exists())
+
+    def test_legacy_card_links_redirect_to_account_routes(self):
+        self.enable()
+        legacy = f'/app/cards/{self.card.pk}'
+        self.assertEqual(self.client.get(legacy+'/chat')['Location'],'/app/chat')
+        self.assertEqual(self.client.get(legacy+'/chats')['Location'],'/app/chats')
+        post = self.post(legacy+'/chat/save',{'config':configured_bot(),'version':1})
+        self.assertEqual(post.status_code,307)
+        self.assertEqual(post['Location'],'/app/chat/save')
 
     @override_settings(CUSTOM_DOMAINS_ENABLED=True, DOMAIN_IPV4='8.8.8.8', ALLOWED_HOSTS=['testserver','localhost'])
     def test_custom_domain_chat_and_cross_workspace_isolation(self):
@@ -222,11 +286,12 @@ class CardChatTests(TestCase):
         workspace = Workspace.objects.create(owner=other)
         Membership.objects.create(workspace=workspace,user=other)
         Subscription.objects.create(workspace=workspace,status='active',paid_until=timezone.now()+timedelta(days=10))
-        card = create_card(other); card.chat_enabled = True; card.save()
+        workspace.chat_enabled = True; workspace.save()
+        card = create_card(other)
         publish_card(other,card.pk,card.draft_version)
         self.assertEqual(public.get(f'/c/{card.public_id}/chat',HTTP_HOST=binding.hostname).status_code,404)
 
-    def test_chat_grant_is_not_in_content_or_inherited_by_new_cards(self):
+    def test_account_chat_grant_is_not_part_of_templates(self):
         self.enable()
         from cards.models import CardTemplate
         from cards.designs import DEFAULT
@@ -237,7 +302,8 @@ class CardChatTests(TestCase):
         self.assertNotIn('chat_enabled',item.published_content)
         self.client.post('/app/templates',{'template_id':item.pk})
         created = Card.objects.filter(workspace=self.workspace,template__isnull=True).exclude(pk=self.card.pk).get()
-        self.assertFalse(created.chat_enabled)
+        self.assertTrue(created.workspace.chat_available)
+        self.assertNotIn('chat_enabled',created.draft)
 
     def test_pagination_rate_limit_and_read_clamping(self):
         self.enable(); self.send('Вопрос')
@@ -271,5 +337,5 @@ class CardChatTests(TestCase):
         self.assertEqual(self.visitor.get(response.json()['url']).status_code,200)
         bot['rules'][0]['answer'] = RICH_PREFIX + '<img src="/chat-images/00000000-0000-0000-0000-000000000000.webp">'
         self.assertEqual(self.post(self.base+'/chat/save',{'version':3,'config':bot}).status_code,422)
-        Card.objects.filter(pk=self.card.pk).update(chat_enabled=False)
+        Workspace.objects.filter(pk=self.workspace.pk).update(chat_enabled=False)
         self.assertEqual(self.visitor.get(response.json()['url']).status_code,404)
