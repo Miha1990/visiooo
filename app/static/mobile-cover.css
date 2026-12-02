@@ -1,0 +1,12 @@
+/* Mobile covers reach the card edges in both the editor and public view. */
+@media(max-width:600px){
+ :is(.public-page main,.inline-card-host) .contact-card,.contact-card.example-full-card{border:0!important;border-radius:0!important;box-shadow:none!important}
+ :is(.public-page,.inline-card-host,.example-full-card) .contact-card:not([data-canvas-enabled=true]) .contact-body:has(>[data-layout-block=cover]:not([hidden]),>[data-design-block=cover]:not([hidden])){padding:0 16px 22px!important;margin:0!important;border-radius:0!important}
+ :is(.public-page,.inline-card-host,.example-full-card) .contact-card:not([data-canvas-enabled=true]) .contact-body>:is([data-layout-block=cover],[data-design-block=cover]):not([hidden]){order:-1!important;grid-column:1/-1!important;grid-row:1!important;align-self:stretch!important;justify-self:stretch!important;margin:0 -16px!important;padding:0!important;width:calc(100% + 32px)!important;max-width:none!important;flex-basis:calc(100% + 32px)!important;border:0!important;border-radius:0!important;translate:none!important}
+ :is(.public-page,.inline-card-host,.example-full-card) .contact-card .contact-cover{border-radius:0!important;margin-top:0!important;overflow:hidden}
+ :is(.public-page,.inline-card-host,.example-full-card) .contact-card .cover-photo{border-radius:0!important}
+ :is(.public-page,.inline-card-host,.example-full-card) .contact-card[data-canvas-enabled=true] .contact-body:has(>[data-design-block=cover]:not([hidden])){padding:0!important;margin:0!important;border-radius:0!important}
+ :is(.public-page,.inline-card-host,.example-full-card) .contact-card[data-canvas-enabled=true] [data-design-block=cover]:not([hidden]){left:0!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border-radius:0!important;translate:none!important}
+ :is(.public-page,.inline-card-host,.example-full-card) .contact-card[data-canvas-enabled=true] [data-design-block=cover] .contact-cover{height:100%!important}
+ :is(.public-page,.inline-card-host,.example-full-card) .designed-card[data-preset-style=estate]:not([data-canvas-enabled=true]):has([data-design-block=cover]:not([hidden])) .design-body>:is([data-design-block=avatar],[data-design-block=identity]){grid-row:2!important}
+}

@@ -37,7 +37,7 @@
     square.addEventListener('pointerup',event=>{if(dragging)point(event);dragging=false;});square.addEventListener('pointercancel',()=>dragging=false);
     square.addEventListener('keydown',event=>{const step=event.shiftKey?0.1:0.01;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();if(event.key==='ArrowLeft')hsv.s=clamp(hsv.s-step);if(event.key==='ArrowRight')hsv.s=clamp(hsv.s+step);if(event.key==='ArrowUp')hsv.v=clamp(hsv.v+step);if(event.key==='ArrowDown')hsv.v=clamp(hsv.v-step);paint();});
     hue.addEventListener('input',()=>{hsv.h=Number(hue.value);paint();});
-    hex.addEventListener('input',()=>{hex.setCustomValidity(/^#[0-9a-f]{6}$/i.test(hex.value)?'':'Укажите цвет в формате #963F2B.');if(hex.checkValidity()){hsv=fromHex(hex.value);paint();}});
+    hex.addEventListener('input',()=>{const normalized=root.ColorHex?.normalize(hex.value)||(/^#[0-9a-f]{6}$/i.test(hex.value)?hex.value:null);hex.setCustomValidity(normalized?'':'Укажите цвет в формате #963F2B.');if(normalized){hex.value=normalized;hsv=fromHex(normalized);paint();}});
     hex.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();finish(true);}});
     cancel.addEventListener('click',()=>finish(false));done.addEventListener('click',()=>finish(true));panel.addEventListener('cancel',event=>{event.preventDefault();finish(false);});
     panel.addEventListener('click',event=>{const rect=panel.getBoundingClientRect();if(event.target===panel&&(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom))finish(false);});
