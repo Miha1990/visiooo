@@ -3,10 +3,11 @@
  const banks=new WeakMap(),tileObservers=new WeakMap(),tileSettings=new WeakMap();
  const GRID=Object.freeze({cell:72,gap:10,maxColumns:16,maxRows:8});
  const integer=(value,min,max)=>Math.max(min,Math.min(max,Math.round(value)));
- const pixels=count=>count*GRID.cell+(count-1)*GRID.gap;
+ const pixels=(count,cell=GRID.cell)=>count*cell+(count-1)*GRID.gap;
  function innerWidth(el){const style=root.getComputedStyle?.(el);return Math.max(0,el.clientWidth-(parseFloat(style?.paddingLeft)||0)-(parseFloat(style?.paddingRight)||0));}
  const gridColumns=width=>integer(Math.floor((width+GRID.gap)/(GRID.cell+GRID.gap)),1,GRID.maxColumns);
- const snap=(size,delta=0,max=GRID.maxColumns)=>integer(Math.floor((size+GRID.gap)/(GRID.cell+GRID.gap)+0.5)+Math.sign(delta)*Math.floor(Math.abs(delta)/(GRID.cell+GRID.gap)+0.5),1,max);
+ function gridMetrics(width){const columns=gridColumns(width),cell=Math.max(0,(width-(columns-1)*GRID.gap)/columns);return {columns,cell,gap:GRID.gap,step:cell+GRID.gap};}
+ const snap=(size,delta=0,max=GRID.maxColumns,cell=GRID.cell)=>integer(Math.floor((size+GRID.gap)/(cell+GRID.gap)+0.5)+Math.sign(delta)*Math.floor(Math.abs(delta)/(cell+GRID.gap)+0.5),1,max);
  function pack(items,count,anchor=null){
   const occupied=new Set(),result=new Map();
   const free=p=>{for(let y=p.row;y<p.row+p.height;y++)for(let x=p.column;x<p.column+p.width;x++)if(occupied.has(x+','+y))return false;return true;};
@@ -21,16 +22,16 @@
  function placements(grid,layout,anchor=null){const count=gridColumns(innerWidth(grid));return pack(contactElements(grid).map(el=>({id:el.dataset.layoutButton,...layout.buttons?.[el.dataset.layoutButton]?.cells})),count,anchor);}
  function enableCells(grid,layout){
   if(layout.containers?.contacts?.mode==='cells')return;
-  const bounds=grid.getBoundingClientRect(),scale=bounds.width/Math.max(1,grid.offsetWidth||bounds.width);
-  for(const el of contactElements(grid)){const r=el.getBoundingClientRect(),cfg=(layout.buttons??={})[el.dataset.layoutButton]??={};cfg.cells={width:snap(r.width/scale),height:snap(r.height/scale,0,GRID.maxRows),column:Math.max(0,Math.round((r.left-bounds.left)/scale/(GRID.cell+GRID.gap))),row:Math.max(0,Math.round((r.top-bounds.top)/scale/(GRID.cell+GRID.gap)))};}
+  const bounds=grid.getBoundingClientRect(),scale=bounds.width/Math.max(1,grid.offsetWidth||bounds.width),metrics=gridMetrics(innerWidth(grid));
+  for(const el of contactElements(grid)){const r=el.getBoundingClientRect(),cfg=(layout.buttons??={})[el.dataset.layoutButton]??={};cfg.cells={width:snap(r.width/scale,0,GRID.maxColumns,metrics.cell),height:snap(r.height/scale,0,GRID.maxRows,metrics.cell),column:Math.max(0,Math.round((r.left-bounds.left)/scale/metrics.step)),row:Math.max(0,Math.round((r.top-bounds.top)/scale/metrics.step))};}
   ((layout.containers??={}).contacts??={}).mode='cells';
   commitCells(grid,layout);
  }
  function commitCells(grid,layout,anchor=null){for(const [id,p]of placements(grid,layout,anchor)){const cfg=(layout.buttons??={})[id]??={};cfg.cells={...p,width:cfg.cells?.width||p.width,height:cfg.cells?.height||p.height};}}
  function renderCells(grid,layout){
   const enabled=layout.containers?.contacts?.mode==='cells';grid.dataset.cellGrid=String(enabled);if(!enabled)return;
-  const width=innerWidth(grid),count=gridColumns(width),positions=placements(grid,layout,grid.dataset.resizeAnchor||null);
-  grid.style.setProperty('--tile-columns',count);grid.style.setProperty('--tile-cell',Math.min(GRID.cell,width||GRID.cell)+'px');grid.style.setProperty('--tile-gap',GRID.gap+'px');
+  const metrics=gridMetrics(innerWidth(grid)),positions=placements(grid,layout,grid.dataset.resizeAnchor||null);
+  grid.style.setProperty('--tile-columns',metrics.columns);grid.style.setProperty('--tile-cell',metrics.cell+'px');grid.style.setProperty('--tile-gap',metrics.gap+'px');
   for(const el of contactElements(grid)){const p=positions.get(el.dataset.layoutButton),cfg=layout.buttons?.[el.dataset.layoutButton]||{};el.dataset.cellWidth=p.width;el.dataset.cellHeight=p.height;el.style.setProperty('--tile-column',p.column+1);el.style.setProperty('--tile-row',p.row+1);el.style.setProperty('--tile-width',p.width);el.style.setProperty('--tile-height',p.height);const shape=cfg.shape||'square';el.style.setProperty('--tile-radius',shape==='circle'?(p.width===1||p.height===1?'999px':'24px'):shape==='square'?'0px':(cfg.radius??14)+'px');}
  }
  function columns(settings={}){return settings.mode==='column'?1:Math.max(1,Math.min(6,settings.columns||(settings.mode==='tiles'?4:3)));}
@@ -93,5 +94,5 @@
   const contacts=card.querySelector('.builder-contact-buttons');if(contacts){measureTiles(contacts);renderCells(contacts,layout);tileSettings.set(contacts,{...tileSettings.get(contacts),layout});if(root.ResizeObserver&&!tileObservers.has(contacts)){const observer=new root.ResizeObserver(()=>{const settings=tileSettings.get(contacts);measureTiles(contacts);if(settings?.layout)renderCells(contacts,settings.layout);});observer.observe(contacts);tileObservers.set(contacts,observer);}}
   for(const [role,template]of bank(card))paintIcon(card,role,template);
  }
- return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,resizeButton,setBlockIcon,GRID,pixels,innerWidth,gridColumns,snap,pack,placements,enableCells,commitCells};
+ return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,resizeButton,setBlockIcon,GRID,pixels,innerWidth,gridColumns,gridMetrics,snap,pack,placements,enableCells,commitCells};
 });

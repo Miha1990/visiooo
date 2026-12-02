@@ -18,6 +18,20 @@ test('column count excludes the contact container padding',()=>{
  finally{if(previous)global.getComputedStyle=previous;else delete global.getComputedStyle;}
 });
 
+test('adaptive square cells fill both container edges and resizing snaps to their visible step',()=>{
+ for(const width of [20,288,300,317,318,358,398,600]){
+  const metrics=grid.gridMetrics(width);
+  assert.equal(metrics.columns,grid.gridColumns(width));
+  assert.ok(Math.abs(grid.pixels(metrics.columns,metrics.cell)-width)<0.001);
+  assert.equal(metrics.gap,10);
+  assert.equal(grid.snap(metrics.cell,metrics.step/2-0.01,metrics.columns,metrics.cell),1);
+  if(metrics.columns>1){
+   assert.equal(grid.snap(metrics.cell,metrics.step/2,metrics.columns,metrics.cell),2);
+   assert.equal(grid.snap(grid.pixels(2,metrics.cell),-metrics.step/2,metrics.columns,metrics.cell),1);
+  }
+ }
+});
+
 const overlap=(a,b)=>a.column<b.column+b.width&&b.column<a.column+a.width&&a.row<b.row+b.height&&b.row<a.row+a.height;
 test('resizing reserves the anchor and pushes collisions below in their original order',()=>{
  const items=[{id:'a',width:2,height:2,column:1,row:0},{id:'b',width:1,height:1,column:2,row:0},{id:'c',width:2,height:1,column:1,row:1},{id:'d',width:1,height:1,column:0,row:0}];
