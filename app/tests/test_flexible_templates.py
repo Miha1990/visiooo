@@ -92,7 +92,7 @@ class FlexibleTemplateTests(TestCase):
         self.assertEqual(card.draft['buttons'], [button])
         self.assertEqual(card.draft['layout'], layout)
         self.assertNotIn('phone', card.draft)
-        self.assertEqual(card.draft['name'], 'Новая визитка')
+        self.assertEqual(card.draft['name'], 'Образец адвоката')
         self.assertContains(self.client.get(f'/app/cards/{card.pk}/edit'), 'lucide:scale')
         with self.assertRaises(ValidationError):
             publish_card(user, card.pk, card.draft_version)
@@ -123,7 +123,7 @@ class FlexibleTemplateTests(TestCase):
         self.client.post('/app/templates', {'template_id':self.item.pk})
         card = Card.objects.get(workspace=workspace)
         button = card.draft['buttons'][0]
-        self.assertEqual(button['value'], '')
+        self.assertEqual(button['value'], 'https://t.me/demo_lawyer')
         self.assertNotEqual(button['icon']['customAssetId'], str(original.pk))
         copied = ButtonIconAsset.objects.get(pk=button['icon']['customAssetId'])
         self.assertEqual(copied.workspace, workspace)
@@ -158,6 +158,100 @@ class FlexibleTemplateTests(TestCase):
         self.assertNotIn('avatarAssetId', card.draft)
         self.assertEqual(card.draft['design']['images'], shared['images'])
         self.assertEqual(self.client.get(f"/template-photos/{shared['images']['avatar']}.webp").status_code, 200)
+
+    def test_new_card_copies_complete_snapshot_and_only_contacts_need_changing(self):
+        from cards.blocks import upload_pdf
+        from cards.images import private_storage
+        document = upload_pdf(self.admin, self.card.pk, self.card.draft_version,
+                              SimpleUploadedFile('price.pdf', b'%PDF-1.4\nprice\n%%EOF'))
+        self.card.refresh_from_db()
+        content = deepcopy(self.card.draft)
+        content.update(
+            name='Байер', bio='Помогу заказать товары', phone='+79001234567',
+            buttonLayout='tiles', buttons=[{'kind':'phone','label':'Позвонить','value':'+79001234567'}],
+            textBlocks=[{'id':'text-1234abcd','type':'disclosure','title':'Что можно заказать?',
+                         'text':'Одежду, обувь и аксессуары'}],
+            blockTitles={'carousel':'Наши покупки','business':'Когда работаем','contacts':''},
+            business={'status':'По записи','timezone':'Europe/Moscow',
+                      'hours':[{'day':0,'open':'09:00','close':'18:00'}],'background':'#eeeeee'},
+            map={'title':'Наш офис','address':'Ростов-на-Дону'},
+            videos=[{'url':'https://www.youtube.com/watch?v=dQw4w9WgXcQ'}],
+            typography={'font':'lora','fields':{'bio':{'fontSize':20,'runs':[{'start':0,'end':6,'fontWeight':'bold'}]}}},
+            layout={'order':['identity','text-1234abcd','contacts','business','map','document'],
+                    'containers':{'contacts':{'mode':'cells'}},
+                    'buttons':{'0':{'shape':'circle','cells':{'width':2,'height':1,'column':0,'row':0}}}},
+        )
+        content['document']['label'] = 'Условия заказа'
+        save_card(self.admin, self.card.pk, self.card.draft_version, content)
+        self.send()
+        user, workspace = self.customer()
+        response = self.client.post('/app/templates', {'template_id':self.item.pk})
+        card = Card.objects.get(workspace=workspace)
+        self.assertEqual(response['Location'], f'/app/cards/{card.pk}/edit')
+        expected = deepcopy(self.item.published_content)
+        expected['design'] = {**self.item.published, 'sourceId':str(self.item.pk),
+                              'sourceVersion':self.item.published_version,'sourceName':self.item.name}
+        expected['document']['assetId'] = card.draft['document']['assetId']
+        self.assertEqual(card.draft, expected)
+        copied = Asset.objects.get(pk=card.draft['document']['assetId'], workspace=workspace)
+        self.assertNotEqual(copied.pk, document.pk)
+        with private_storage().open(copied.object_key, 'rb') as stream:
+            self.assertEqual(stream.read(), b'%PDF-1.4\nprice\n%%EOF')
+        # Replace just the contacts, then save and publish the otherwise intact copy.
+        changed = deepcopy(card.draft)
+        changed['phone'] = changed['buttons'][0]['value'] = '+79007654321'
+        user.email_verified_at = timezone.now()
+        user.save(update_fields=['email_verified_at'])
+        save_card(user, card.pk, card.draft_version, changed)
+        card.refresh_from_db()
+        publish_card(user, card.pk, card.draft_version)
+        card.refresh_from_db()
+        self.assertEqual(card.published_revision.content, changed)
+        self.assertEqual(card.draft, changed)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.published_content['buttons'][0]['value'], '+79001234567')
+        public = self.client.get(f'/c/{card.public_id}')
+        self.assertContains(public, 'Что можно заказать?')
+        self.assertContains(public, 'Одежду, обувь и аксессуары')
+        self.assertContains(public, 'Ростов-на-Дону')
+
+    def test_applying_template_to_existing_card_keeps_customer_identity_and_contacts(self):
+        self.save_buttons([{'kind':'phone','label':'Телефон','value':'+79001234567'}])
+        self.send()
+        user, workspace = self.customer()
+        card = create_card(user)
+        content = deepcopy(card.draft)
+        content.update(name='Моя визитка', bio='Мой текст', buttonLayout='tiles',
+                       buttons=[{'kind':'email','label':'Почта','value':'own@example.test'}])
+        save_card(user, card.pk, card.draft_version, content)
+        card.refresh_from_db()
+        response = self.client.post(f'/app/cards/{card.pk}/templates',
+                                   {'template_id':self.item.pk,'draft_version':card.draft_version})
+        self.assertEqual(response.status_code, 303)
+        card.refresh_from_db()
+        for field in ('name','bio','buttons'):
+            self.assertEqual(card.draft[field], content[field])
+
+    def test_failed_icon_copy_rolls_back_document_and_card(self):
+        from cards.blocks import upload_pdf
+        from cards.images import private_storage
+        upload_pdf(self.admin, self.card.pk, self.card.draft_version,
+                   SimpleUploadedFile('price.pdf', b'%PDF-1.4\n%%EOF'))
+        original = self.client.post(f'/app/cards/{self.card.pk}/icons/upload',
+                                   {'file':SimpleUploadedFile('scale.svg', SVG)}).json()['id']
+        self.save_buttons([{'kind':'phone','label':'Телефон','value':'+79001234567',
+                            'icon':{'source':'custom','customAssetId':original}}])
+        self.send()
+        user, workspace = self.customer()
+        ButtonIconAsset.objects.bulk_create([
+            ButtonIconAsset(workspace=workspace, object_key=f'old/{i}', mime='image/svg+xml', bytes=1)
+            for i in range(100)])
+        response = self.client.post('/app/templates', {'template_id':self.item.pk})
+        self.assertEqual(response['Location'], '/app/templates')
+        self.assertFalse(Card.objects.filter(workspace=workspace).exists())
+        self.assertFalse(Asset.objects.filter(workspace=workspace).exists())
+        self.assertFalse((Path(private_storage().location) / str(workspace.pk)).exists()
+                         and list((Path(private_storage().location) / str(workspace.pk)).iterdir()))
 
     def test_permissions_stale_send_and_explicit_shared_media_confirmation(self):
         self.assertEqual(self.client.post(f'/control/template-cards/{self.card.pk}/publish', self.metadata(shared_media='')).status_code, 422)

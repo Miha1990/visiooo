@@ -192,10 +192,10 @@ def icon(request, pk):
     return response
 
 
-def template_content(item, content):
+def template_content(item, content, *, complete=False):
     definition = deepcopy(validate_design(item.published))
     from .premium import PREMIUM_ID
-    if str(item.pk) == PREMIUM_ID:
+    if str(item.pk) == PREMIUM_ID and not complete:
         # Portfolio photos are examples, never the customer's own work.
         definition.get('carousel', {})['photos'] = []
     definition.update(sourceId=str(item.pk), sourceVersion=item.published_version, sourceName=item.name)
@@ -277,10 +277,10 @@ def catalog(request, pk=None):
         try:
             with transaction.atomic():
                 target = card if card else create_card(request.user)
-                content = template_content(item, target.draft)
+                content = template_content(item, target.draft, complete=card is None and bool(item.published_content))
                 if item.published_content:
                     from .template_cards import customer_content
-                    content = customer_content(item, content, target.workspace, saved_keys)
+                    content = customer_content(item, content, target.workspace, saved_keys, complete=card is None)
                 version = int(request.POST.get('draft_version', '0')) if card else target.draft_version
                 save_card(request.user, target.pk, version, content)
         except (ValueError, ValidationError, Conflict) as error:

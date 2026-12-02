@@ -103,40 +103,65 @@ def send_to_catalog(user, pk, version, metadata):
     return item
 
 
-def customer_content(item, content, workspace, saved_keys):
-    """Keep icon slots and geometry; never copy an author's contact targets."""
+def customer_content(item, content, workspace, saved_keys, *, complete=False):
+    """Clone published cards completely on creation; retain data on restyling."""
     from .button_builder import initial_buttons
     from .button_icons import all_buttons
     from .images import private_storage
     from .validation import validate_content
     blueprint = item.published_content
     content = deepcopy(content)
-    if blueprint.get('textBlocks'):
-        content['textBlocks'] = deepcopy(blueprint['textBlocks'])
-    if blueprint.get('buttonSettings'):
-        content['buttonSettings'] = deepcopy(blueprint['buttonSettings'])
-    if blueprint.get('layout'):
-        content['layout'] = deepcopy(blueprint['layout'])
-    if not initial_buttons(content):
-        content.update(buttonLayout='tiles', buttons=deepcopy(blueprint.get('buttons', [])))
-        for button in content['buttons']:
-            button['value'] = ''
-            button.pop('extension', None)
-    if blueprint.get('daisy') and not content.get('daisy'):
-        content['daisy'] = deepcopy(blueprint['daisy'])
-        for button in content['daisy']['items']:
-            button['value'] = ''
-            button.pop('extension', None)
-    if blueprint.get('typography') and not content.get('typography'):
-        from .typography import text_for
-        content['typography'] = deepcopy(blueprint['typography'])
-        for key, style in content['typography'].get('fields', {}).items():
-            if text_for(content, key) != text_for(blueprint, key):
-                style.pop('runs', None)
+    if complete:
+        from .image_slots import IMAGE_FIELDS
+        design = deepcopy(content['design'])
+        content = deepcopy(blueprint)
+        content.update(design=design, accent=design['accent'])
+        # Published template photos are immutable shared copies. Keep their
+        # references in the design instead of the author's private image IDs.
+        for field in [*IMAGE_FIELDS.values(), 'galleryAssetIds']:
+            content.pop(field, None)
+    else:
+        if blueprint.get('textBlocks'):
+            content['textBlocks'] = deepcopy(blueprint['textBlocks'])
+        if blueprint.get('buttonSettings'):
+            content['buttonSettings'] = deepcopy(blueprint['buttonSettings'])
+        if blueprint.get('layout'):
+            content['layout'] = deepcopy(blueprint['layout'])
+        if not initial_buttons(content):
+            content.update(buttonLayout='tiles', buttons=deepcopy(blueprint.get('buttons', [])))
+            for button in content['buttons']:
+                button['value'] = ''
+                button.pop('extension', None)
+        if blueprint.get('daisy') and not content.get('daisy'):
+            content['daisy'] = deepcopy(blueprint['daisy'])
+            for button in content['daisy']['items']:
+                button['value'] = ''
+                button.pop('extension', None)
+        if blueprint.get('typography') and not content.get('typography'):
+            from .typography import text_for
+            content['typography'] = deepcopy(blueprint['typography'])
+            for key, style in content['typography'].get('fields', {}).items():
+                if text_for(content, key) != text_for(blueprint, key):
+                    style.pop('runs', None)
     # Copy private uploads into the customer's workspace, once per source icon.
     copied = {}
     storage = private_storage()
     editor = item.editing_card
+    if complete and content.get('document', {}).get('assetId'):
+        from django.db.models import Sum
+        from .services import active_subscription
+        source = Asset.objects.filter(pk=content['document']['assetId'], workspace=editor.workspace, kind='pdf').first()
+        if source is None:
+            raise ValidationError('Документ шаблона недоступен.')
+        used = (Asset.objects.filter(workspace=workspace).aggregate(n=Sum('bytes'))['n'] or 0) + (ButtonIconAsset.objects.filter(workspace=workspace).aggregate(n=Sum('bytes'))['n'] or 0)
+        if used + source.bytes > (50 if active_subscription(workspace) else 10)*1024*1024:
+            raise ValidationError('Недостаточно места для документа шаблона.')
+        with storage.open(source.object_key, 'rb') as stream:
+            key = storage.save(f'{workspace.pk}/{uuid.uuid4().hex}.pdf', ContentFile(stream.read()))
+        saved_keys.append(key)
+        document = Asset.objects.create(workspace=workspace, object_key=key, kind='pdf', bytes=source.bytes,
+                                        width=source.width, height=source.height)
+        content['document']['assetId'] = str(document.pk)
     for button in all_buttons(content):
         icon = button.get('icon', {})
         if icon.get('source') != 'custom':
