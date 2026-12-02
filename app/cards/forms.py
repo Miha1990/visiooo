@@ -28,6 +28,7 @@ class WebLinkField(forms.URLField):
 
 
 class CardForm(forms.Form):
+    block_titles = forms.CharField(required=False, max_length=10000, widget=forms.HiddenInput)
     text_blocks_data = forms.CharField(required=False, max_length=100000, widget=forms.HiddenInput)
     button_settings = forms.CharField(required=False, max_length=30000, widget=forms.HiddenInput)
     typography_data = forms.CharField(required=False, max_length=200000, widget=forms.HiddenInput)
@@ -202,10 +203,10 @@ class CardForm(forms.Form):
             links.append({'label': label.strip(), 'url': url})
         content = {'schemaVersion': 1, 'links': links}
         # Older integrations may omit these optional fields: preserve their saved values.
-        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy', 'typography', 'buttonSettings', 'textBlocks'):
+        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy', 'typography', 'buttonSettings', 'textBlocks', 'blockTitles'):
             if self.card and key in self.card.draft:
                 content[key] = deepcopy(self.card.draft[key])
-        for field_name, key in [('layout_data','layout'), ('daisy_data','daisy'), ('typography_data','typography'), ('button_settings','buttonSettings')]:
+        for field_name, key in [('layout_data','layout'), ('daisy_data','daisy'), ('typography_data','typography'), ('button_settings','buttonSettings'), ('block_titles','blockTitles')]:
             if field_name not in self.data:
                 continue
             try:
@@ -326,6 +327,14 @@ class CardForm(forms.Form):
                 raise ValidationError('Недопустимый блок для удаления.')
             for key in removed:
                 content.pop('galleryAssetIds' if key == 'carousel' else key, None)
+            if self.card and 'block_titles' in self.data:
+                from .typography import text_for, remap_runs
+                for alias in ('carouselTitle', 'mapTitle', 'socialLabel'):
+                    before, after = text_for(self.card.draft, alias), text_for(content, alias)
+                    style = content.get('typography', {}).get('fields', {}).get(alias, {})
+                    old_style = self.card.draft.get('typography', {}).get('fields', {}).get(alias, {})
+                    if before != after and style.get('runs') and style['runs'] == old_style.get('runs'):
+                        style['runs'] = remap_runs(style['runs'], before, after)
             self.content = validate_content(content, workspace=self.card.workspace if self.card else None)
         except (ValueError, TypeError, RecursionError):
             self.add_error('removed_blocks', 'Не удалось прочитать удалённые блоки.')
@@ -337,6 +346,7 @@ class CardForm(forms.Form):
     def for_card(cls, card, data=None):
         initial = dict(card.draft, draft_version=card.draft_version)
         initial['button_settings'] = json.dumps(card.draft.get('buttonSettings', {}), ensure_ascii=False)
+        initial['block_titles'] = json.dumps(card.draft.get('blockTitles', {}), ensure_ascii=False)
         initial['typography_data'] = json.dumps(card.draft.get('typography', {}), ensure_ascii=False)
         initial['text_blocks_data'] = json.dumps(card.draft.get('textBlocks', []), ensure_ascii=False)
         initial['card_address'] = card.public_id

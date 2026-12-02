@@ -83,3 +83,5 @@
 .inline-builder .contact-drag-preview{position:relative!important}
 .inline-builder .contact-card .contact-insert-placeholder{pointer-events:none!important;background:color-mix(in srgb,var(--accent,#2457db) 10%,transparent)!important;border:2px dashed var(--accent,#2457db)!important;box-shadow:none!important;outline:0!important;opacity:.65}
 .inline-builder .contact-card .contact-insert-placeholder:before{content:'';display:block;width:10px;height:10px;border-radius:50%;background:var(--accent,#2457db);opacity:.5}
+
+.inline-builder>.builder-toolbar{gap:8px}.inline-builder>.builder-toolbar>button{flex:1;max-width:246px}

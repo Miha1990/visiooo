@@ -18,7 +18,7 @@ function setup(){
  const card={dataset:{},querySelector(selector){
   if(selector.startsWith('[data-design-block='))return wrappers[selector.match(/"(\w+)"/)[1]];
   if(selector.startsWith('[data-preview='))return texts[selector.match(/"(\w+)"/)[1]];
-  return {'.contact-actions':actions,'.social-links':socials,'.carousel-slide':hasSlides?{}:null,'[data-video-block]':video,'[data-map-block]':map,'[data-document-link]':pdf}[selector];
+  return {'.contact-actions':actions,'.contact-actions a':actions.childElementCount?{}:null,'.social-links':socials,'.carousel-slide':hasSlides?{}:null,'[data-video-block]':video,'[data-map-block]':map,'[data-document-link]':pdf}[selector];
  }};
  const events={},form={elements:{namedItem:key=>fields[key]},addEventListener:(key,fn)=>events[key]=fn};
  const document={getElementById:()=>form,querySelector:selector=>selector.startsWith('[data-button-example=')?examples[selector.match(/"(\w+)"/)[1]]:card};

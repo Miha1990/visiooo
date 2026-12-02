@@ -1,5 +1,6 @@
 {% load card_tags %}{% action_button 'save' as button %}
 <div class="contact-save-group">
+{% block_title content 'save' %}
 {% if example_assets %}<a class="button contact-save{% if designed %} design-action{% endif %}{% if button.icon_view %} has-button-icon{% endif %}" href="{{ example_vcard_url }}" data-save-contact {% button_visual_attributes button %} aria-label="{{ button.label|default:'Сохранить контакт' }}">
 {% elif preview or template_preview %}<span class="button contact-save{% if designed %} design-action{% endif %}{% if button.icon_view %} has-button-icon{% endif %}" {% button_visual_attributes button %} aria-label="{{ button.label|default:'Сохранить контакт' }}">
 {% else %}<a class="button contact-save{% if designed %} design-action{% endif %}{% if button.icon_view %} has-button-icon{% endif %}" href="{% url 'vcard' card.public_id %}" data-save-contact {% button_visual_attributes button %} aria-label="{{ button.label|default:'Сохранить контакт' }}">{% endif %}

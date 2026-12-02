@@ -8,7 +8,31 @@ FONTS = {'default': ('Как в оформлении', 'inherit'),
          'lora': ('Lora', 'Lora,serif'), 'oswald': ('Oswald', 'Oswald,sans-serif')}
 
 
+def remap_runs(runs, before, after):
+    start = suffix = 0
+    while start < min(len(before), len(after)) and before[start] == after[start]:
+        start += 1
+    while suffix < min(len(before), len(after)) - start and before[-suffix-1] == after[-suffix-1]:
+        suffix += 1
+    old_end, new_end, delta = len(before)-suffix, len(after)-suffix, len(after)-len(before)
+    result = []
+    for run in runs:
+        if run['end'] <= start:
+            result.append(dict(run))
+        elif run['start'] >= old_end:
+            result.append({**run, 'start':run['start']+delta, 'end':run['end']+delta})
+        else:
+            if run['start'] < start:
+                result.append({**run, 'end':start})
+            if run['end'] > old_end:
+                result.append({**run, 'start':new_end, 'end':run['end']+delta})
+    return [run for run in result if 0 <= run['start'] < run['end'] <= len(after)]
+
+
 def text_for(content, key):
+    title_key = {'carouselTitle':'carousel', 'mapTitle':'map', 'socialLabel':'socials'}.get(key)
+    if title_key in content.get('blockTitles', {}):
+        return content['blockTitles'][title_key]
     if key.startswith('text-'):
         return next((block['text'] for block in content.get('textBlocks', []) if block['id'] == key), '')
     if key in ('name', 'title', 'company', 'bio'):

@@ -41,6 +41,7 @@
     const result=[];const add=(key,el)=>{if(el&&!result.some(entry=>entry.el===el))result.push({key,el});};
     for(const key of ['name','title','company','bio'])add(key,card.querySelector(`[data-preview="${key}"]`));
     for(const [key,selector]of Object.entries({caption:'.cover-caption',saveLabel:'.contact-save [data-save-label]',phoneLabel:'[data-design-label="phoneLabel"]',emailLabel:'[data-design-label="emailLabel"]',socialLabel:'[data-design-label="socialLabel"]',mapTitle:'[data-map-title]',mapAddress:'[data-map-address]',documentLabel:'[data-document-link]',businessStatus:'[data-work-status]',actionLabel:'[data-primary-label]',carouselTitle:'[data-card-carousel] h2',daisyLabel:'.daisy-center-label'}))add(key,card.querySelector(selector));
+    for(const [key,block]of [['carouselTitle','carousel'],['socialLabel','socials']])add(key,card.querySelector(`[data-block-title="${block}"]`));
     card.querySelectorAll('[data-text-block-content]').forEach(el=>add(el.dataset.textKey,el));
     card.querySelectorAll('[data-layout-button]').forEach(el=>add('button.'+el.dataset.layoutButton,el.querySelector(':scope>span')));
     card.querySelectorAll('.daisy-petal').forEach((el,index)=>add('daisy.'+(el.dataset.daisyIndex??index),el.querySelector(':scope>span')));

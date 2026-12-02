@@ -5,6 +5,19 @@ register = template.Library()
 register.filter('social_links', social_links)
 
 
+@register.simple_tag(takes_context=True)
+def block_title(context, content, key, fallback='', text_key=''):
+    from django.utils.html import format_html
+    from cards.typography import render_text
+    titles = content.get('blockTitles', {})
+    text = titles.get(key, fallback) or ''
+    # Explicit empty titles hide inherited headings; deleting the override restores them.
+    rendered = render_text(content, text_key, text) if text_key else text
+    alias = 'data-map-title' if key == 'map' else 'data-disclosure-title' if key.startswith('text-') else ''
+    return format_html('<span class="card-block-title" role="heading" aria-level="2" data-block-title="{}" data-title-default="{}"{}{}>{}</span>',
+                       key, fallback or '', format_html(' {}', alias) if alias else '', ' hidden' if not text else '', rendered)
+
+
 @register.simple_tag
 def rich_text(content, key, text):
     from cards.typography import render_text

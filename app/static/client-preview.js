@@ -28,7 +28,7 @@
     }
     for(const key of ['title','company','bio']){const node=card.querySelector(`[data-preview="${key}"]`);if(node)node.hidden=!node.textContent.trim();}
     visibility('bio',Boolean(value('bio')));
-    visibility('contacts',Boolean(card.querySelector('.contact-actions')?.childElementCount));
+    visibility('contacts',Boolean(card.querySelector('.contact-actions a')));
     visibility('socials',card.dataset.buttonLayout!=='tiles'&&Boolean(card.querySelector('.social-links')?.childElementCount));
     visibility('carousel',Boolean(card.querySelector('.carousel-slide')));
     if(field('video_url')){

@@ -2,6 +2,7 @@
 {% if block == 'video' %}
 {% card_videos content as videos %}
 <section class="card-media-block video-carousel" data-video-block aria-label="Видео">
+  {% block_title content 'video' %}
   <div class="video-track" data-video-track data-video-multiple="{% if videos|length > 1 %}true{% else %}false{% endif %}" tabindex="0" aria-label="Видео — листайте свайпом или клавишами влево и вправо">
   {% for video in videos %}<article class="video-slide" data-video-aspect="{{ video.aspect }}" data-video-active="{% if forloop.first %}true{% else %}false{% endif %}" aria-label="Видео {{ forloop.counter }} из {{ videos|length }}">
     <h2 data-video-title>{% rich_button_text content 'video' forloop.counter0 video.title|default:'Видео' %}</h2>
@@ -12,13 +13,14 @@
 {% elif block == 'document' %}
 {% document_url as pdf_url %}
 <section class="card-media-block" data-document-block>
+  {% block_title content 'document' %}
   <a class="card-pdf-button" data-document-link {% if pdf_url %}href="{{ pdf_url }}"{% else %}hidden{% endif %}>{% rich_text content 'documentLabel' content.document.label|default:'Скачать прайс-лист (PDF)' %}</a>
   <p data-document-empty {% if pdf_url %}hidden{% endif %}>Добавьте PDF-файл</p>
 </section>
 {% elif block == 'map' %}
 {% address_map content as map_url %}
 <section class="card-media-block" data-map-block>
-  <h2 class="card-map-heading"><svg class="card-map-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" role="img" aria-label="Адрес"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span data-map-title {% if not content.map.title %}hidden{% endif %}>{% rich_text content 'mapTitle' content.map.title|default:'' %}</span></h2><p data-map-address>{% rich_text content 'mapAddress' content.map.address|default:'Укажите адрес' %}</p>
+  <h2 class="card-map-heading"><svg class="card-map-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" role="img" aria-label="Адрес"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>{% block_title content 'map' content.map.title|default:'' 'mapTitle' %}</h2><p data-map-address>{% rich_text content 'mapAddress' content.map.address|default:'Укажите адрес' %}</p>
   {% include 'cards/embed.html' with embed_url=map_url embed_title='Карта с адресом' empty_label='Укажите адрес для карты' %}
 </section>
 {% endif %}

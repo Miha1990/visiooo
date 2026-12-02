@@ -1,13 +1,13 @@
 {% load static card_tags %}
 <article class="contact-card template-{{ content.template }}{% if content.headerAssetId %} has-header{% endif %}" data-button-layout="{{ content.buttonLayout }}" data-card-font="{{ content.typography.font|default:'default' }}" style="--accent:{{ content.accent }}">{% if content.typography %}<div hidden data-card-typography>{{ content.typography|json_script }}</div>{% endif %}
   {% if preview or content.headerAssetId or content.logoAssetId %}<div class="contact-cover" data-content-block="cover" {% if not content.headerAssetId and not content.logoAssetId %}hidden{% endif %}>
-    {% include 'cards/logo.html' %}
+    {% block_title content 'cover' %}{% include 'cards/logo.html' %}
     {% if content.headerAssetId %}
       <img class="cover-photo" alt="" aria-hidden="true" src="{% if example_assets %}{% static example_assets.header %}{% elif preview %}{% url 'preview_asset' card.pk content.headerAssetId %}{% else %}{% url 'public_asset' card.public_id content.headerAssetId %}{% endif %}">
     {% endif %}
   </div>
   {% endif %}{% if preview or content.avatarAssetId %}{% if preview %}<button type="button" class="contact-avatar avatar-toggle" data-content-block="avatar" {% if not content.avatarAssetId %}hidden{% endif %} data-avatar-toggle aria-pressed="false" aria-label="Показать QR-код визитки" title="Нажмите, чтобы показать QR">{% else %}<div class="contact-avatar avatar-static" data-content-block="avatar">{% endif %}
-    <span class="avatar-photo-face">
+    {% block_title content 'avatar' %}<span class="avatar-photo-face">
       {% if content.avatarAssetId %}
         <img class="contact-avatar avatar-photo" width="88" height="88" alt="Фото {{ content.name }}" src="{% if example_assets %}{% static example_assets.avatar %}{% elif preview %}{% url 'preview_asset' card.pk content.avatarAssetId %}{% else %}{% url 'public_asset' card.public_id content.avatarAssetId %}{% endif %}">
       {% else %}<span data-preview="initial">{{ content.name|first }}</span>{% endif %}
@@ -17,21 +17,21 @@
   {% else %}</div>{% endif %}
   {% endif %}<div class="contact-body">
     {% if publication_conditions %}<aside class="publication-conditions"><strong>Условия обработки опубликованных данных</strong><p>{{ publication_conditions|linebreaksbr }}</p></aside>{% endif %}
-    <div data-layout-block="identity"><{{ name_heading|default:"h1" }} data-preview="name">{% rich_text content "name" content.name %}</{{ name_heading|default:"h1" }}>
+    <div data-layout-block="identity">{% block_title content 'identity' %}<{{ name_heading|default:"h1" }} data-preview="name">{% rich_text content "name" content.name %}</{{ name_heading|default:"h1" }}>
     {% if preview or content.title %}<p class="contact-role" data-preview="title" {% if not content.title %}hidden{% endif %}>{% rich_text content "title" content.title %}</p>{% endif %}
     {% if preview or content.company %}<p class="contact-company" data-preview="company" {% if not content.company %}hidden{% endif %}>{% rich_text content "company" content.company %}</p>{% endif %}</div>
-    {% if preview or content.bio %}<p class="contact-bio" data-preview="bio" {% if not content.bio %}hidden{% endif %}>{% rich_text content "bio" content.bio %}</p>{% endif %}
+    {% if preview or content.bio %}<div data-layout-block="bio" data-content-block="bio" {% if not content.bio %}hidden{% endif %}>{% block_title content 'bio' %}<p class="contact-bio" data-preview="bio" {% if not content.bio %}hidden{% endif %}>{% rich_text content "bio" content.bio %}</p></div>{% endif %}
     {% include 'cards/business.html' %}
     {% include 'cards/save_contact.html' %}
     {% if content.buttonLayout == 'tiles' %}{% include 'cards/button_tiles.html' %}{% else %}
-    {% if preview or content.phone or content.email or content.links %}<div class="contact-actions" data-content-block="contacts" {% if not content.phone and not content.email and not content.links %}hidden{% endif %}>
+    {% if preview or content.phone or content.email or content.links %}<section data-layout-block="contacts" data-content-block="contacts" {% if not content.phone and not content.email and not content.links %}hidden{% endif %}>{% block_title content 'contacts' %}<div class="contact-actions">
       {% if content.phone %}{% contact_label content 'phone' as phone_label %}<a href="tel:{{ content.phone }}" aria-label="{{ phone_label|default:'Телефон' }}"><img src="{% static 'icons/phone.svg' %}" width="24" height="24" alt="">{% if phone_label %}<span>{{ phone_label }}</span>{% endif %}</a>{% endif %}
       {% if content.email %}{% contact_label content 'email' as email_label %}<a href="mailto:{{ content.email }}" aria-label="{{ email_label|default:'Электронная почта' }}"><img src="{% static 'icons/email.svg' %}" width="24" height="24" alt="">{% if email_label %}<span>{{ email_label }}</span>{% endif %}</a>{% endif %}
       {% for link in content.links %}<a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label|default:'Ссылка' }}">{% if link.label %}{{ link.label }}{% else %}<img src="{% static 'icons/link.svg' %}" width="24" height="24" alt="">{% endif %}</a>{% endfor %}
-    </div>
+    </div></section>
     {% endif %}{% with networks=content|social_links %}
     <section class="social-section" aria-label="Соцсети и сайт" {% if not networks %}hidden{% endif %}>
-      <h2>Соцсети и сайт</h2>
+      {% block_title content 'socials' 'Соцсети и сайт' 'socialLabel' %}
       <div class="social-links">
       {% for network in networks %}
         <a class="social-link social-{{ network.key }}" href="{{ network.url }}" target="_blank" rel="noopener noreferrer"><span class="social-icon"><img src="{% static 'icons/' %}{{ network.key }}.svg" width="24" height="24" alt=""></span><span>{{ network.label }}</span></a>
