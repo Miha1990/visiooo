@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% load card_tags %}
+{% extends 'base.html' %}{% load card_tags static %}
 {% block title %}Мои визитки — Визитка{% endblock %}
 {% block client_appbar %}
 <header class="client-appbar client-card-appbar" aria-label="Мои визитки">
@@ -24,6 +24,7 @@
 <a href="{% url 'physical_index' %}?card={{ card.pk }}"><svg aria-hidden="true"><use href="#client-nfc"/></svg><span>Привязать<br>QR / NFC</span></a>
 <a href="{% url 'client_analytics' %}?card={{ card.pk }}"><svg aria-hidden="true"><use href="#client-analytics"/></svg><span>Аналитика</span></a>
 </nav><p class="client-share-status" data-client-share-status role="status" aria-live="polite"></p>
+{% if card.chat_enabled %}<p class="client-hint"><a href="{% url 'card_chat_inbox' card.pk %}" data-chat-waiting="{% url 'card_chat_list' card.pk %}">Диалоги визитки <span data-chat-waiting-count></span></a> · <a href="{% url 'card_chat_settings' card.pk %}">Настроить чат</a></p><script src="{% static 'card-chat-badge.js' %}" defer></script>{% endif %}
 {% if not user.email_verified_at %}<div class="notice"><span>Подтвердите электронную почту перед публикацией.</span><form action="/accounts/resend" method="post">{% csrf_token %}<button class="text-button">Отправить ещё раз</button></form></div>{% endif %}
 {% if card.status != 'published' or not active_pro or card.blocked %}<p class="client-hint">QR-код и ссылка станут доступны посетителям после публикации с активной подпиской.</p>{% endif %}
 <p class="client-hint"><a href="{% url 'qr' card.pk %}" download="vizitka-qr.png">Скачать QR-код</a></p>

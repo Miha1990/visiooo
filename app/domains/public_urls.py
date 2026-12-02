@@ -5,6 +5,7 @@ from config import seo
 from cards.studio_views import icon
 from cards.visual_views import photo
 from cards import icon_views
+from cards import chat_views as chat
 
 
 def root(request):
@@ -12,6 +13,9 @@ def root(request):
 
 
 urlpatterns = [
+    path('c/<str:public_id>/chat', chat.public_chat, name='card_chat_public'),
+    path('c/<str:public_id>/chat/read', chat.public_read, name='card_chat_read'),
+    path('chat-images/<uuid:image_id>.webp', chat.image, name='card_chat_image'),
     path('button-icons/<str:name>.svg', icon_views.library, name='button_icon_library'),
     path('c/<str:public_id>/icon-assets/<uuid:asset_id>', icon_views.public_asset, name='button_icon_public'),
     path('template-photos/<uuid:pk>.webp', photo, name='template_photo'),

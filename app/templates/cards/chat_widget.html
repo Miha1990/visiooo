@@ -1,0 +1,16 @@
+{% load static %}
+{% if card.chat_enabled %}
+<link rel="stylesheet" href="{% static 'card-chat.css' %}">
+<section class="vchat-widget" data-public-chat="{% url 'card_chat_public' card.public_id %}" hidden aria-label="Чат визитки">
+  <button class="vchat-heading" type="button" aria-expanded="true" aria-controls="vchat-panel"><span class="vchat-avatar" aria-hidden="true">✉</span><span><b data-chat-title>Помощник</b><small data-chat-subtitle>Напишите свой вопрос</small></span><span data-chat-unread hidden></span><span data-chat-toggle aria-hidden="true">−</span></button>
+  <div id="vchat-panel" class="vchat-panel">
+    <p class="vchat-notice" data-chat-notice hidden></p>
+    <div class="vchat-messages" data-chat-messages role="log" aria-label="Переписка" aria-live="polite"></div>
+    <label class="vchat-name" data-chat-name-label>Как к вам обращаться? <small>Необязательно</small><input data-chat-name maxlength="80" autocomplete="given-name" placeholder="Имя"></label>
+    <form class="vchat-composer" data-chat-compose><label class="sr-only" for="vchat-text">Сообщение</label><textarea id="vchat-text" rows="2" maxlength="1000" placeholder="Напишите сообщение…" required></textarea><button type="submit" aria-label="Отправить сообщение">➤</button></form>
+    <p class="vchat-error" data-chat-error role="status" hidden></p>
+    <p class="vchat-privacy">Сообщения видны вам и владельцу визитки. История доступна в этом браузере, пока сохранены cookie.</p>
+  </div>
+</section>
+<script src="{% static 'card-chat-common.js' %}" defer></script><script src="{% static 'card-chat-public.js' %}" defer></script>
+{% endif %}

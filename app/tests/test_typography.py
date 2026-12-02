@@ -149,7 +149,7 @@ class TypographyFlowTests(TestCase):
         self.assertContains(page,'--run-size:30px;--run-weight:bold;--run-style:italic')
         self.assertContains(page,'>😀</span>')
 
-    def test_template_copies_fonts_and_button_colors_without_stale_name_ranges(self):
+    def test_new_template_card_retains_name_and_style_ranges(self):
         item=CardTemplate.objects.create(name='Адвокат',draft=deepcopy(DEFAULT))
         card=start_editor(self.user,item)
         card.draft.update(name='Образец',buttons=[{'kind':'phone','label':'Звонок','value':''}],buttonLayout='tiles',
@@ -160,7 +160,8 @@ class TypographyFlowTests(TestCase):
         self.client.post('/app/templates',{'template_id':item.pk})
         card=Card.objects.filter(template__isnull=True).exclude(pk=self.card.pk).get()
         self.assertEqual(card.draft['typography']['font'],'oswald')
-        self.assertNotIn('runs',card.draft['typography']['fields']['name'])
+        self.assertEqual(card.draft['name'],'Образец')
+        self.assertEqual(card.draft['typography']['fields']['name']['runs'],[{'start':0,'end':7,'color':'#123456'}])
         self.assertEqual(card.draft['typography']['fields']['button.0']['color'],'#abcdef')
         self.assertEqual(card.draft['typography']['fields']['button.0']['runs'][0]['end'],1)
         self.assertEqual(card.draft['buttons'][0]['value'],'')

@@ -1,6 +1,8 @@
 /* Customer editor follows the card-shaped fields in the reference. */
 .publication-plans{min-width:0;border:1px solid #dce3e9;border-radius:14px;padding:14px}.publication-plans legend{padding:0 6px;font-weight:600}.publication-plan,.builder-dialog .publication-plan{display:flex;align-items:center;gap:12px;padding:12px;margin:8px 0;border:1px solid #dce3e9;border-radius:12px;cursor:pointer}.publication-plan:has(input:checked){border-color:#2457db;background:#f2f5ff}.publication-plan>input{width:20px!important;min-height:20px!important;flex:0 0 20px}.publication-plan>span{display:flex;justify-content:space-between;align-items:center;gap:16px;flex:1}.publication-plan>span>span{font-size:20px;font-weight:600}.publish-panel [data-publication-message]:empty{display:none}.publish-panel [data-publication-widget]{min-width:0;width:100%}.publish-panel [hidden]{display:none!important}.publish-panel [data-publication-message]{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
 .card-builder-active:not(.inspector-active){max-width:420px!important}
+.builder-chat-controls{display:flex;flex-wrap:wrap;gap:8px;margin:20px}
+.inline-builder[data-view=preview] .builder-chat-controls{display:none}
 @media(max-width:780px){.card-builder-active:not(.inspector-active){max-width:460px!important}}
 @media(max-width:600px){
  .shell.editor.card-builder-active:not(.inspector-active){width:100%!important;max-width:100%!important;margin-inline:0!important}

@@ -15,6 +15,7 @@ from cards import icon_views
 from cards import studio_views as studio
 from cards import visual_views as visual
 from cards import client_content
+from cards import chat_views as chat
 from domains import views as domain_views
 from billing import views as billing
 from . import legal_views
@@ -22,6 +23,16 @@ from . import webapp
 from . import seo
 
 urlpatterns = [
+    path('app/cards/<uuid:pk>/chat', chat.settings_page, name='card_chat_settings'),
+    path('app/cards/<uuid:pk>/chat/save', chat.settings_save, name='card_chat_save'),
+    path('app/cards/<uuid:pk>/chat/preview', chat.preview, name='card_chat_preview'),
+    path('app/cards/<uuid:pk>/chat/images', chat.upload_image, name='card_chat_image_upload'),
+    path('app/cards/<uuid:pk>/chats', chat.inbox, name='card_chat_inbox'),
+    path('app/cards/<uuid:pk>/chats/data', chat.conversations, name='card_chat_list'),
+    path('app/cards/<uuid:pk>/chats/<uuid:thread_id>', chat.conversation, name='card_chat_thread'),
+    path('c/<str:public_id>/chat', chat.public_chat, name='card_chat_public'),
+    path('c/<str:public_id>/chat/read', chat.public_read, name='card_chat_read'),
+    path('chat-images/<uuid:image_id>.webp', chat.image, name='card_chat_image'),
     path('app/icons/config', icon_views.config, name='icon_config'),
     path('app/icons/search', icon_views.search, name='icon_search'),
     path('app/icons/resolve', icon_views.resolve, name='icon_resolve'),

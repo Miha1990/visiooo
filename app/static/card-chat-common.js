@@ -1,0 +1,93 @@
+(() => {
+  'use strict';
+  const prefix = '<!--spch-rich-v1-->';
+  function node(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  async function request(url, body, options = {}) {
+    const csrf = document.cookie.split('; ').find(s => s.startsWith('csrftoken='))?.split('=')[1] || '';
+    const response = await fetch(url, {credentials: 'same-origin', cache: 'no-store', ...options,
+      ...(body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(csrf)}, body: JSON.stringify(body)})});
+    let data;
+    try { data = await response.json(); } catch { data = {}; }
+    if (!response.ok) {
+      const error = new Error(data.error || (response.status === 404 ? 'Чат сейчас недоступен.' : 'Не удалось выполнить запрос. Повторите попытку.'));
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+  function safeUrl(value) {
+    try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) && !/[\s\\]/.test(value); } catch { return false; }
+  }
+  function plain(target, text) {
+    const parts = text.split(/(https?:\/\/[^\s<>]+)/g);
+    for (const part of parts) {
+      if (safeUrl(part)) {
+        const a = node('a', '', part); a.href = part; a.target = '_blank'; a.rel = 'noopener noreferrer'; target.append(a);
+      } else target.append(document.createTextNode(part));
+    }
+  }
+  function rich(target, value) {
+    target.replaceChildren();
+    if (!value.startsWith(prefix)) { plain(target, value); return; }
+    // Defense in depth: only recreate the small vocabulary of article answers.
+    const parsed = new DOMParser().parseFromString(value.slice(prefix.length), 'text/html');
+    const tags = new Set(['P','DIV','BR','SPAN','STRONG','B','EM','I','U','S','STRIKE','UL','OL','LI','BLOCKQUOTE','H2','H3','A','IMG']);
+    const styles = {'text-align': ['left','right','center','justify'], 'font-weight': ['bold','700','400','normal'], 'font-style': ['normal','italic'], 'text-decoration': ['underline','line-through']};
+    function copy(source, parent) {
+      if (source.nodeType === 3) { parent.append(document.createTextNode(source.textContent)); return; }
+      if (source.nodeType !== 1 || ['SCRIPT','STYLE','SVG','MATH','IFRAME','OBJECT','TEMPLATE'].includes(source.tagName)) return;
+      if (!tags.has(source.tagName)) { source.childNodes.forEach(child => copy(child, parent)); return; }
+      const el = document.createElement(source.tagName.toLowerCase());
+      if (source.tagName === 'A' && safeUrl(source.getAttribute('href') || '')) {
+        el.href = source.getAttribute('href'); el.target = '_blank'; el.rel = 'noopener noreferrer';
+        if (source.dataset.chatButton === 'true') el.dataset.chatButton = 'true';
+      }
+      if (source.tagName === 'IMG') {
+        const src = source.getAttribute('src') || '';
+        if (!/^\/chat-images\/[a-f0-9-]{36}\.webp$/.test(src)) return;
+        el.src = src; el.alt = (source.getAttribute('alt') || '').slice(0,240); el.loading = 'lazy';
+      }
+      for (const [key, values] of Object.entries(styles)) if (values.includes(source.style.getPropertyValue(key))) el.style.setProperty(key, source.style.getPropertyValue(key));
+      source.childNodes.forEach(child => copy(child, el)); parent.append(el);
+    }
+    parsed.body.childNodes.forEach(child => copy(child, target));
+  }
+  const statusLabels = {BOT: 'Отвечает помощник', WAITING: 'Ждёт ответа владельца', ACTIVE: 'Личная переписка', CLOSED: 'Диалог завершён'};
+  function messages(target, data, {mine = 'VISITOR', welcome = '', welcomePending = false, onOlder} = {}) {
+    const atBottom = target.scrollHeight - target.scrollTop - target.clientHeight < 60;
+    const oldHeight = target.scrollHeight, oldTop = target.scrollTop;
+    const fragment = document.createDocumentFragment();
+    if (data.hasOlder && onOlder) {
+      const more = node('button', 'vchat-older', 'Предыдущие сообщения'); more.type = 'button'; more.addEventListener('click', onOlder); fragment.append(more);
+    }
+    if (welcome || welcomePending) {
+      const greeting = node('div', 'vchat-bubble'); greeting.append(node('small', 'vchat-author', 'Помощник'));
+      greeting.append(node('div', welcomePending ? 'vchat-typing' : 'vchat-rich', welcomePending ? '• • •' : welcome)); fragment.append(greeting);
+    }
+    for (const message of data.messages) {
+      const bubble = node('div', `vchat-bubble${message.role === mine ? ' is-mine' : ''}`);
+      bubble.dataset.seq = message.seq;
+      bubble.append(node('small', 'vchat-author', message.role === 'BOT' ? 'Помощник' : message.role === 'OWNER' ? 'Владелец' : mine === 'VISITOR' ? 'Вы' : data.name || 'Посетитель'));
+      const text = node('div', 'vchat-rich');
+      if (message.role === 'BOT') rich(text, message.text); else plain(text, message.text);
+      const date = new Date(message.at), label = date.toLocaleString('ru-RU', {day:'2-digit', month:'2-digit',hour:'2-digit',minute:'2-digit'});
+      const read = message.role === mine ? (message.seq <= data.readThrough ? ' · Прочитано' : ' · Отправлено') : '';
+      bubble.append(text, node('small', 'vchat-time', label + read)); fragment.append(bubble);
+    }
+    target.replaceChildren(fragment);
+    if (atBottom) target.scrollTop = target.scrollHeight;
+    else target.scrollTop = oldTop + (data.prepending ? target.scrollHeight - oldHeight : 0);
+  }
+  function error(target, value) { target.textContent = value || ''; target.hidden = !value; }
+  function uuid() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    return [...b].map((v,i) => ([4,6,8,10].includes(i) ? '-' : '') + v.toString(16).padStart(2,'0')).join('');
+  }
+  window.VisioooChat = {prefix, node, request, safeUrl, rich, messages, error, uuid, statusLabels};
+})();

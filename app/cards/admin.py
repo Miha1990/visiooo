@@ -74,9 +74,10 @@ class IconAdmin(admin.ModelAdmin):
 
 @admin.register(Card)
 class CardAdmin(admin.ModelAdmin):
-    list_display = ('id', 'workspace', 'status', 'blocked', 'updated_at')
-    list_filter = ('blocked', 'status')
-    fields = ('id', 'workspace', 'public_id', 'status', 'blocked')
+    search_fields = ('public_id', 'workspace__owner__email')
+    list_display = ('id', 'workspace', 'status', 'blocked', 'chat_enabled', 'updated_at')
+    list_filter = ('blocked', 'status', 'chat_enabled')
+    fields = ('id', 'workspace', 'public_id', 'status', 'blocked', 'chat_enabled')
     readonly_fields = ('id', 'workspace', 'public_id', 'status')
 
     def has_add_permission(self, request):
