@@ -164,7 +164,7 @@
     const list=activeItems(),preferred=index>=0?index:lastStyled[editingDaisy?'daisy':'button']??list.length-1,sourceIndex=list[preferred]?preferred:list.length-1;
     const previous=list[sourceIndex],sizes=window.CardLayout.get(editor.querySelector('.contact-card')).buttons||{};
     let typography;try{typography=JSON.parse(field('typography_data')?.value||'{}');}catch{typography={};}
-    pendingPresentation=window.CardButtons.presentation(previous||{},editingDaisy?{}:sizes[sourceIndex]||{},typography.fields?.[(editingDaisy?'daisy.':'button.')+sourceIndex]||{});
+    pendingPresentation=window.CardButtons.presentation(previous||{},editingDaisy?{}:sizes[sourceIndex]||{},typography.fields?.[(editingDaisy?'daisy.':'button.')+sourceIndex]||{},index>=0&&sameKind);
     caption.value=sameKind?item.label:types.get(kind).label;target.value=sameKind?item.value:'';error.textContent='';remove.hidden=index<0;
     appearance.value=pendingPresentation.item.appearance||'framed';visualStyle.set(pendingPresentation.item.style||{});
     sizePanel.hidden=editingDaisy;

@@ -1,7 +1,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {href,icon,normalize}=require('../../static/card-buttons.js');
 
-test('new button inherits independent presentation and uploaded icon without contact data or text ranges',()=>{
+test('new button inherits visual settings without the previous logo, contact data or text ranges',()=>{
  const {presentation}=require('../../static/card-buttons.js');
  const original={kind:'phone',label:'Личный номер',value:'+79289091817',extension:'123',
   appearance:'plain',style:{backgroundColor:'#123456',textColor:'#ffffff',radius:16,fontSize:18},
@@ -9,7 +9,7 @@ test('new button inherits independent presentation and uploaded icon without con
  const geometry={span:2,rowSpan:2,shape:'auto',iconSize:24,radius:20,offsetX:30,offsetY:70};
  const typography={font:'lora',fontSize:18,align:'center',color:'#123456',runs:[{start:0,end:6,color:'#ffffff'}]};
  const copied=presentation(original,geometry,typography);
- assert.equal(copied.item.icon.customAssetId,original.icon.customAssetId);
+ assert.equal(copied.item.icon.customAssetId,undefined);assert.equal(copied.item.icon.name,undefined);assert.equal(copied.item.icon.source,'auto');
  assert.equal(copied.item.appearance,'plain');assert.equal(copied.item.style.backgroundColor,'#123456');
  for(const field of ['kind','label','value','extension'])assert.equal(copied.item[field],undefined);
  assert.equal(copied.geometry.span,2);assert.equal(copied.geometry.rowSpan,2);
@@ -27,6 +27,22 @@ test('automatic inherited icons retain their appearance and detect the new conta
  const inherited=presentation({icon:{source:'auto',size:20,position:'right',backgroundShape:'circle',backgroundSize:36}});
  const email={...inherited.item,kind:'email',value:'mail@example.test'};
  assert.equal(icons.detect(email)[0],'lucide:mail');assert.equal(email.icon.position,'right');assert.equal(email.icon.backgroundSize,36);
+});
+
+test('Instagram uses its own logo after a different manually selected logo and preserves it when edited',()=>{
+ const {presentation}=require('../../static/card-buttons.js'),icons=require('../../static/button-icons.js');
+ const previous={icon:{source:'library',name:'simple-icons:telegram',size:28,position:'left',colorMode:'brand'}};
+ const inherited=presentation(previous);
+ const instagram={kind:'instagram',value:'https://www.instagram.com/example',...inherited.item};
+ assert.equal(instagram.icon.name,undefined);assert.equal(instagram.icon.source,'auto');assert.equal(instagram.icon.size,28);
+ assert.equal(icons.detect(instagram)[0],'simple-icons:instagram');
+ assert.equal(icons.detect({...instagram,value:''})[0],'simple-icons:instagram');
+ assert.equal(icons.detect({...instagram,value:'https://t.me/typing_a_new_address'})[0],'simple-icons:instagram');
+ const custom={icon:{source:'custom',customAssetId:'my-instagram-logo',size:24,position:'right'}};
+ assert.deepEqual(presentation(custom,{}, {},true).item.icon,custom.icon);
+ const library={icon:{source:'library',name:'simple-icons:instagram',size:24}};
+ assert.deepEqual(presentation(library,{}, {},true).item.icon,library.icon);
+ assert.equal(presentation(custom).item.icon.customAssetId,undefined);
 });
 test('typed buttons preserve their action and normalize phone or web values',()=>{
  assert.equal(href({kind:'phone',value:'8 (928) 909-18-17'}),'tel:+79289091817');

@@ -17,6 +17,8 @@
     if(['phone','other_phone'].includes(item.kind)||/^tel:/i.test(value))return ['lucide:phone','#263342'];
     if(item.kind==='email'||/^mailto:/i.test(value))return ['lucide:mail','#263342'];
     if(item.kind==='file')return ['lucide:file-text','#263342'];
+    const networkHost={telegram:'t.me',whatsapp:'wa.me',instagram:'instagram.com',vk:'vk.com',youtube:'youtube.com',ok:'ok.ru',max:'max.ru',dzen:'dzen.ru',avito:'avito.ru'}[item.kind];
+    if(networkHost)return brands[networkHost];
     try{
       const url=new URL(value.includes('://')?value:'https://'+value),host=url.hostname.toLowerCase().replace(/\.$/,'');
       if(url.username||url.password)return ['lucide:link','#263342'];

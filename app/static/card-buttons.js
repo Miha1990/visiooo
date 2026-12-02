@@ -4,9 +4,16 @@
 })(typeof window !== 'undefined' ? window : globalThis, function(links, scriptUrl) {
   const kinds=new Set(['phone','other_phone','email','file','link','vk','instagram','telegram','dzen','youtube','ok','whatsapp','viber','max','other_social','threads','avito','website']);
   const icon=kind=>({other_phone:'phone',other_social:'website'})[kind]||kind;
-  function presentation(item={},geometry={},typography={}){
+  function presentation(item={},geometry={},typography={},keepIcon=false){
     const result={item:{},geometry:{},typography:{}};
-    for(const key of ['style','icon','appearance'])if(item[key]!==undefined)result.item[key]=structuredClone(item[key]);
+    for(const key of ['style','appearance'])if(item[key]!==undefined)result.item[key]=structuredClone(item[key]);
+    if(item.icon){
+      if(keepIcon)result.item.icon=structuredClone(item.icon);
+      else{
+        result.item.icon={source:'auto',enabled:true};
+        for(const key of ['size','colorMode','color','position','gap','backgroundColor','backgroundShape','backgroundSize'])if(item.icon[key]!==undefined)result.item.icon[key]=structuredClone(item.icon[key]);
+      }
+    }
     for(const key of ['width','height','iconSize','radius','shape','widthMode','widthPercent','widthPx','span','rowSpan','backgroundColor','style'])if(geometry[key]!==undefined)result.geometry[key]=structuredClone(geometry[key]);
     for(const key of ['font','fontSize','fontWeight','fontStyle','align','color'])if(typography[key]!==undefined)result.typography[key]=typography[key];
     return result;
