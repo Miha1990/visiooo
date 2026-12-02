@@ -101,10 +101,12 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  text.value='Доставка по договорённости';await text.fire('input');assert.equal(disclosure.text,'Доставка по договорённости');assert.equal(disclosure.title,'Условия заказа');
  window.CardInspector.select('contacts');assert.equal(disclosureTitle.parentElement.hidden,true);
  window.CardInspector.select(undefined,0);
- await panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='2×2').fire('click');
- assert.equal(layout.containers.contacts.mode,'tiles');assert.equal(layout.buttons[0].span,2);assert.equal(layout.buttons[0].rowSpan,2);
- window.CardInspector.select(undefined,0);assert.equal(find('Смещение X, %').parentElement.hidden,true);
- const rows=find('Занимать строк');rows.value='1';await rows.fire('input');assert.equal(layout.buttons[0].rowSpan,1);
- window.CardInspector.select('contacts');mode.value='grid';await mode.fire('change');window.CardInspector.select(undefined,0);
- assert.equal(find('Смещение X, %').parentElement.hidden,false);
+ assert.equal(panel.all().some(el=>el.tagName==='BUTTON'&&/^[124]×[124]$/.test(el.textContent)),false);
+ layout.containers.contacts.mode='tiles';window.CardInspector.select(undefined,0);
+ assert.equal(find('Адаптация ширины').parentElement.hidden,false);
+ assert.equal(find('Высота, px · 0 = автоматически').parentElement.hidden,false);
+ assert.equal(find('Количество колонок').parentElement.hidden,true);
+ const ownWidth=find('Ширина, px');ownWidth.value='83';await ownWidth.fire('input');
+ const ownHeight=find('Высота, px · 0 = автоматически');ownHeight.value='127';await ownHeight.fire('input');
+ assert.equal(layout.buttons[0].widthPx,83);assert.equal(layout.buttons[0].height,127);
 });

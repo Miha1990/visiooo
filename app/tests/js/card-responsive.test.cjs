@@ -22,30 +22,30 @@ test('published layout applies grid settings, element offsets and resets without
  responsive.apply(card,{});assert.equal(grid.dataset.responsiveLayout,'');assert.equal(bio.style.values['--element-x'],'0%');
 });
 
-test('mixed tiles use 1, 2 and 4 cells independently of glyph size and keep saved order',()=>{
- const layout={buttonOrder:[2,0,1],buttons:{0:{iconSize:16,offsetX:12,widthMode:'fixed',widthPx:20}}};
- responsive.setTileSize(layout,'0',1,1);responsive.setTileSize(layout,'1',2,1);responsive.setTileSize(layout,'2',2,2);
- assert.deepEqual(layout.buttonOrder,[2,0,1]);assert.equal(layout.containers.contacts.mode,'tiles');
- assert.equal(layout.buttons[0].iconSize,16);assert.equal(layout.buttons[0].widthPx,undefined);assert.equal(layout.buttons[0].offsetX,undefined);
- assert.deepEqual(responsive.tileSize(layout.buttons[0],layout.containers.contacts),{columns:1,rows:1});
- assert.deepEqual(responsive.tileSize(layout.buttons[1],layout.containers.contacts),{columns:2,rows:1});
- assert.deepEqual(responsive.tileSize(layout.buttons[2],layout.containers.contacts),{columns:2,rows:2});
- const config={iconSize:18},settings={mode:'tiles',columns:4,gap:8};
- for(const width of [280,360,600]){
-  const cell=responsive.cellWidth(width,settings);
-  responsive.resizeTile(config,settings,cell*2+8,cell*2+8,width);
-  assert.equal(config.span,2);assert.equal(config.rowSpan,2);assert.equal(config.iconSize,18);
- }
- responsive.resizeTile(config,settings,0,0,360);assert.equal(config.span,1);assert.equal(config.rowSpan,1);
- responsive.resizeTile(config,settings,10000,10000,360);assert.equal(config.span,4);assert.equal(config.rowSpan,4);
- assert.deepEqual(responsive.tileSize({span:6,rowSpan:4},{mode:'tiles',columns:2}),{columns:2,rows:4});
+test('resizing one tile stores its own dimensions without changing neighbours, container or glyph size',()=>{
+ const layout={buttonOrder:[2,0,1],containers:{contacts:{mode:'tiles',columns:4,gap:8}},buttons:{0:{span:1,rowSpan:1,shape:'icon',iconSize:16},1:{span:2,rowSpan:2,iconSize:24}}};
+ const before=JSON.stringify(layout.buttons[1]),container=JSON.stringify(layout.containers.contacts);
+ responsive.resizeButton(layout.buttons[0],95,137,360);
+ assert.equal(layout.buttons[0].widthMode,'fixed');assert.equal(layout.buttons[0].widthPx,95);assert.equal(layout.buttons[0].height,137);
+ assert.equal(layout.buttons[0].span,undefined);assert.equal(layout.buttons[0].rowSpan,undefined);assert.equal(layout.buttons[0].iconSize,16);
+ assert.equal(JSON.stringify(layout.buttons[1]),before);assert.equal(JSON.stringify(layout.containers.contacts),container);assert.deepEqual(layout.buttonOrder,[2,0,1]);
+ assert.deepEqual(responsive.buttonSize(layout.buttons[0],layout.containers.contacts),{width:'95px',height:'137px',aspect:'auto',minHeight:'0px'});
+ responsive.resizeButton(layout.buttons[0],0,0,360);assert.equal(layout.buttons[0].widthPx,16);assert.equal(layout.buttons[0].height,16);
+ responsive.resizeButton(layout.buttons[0],10000,10000,360);assert.equal(layout.buttons[0].widthPx,360);assert.equal(layout.buttons[0].height,720);
 });
 
-test('tile renderer measures square units and reserves a full tile around small icons',()=>{
+test('legacy tile sizes render independently and explicit sizes override old cell settings',()=>{
+ const settings={mode:'tiles',columns:4,gap:8};
+ assert.equal(responsive.buttonSize({span:2,rowSpan:2},settings).height,'calc(var(--responsive-cell,64px) * 2 + 8px)');
+ const own=responsive.buttonSize({span:2,rowSpan:2,widthMode:'fixed',widthPx:70,height:110},settings);
+ assert.equal(own.width,'70px');assert.equal(own.height,'110px');
+});
+
+test('published contacts use independent dimensions even when a saved layout used a cell grid',()=>{
  const node=dataset=>({dataset,clientWidth:360,style:{values:{},setProperty(k,v){this.values[k]=String(v);},removeProperty(k){delete this.values[k];}},hasAttribute:k=>k==='data-layout-button'&&dataset.layoutButton!==undefined});
  const grid=node({}),button=node({layoutButton:'0',sizeShape:'icon'});
  const card={querySelector:s=>s==='.builder-contact-buttons'?grid:null,querySelectorAll:s=>s.startsWith('[data-block-icon-bank]')?[]:[button]};
- responsive.apply(card,{containers:{contacts:{mode:'tiles',columns:4,gap:8}},buttons:{0:{span:2,rowSpan:2,iconSize:12,shape:'icon',offsetX:10,offsetY:50}}});
- assert.equal(grid.style.values['--responsive-cell'],'84px');assert.equal(button.style.values['--element-grid-position'],'span 2');
- assert.equal(button.style.values['--element-grid-rows'],'span 2');assert.equal(button.style.values['--element-x'],'0%');assert.equal(button.style.values['--element-y'],'0px');
+ responsive.apply(card,{containers:{contacts:{mode:'tiles',columns:4,gap:8}},buttons:{0:{widthMode:'fixed',widthPx:75,height:123,iconSize:12,shape:'icon'}}});
+ assert.equal(grid.dataset.independentTiles,'true');assert.equal(grid.style.values['--responsive-cell'],'84px');
+ assert.equal(button.style.values['--independent-width'],'75px');assert.equal(button.style.values['--independent-height'],'123px');
 });

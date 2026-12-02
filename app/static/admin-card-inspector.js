@@ -70,9 +70,10 @@
   textPreview.readOnly=!editable;textPreview.maxLength=isTextBlock()?1000:80;
  }
  const geometry=section('Размер и положение',true);
- const widthMode=select(geometry,'Адаптация ширины',[['','Как в оформлении'],['fill','Растянуть по ширине'],['percent','Доля ширины, %'],['fixed','Фиксированный размер, px']],value=>persistLayout((layout,cfg)=>{if(value)cfg.widthMode=value;else delete cfg.widthMode;if(value==='fixed'&&selectedKey==='avatar'){window.CardLayout.preserveAvatarSize(card,layout);cfg.widthPx=layout.avatarWidth;}}));
- const width=range(geometry,'Ширина, %',5,100,value=>persistLayout((layout,cfg)=>{cfg.widthMode='percent';cfg.widthPercent=value;}));
- const pixels=range(geometry,'Ширина, px',16,1200,value=>persistLayout((layout,cfg)=>{cfg.widthMode='fixed';cfg.widthPx=value;if(selectedKey==='avatar')layout.avatarWidth=value;}));
+ const keepButtonHeight=cfg=>{if(isButton()&&!cfg.height)cfg.height=Math.round(element()?.offsetHeight||44);};
+ const widthMode=select(geometry,'Адаптация ширины',[['','Как в оформлении'],['fill','Растянуть по ширине'],['percent','Доля ширины, %'],['fixed','Фиксированный размер, px']],value=>persistLayout((layout,cfg)=>{keepButtonHeight(cfg);if(value)cfg.widthMode=value;else delete cfg.widthMode;if(value==='fixed'&&selectedKey==='avatar'){window.CardLayout.preserveAvatarSize(card,layout);cfg.widthPx=layout.avatarWidth;}}));
+ const width=range(geometry,'Ширина, %',5,100,value=>persistLayout((layout,cfg)=>{keepButtonHeight(cfg);cfg.widthMode='percent';cfg.widthPercent=value;}));
+ const pixels=range(geometry,'Ширина, px',16,1200,value=>persistLayout((layout,cfg)=>{keepButtonHeight(cfg);cfg.widthMode='fixed';cfg.widthPx=value;if(selectedKey==='avatar')layout.avatarWidth=value;}));
  const height=range(geometry,'Высота, px · 0 = автоматически',0,720,value=>persistLayout((layout,cfg)=>{cfg.height=value;cfg.shape='auto';}));
  const mapHeight=range(geometry,'Высота карты, px',80,720,value=>persistLayout((layout,cfg)=>cfg.height=value));
  const shape=select(geometry,'Форма',[['auto','По содержимому'],['square','Квадрат'],['circle','Круг'],['icon','Только значок']],value=>persistLayout((layout,cfg)=>{cfg.shape=value;cfg.height=0;}));
@@ -82,14 +83,11 @@
  const flow=section('Сетка и адаптация');
  const flowScope=node('p',{class:'inspector-hint'});flow.append(flowScope);
  const containerName=()=>isButton()||selectedKey==='contacts'?'contacts':'body';
- flow.append(node('p',{class:'inspector-hint'},'Плитки как в центре управления: 1×1, 2×1 или 2×2 клетки. Размер значка меняется отдельно. Перетаскивайте кнопки для изменения порядка.'));
- const tilePresets=node('div',{class:'inspector-actions'});flow.append(tilePresets);
- for(const [w,h]of [[1,1],[2,1],[2,2],[4,1]])action(tilePresets,`${w}×${h}`,()=>{if(isButton())persistLayout(layout=>window.CardResponsive.setTileSize(layout,selectedKey.split(':')[1],w,h));});
- const mode=select(flow,'Раскладка',[['','Как в оформлении'],['column','Вертикальный столбец'],['grid','Ряды с фиксированным числом колонок'],['tiles','Плитки по клеткам']],value=>persistLayout(layout=>{const name=containerName();if(value==='tiles'&&name!=='contacts')return;layout.containers??={};if(value)layout.containers[name]={...layout.containers[name],mode:value,columns:layout.containers[name]?.columns||(value==='tiles'?4:3),gap:layout.containers[name]?.gap??8};else{delete layout.containers[name];if(!Object.keys(layout.containers).length)delete layout.containers;}}));
+ flow.append(node('p',{class:'inspector-hint'},'Ширина и высота каждой плитки настраиваются отдельно. Размеры соседних плиток при этом не меняются. Перетаскивайте кнопки для изменения порядка.'));
+ const mode=select(flow,'Раскладка',[['','Как в оформлении'],['column','Вертикальный столбец'],['grid','Ряды с фиксированным числом колонок']],value=>persistLayout(layout=>{const name=containerName();layout.containers??={};if(value)layout.containers[name]={...layout.containers[name],mode:value,columns:layout.containers[name]?.columns||3,gap:layout.containers[name]?.gap??8};else{delete layout.containers[name];if(!Object.keys(layout.containers).length)delete layout.containers;}}));
  const columns=range(flow,'Количество колонок',1,6,value=>persistLayout(layout=>{const name=containerName();(layout.containers??={})[name]={...layout.containers[name],mode:layout.containers[name]?.mode==='tiles'?'tiles':'grid',columns:value};}));
- const gap=range(flow,'Расстояние между элементами, px',0,40,value=>persistLayout(layout=>{const name=containerName();(layout.containers??={})[name]={mode:'grid',columns:3,...layout.containers[name],gap:value};}));
+ const gap=range(flow,'Расстояние между элементами, px',0,40,value=>persistLayout(layout=>{const name=containerName();(layout.containers??={})[name]={...(name==='body'?{mode:'grid',columns:3}:{}),...layout.containers[name],gap:value};}));
  const span=range(flow,'Занимать колонок',1,6,value=>persistLayout((layout,cfg)=>cfg.span=value));
- const rowSpan=range(flow,'Занимать строк',1,4,value=>persistLayout((layout,cfg)=>cfg.rowSpan=value));
  const textSection=section('Текст'),textTarget=select(textSection,'Текст элемента',[],()=>{textSelection=null;syncText();});
  const disclosureTitle=control(textSection,'Заголовок раскрывающегося списка','text',{maxlength:120},value=>{if(isTextBlock())window.CardTextBlocks.updateTitle(selectedKey,value);});disclosureTitle.parentElement.hidden=true;
  const textPreview=node('textarea',{class:'inspector-text-selection',rows:'3',readonly:'','aria-label':'Выделите текст для оформления'});
@@ -160,10 +158,9 @@
    widthMode.value=cfg.widthMode||'';setRange(width,cfg.widthPercent||cfg.width||100);setRange(pixels,cfg.widthPx||120);setRange(height,cfg.height||0);shape.value=cfg.shape||'auto';setRange(x,cfg.offsetX||0);setRange(y,cfg.offsetY||0);shape.parentElement.hidden=!isButton();
    height.parentElement.hidden=selectedKey==='map';mapHeight.parentElement.hidden=selectedKey!=='map';setRange(mapHeight,cfg.height||320);
    width.parentElement.hidden=widthMode.value!=='percent';pixels.parentElement.hidden=widthMode.value!=='fixed';
-    mode.value=container.mode||'';setRange(columns,container.columns||(container.mode==='tiles'?4:3));setRange(gap,container.gap??8);setRange(span,cfg.span||1);setRange(rowSpan,cfg.rowSpan||1);
-    tilePresets.hidden=!isButton();rowSpan.parentElement.hidden=!isButton()||container.mode!=='tiles';
-    const tileOption=Array.from(mode.children).find(option=>option.value==='tiles');if(tileOption)tileOption.disabled=containerName()!=='contacts';
-    const tiled=isButton()&&container.mode==='tiles';for(const control of [widthMode,x,y])control.parentElement.hidden=tiled;height.parentElement.hidden=tiled||selectedKey==='map';if(tiled){width.parentElement.hidden=true;pixels.parentElement.hidden=true;}
+    mode.value=container.mode||'';setRange(columns,container.columns||3);setRange(gap,container.gap??8);setRange(span,cfg.span||1);
+    mode.parentElement.hidden=columns.parentElement.hidden=span.parentElement.hidden=isButton()||selectedKey==='contacts';
+    widthMode.parentElement.hidden=false;
    flowScope.textContent=containerName()==='contacts'?'Контейнер контактных кнопок':'Контейнер блоков визитки';icons.hidden=['cover','avatar','logo'].includes(selectedKey);
    const icon=currentIcon();iconPosition.value=icon.position==='only'?'top':icon.position||'top';setRange(iconSize,cfg.iconSize||icon.size||22);iconMode.value=icon.colorMode||'text';iconColor.value=icon.color||'#263342';iconColor.parentElement.hidden=iconMode.value!=='custom';setRange(iconGap,icon.gap??8);
    iconPreview.replaceChildren();if(window.ButtonIcon.create){const sample=window.ButtonIcon.create({kind:isButton()?item().kind:selectedKey,value:item()?.value||'',icon:{...icon,size:cfg.iconSize||icon.size||22}},new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href);if(sample)iconPreview.append(sample);else iconPreview.textContent='Без значка';}
