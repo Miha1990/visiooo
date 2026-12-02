@@ -30,15 +30,27 @@
   const advanced=()=>editor.dataset.editMode==='advanced';
   for(const [mode,label]of [['simple','Простой'],['advanced','Продвинутый']]){const button=node('button',{type:'button','data-edit-mode':mode,'aria-pressed':String(mode==='simple')},label);button.addEventListener('click',()=>{endGesture();suppressClickUntil=0;editor.dataset.editMode=mode;status.textContent='';sync();});modes.append(button);}
   host.append(modes,actions);if(tools)host.append(tools);host.append(preview,status);form.prepend(host);editor.classList.add('inline-builder');
-  let syncing=false,pendingContact=null;
+  let syncing=false,pendingContact=null,selection=null,insertionAnchor=null;
+  function rememberSelection(el){
+    if(!el)return;
+    const button=el.hasAttribute('data-layout-button'),block=button?el.closest('[data-layout-block]'):el;
+    selection={block:block?.dataset.layoutBlock||(button?'contacts':''),button:button?Number(el.dataset.layoutButton):null};
+  }
+  card.addEventListener('card:selection',event=>rememberSelection(event.detail.element));
+  form.addEventListener('card:begin-insert',()=>{
+    if(!selection)rememberSelection(card.querySelector('.size-selected'));
+    insertionAnchor=selection?{...selection}:null;
+  });
   const insertion=node('div',{class:'inline-insert-toolbar'}),insertionButton=node('button',{type:'button'},'+ Добавить блок');
   insertion.append(insertionButton);host.prepend(insertion);insertionButton.addEventListener('click',()=>api.choose());
   const input=name=>form.elements.namedItem(name),value=name=>input(name)?.value.trim()||'';
   function hasContent(key){if(api.isRemoved(key))return false;if(key==='carousel')return Boolean(card.querySelector('.carousel-slide'));if(key==='video')return Boolean(window.CardVideos?.fromForm(form).length);if(key==='business')return Boolean(value('work_status')||Array.from({length:7},(_,day)=>value(`work_${day}_open`)&&value(`work_${day}_close`)).some(Boolean));if(key==='map')return Boolean(value('map_address'));if(key==='daisy'){try{return (JSON.parse(input('daisy_data').value||'{}').items||[]).length>0;}catch{return false;}}return true;}
   function persist(){const source=input('layout_data');source.value=JSON.stringify(layout.get(card));source.dispatchEvent(new Event('input',{bubbles:true}));}
   function insert(key){
-    const config=layout.get(card),order=config.order||[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].filter(el=>!el.hidden&&!el.closest('[hidden]')).map(keyFor);
-    config.order=window.CardEditorDrag.insertOrder(order.filter(item=>item!==key),key);
+    const config=layout.get(card),visible=[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].filter(el=>!el.hasAttribute('data-layout-button')&&!el.hidden&&!el.closest('[hidden]')).map(keyFor);
+    const order=[...new Set([...(config.order||[]),...visible])],anchor=insertionAnchor||selection;
+    config.order=window.CardEditorDrag.insertOrder(order,key,anchor?.block);
+    insertionAnchor=null;
     layout.set(card,config);persist();sync();
   }
   function insertionControls(editing){insertion.hidden=!editing;}
@@ -64,10 +76,21 @@
     grid.append(add);
   }
   let buttonCount=JSON.parse(input('button_items')?.value||'[]').length;
-  form.addEventListener('input',event=>{if(event.target.name!=='button_items')return;let items;try{items=JSON.parse(event.target.value);}catch{return;}const added=items.length>buttonCount;buttonCount=items.length;if(added&&!layout.get(card).order?.includes('contacts'))insert('contacts');},true);
+  form.addEventListener('input',event=>{
+    if(event.target.name!=='button_items')return;let items;try{items=JSON.parse(event.target.value);}catch{return;}
+    const before=buttonCount,added=items.length>before,anchor=insertionAnchor||selection;buttonCount=items.length;
+    if(!added)return;
+    if(!before)insert('contacts');
+    else if(!pendingContact&&Number.isInteger(anchor?.button)&&anchor.button>=0&&anchor.button<before){
+      const config=layout.get(card);let order=[...new Set([...(config.buttonOrder||[]),...Array.from({length:before},(_,index)=>index)])],after=anchor.button;
+      for(let index=before;index<items.length;index++){order=window.CardEditorDrag.insertOrder(order,index,after);after=index;}
+      config.buttonOrder=order;layout.set(card,config);persist();
+    }
+    insertionAnchor=null;
+  },true);
   form.addEventListener('input',event=>{if(event.target.name!=='button_items'||!pendingContact)return;let items;try{items=JSON.parse(event.target.value);}catch{return;}if(items.length>pendingContact.count){const config=layout.get(card);config.buttons??={};for(let i=pendingContact.count;i<items.length;i++)config.buttons[i]={...pendingContact.config,...config.buttons[i]};input('layout_data').value=JSON.stringify(config);layout.set(card,config);pendingContact=null;}},true);
   editor.addEventListener('close',()=>{setTimeout(()=>{if(!editor.querySelector('dialog[open]'))pendingContact=null;},0);},true);
-  function edit(key,index){if(editor.dataset.adminEditor==='true'&&window.CardInspector){window.CardInspector.select(key,index);return;}if(index!==undefined)api.choose('all',Number(index));else if(key?.startsWith('text-'))window.CardTextBlocks?.open(key);else if(['identity','bio'].includes(key))api.profile();else if(['cover','avatar','logo'].includes(key))editor.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`)?.click();else if(key==='save')window.CardActionButtons?.open('save');else if(key==='daisy')api.daisy();else if(['carousel','video','map','document'].includes(key))api.openMedia(key);else if(key==='business')api.features();else api.choose();}
+  function edit(key,index){rememberSelection(card.querySelector(index!==undefined?`[data-layout-button="${index}"]`:`[data-layout-block="${key}"]`));if(editor.dataset.adminEditor==='true'&&window.CardInspector){window.CardInspector.select(key,index);return;}if(index!==undefined)api.choose('all',Number(index));else if(key?.startsWith('text-'))window.CardTextBlocks?.open(key);else if(['identity','bio'].includes(key))api.profile();else if(['cover','avatar','logo'].includes(key))editor.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`)?.click();else if(key==='save')window.CardActionButtons?.open('save');else if(key==='daisy')api.daisy();else if(['carousel','video','map','document'].includes(key))api.openMedia(key);else if(key==='business')api.features();else api.choose();}
   card.addEventListener('card:edit-block',event=>edit(event.detail.key,event.detail.index));
   function keyFor(el){return el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;}
   function peers(el){return (el.hasAttribute('data-layout-button')?[...el.parentElement.querySelectorAll(':scope>[data-layout-button]')]:[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')]).filter(item=>!item.hidden&&!item.closest('[hidden]'));}

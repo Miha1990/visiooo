@@ -182,7 +182,7 @@
     fileUpload.hidden=kind!=='file'||!media.has('document');edit.showModal();prepareAutoIcon();
   }
   let choiceGroup='all',choiceIndex=-1;
-  function choose(group='all',index=-1,inDaisy=false){editingDaisy=inDaisy;if(index>=0){editButton(index);return;}choiceGroup=group;choiceIndex=index;search.value='';filter();chooser.showModal();search.focus();}
+  function choose(group='all',index=-1,inDaisy=false){editingDaisy=inDaisy;if(index>=0){editButton(index);return;}if(!inDaisy)form.dispatchEvent(new Event('card:begin-insert'));choiceGroup=group;choiceIndex=index;search.value='';filter();chooser.showModal();search.focus();}
   function filter(){
     const text=search.value.toLowerCase().trim();choices.replaceChildren();
     for(const group of ['Реквизиты','Дополнительный контент','Соцсети и мессенджеры']){

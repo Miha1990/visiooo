@@ -10,6 +10,7 @@ test('block insertion places documents after the carousel and moves existing blo
  assert.deepEqual(drag.insertOrder(['carousel','video'],'map','carousel',false),['map','carousel','video']);
  assert.deepEqual(drag.insertOrder(['carousel','video'],'carousel','carousel',true),['carousel','video']);
  assert.deepEqual(drag.insertOrder(['carousel','video'],'document','missing'),['carousel','video','document']);
+ assert.deepEqual(drag.insertOrder([0,1,2],3,0),[0,3,1,2]);
 });
 
 test('a bottom block can be dropped before the first block and into gaps',()=>{
@@ -95,8 +96,36 @@ function fixture(contacts=false,keys=['identity','bio','video']){
  const document={body,getElementById:()=>form,querySelector:()=>editor,createElement(tag){const el=new Element();el.tagName=tag;return el;}};
  const event=target=>({target,button:0,pointerId:1,pointerType:'mouse',clientX:150,clientY:800,cancelable:true,preventDefault(){},stopPropagation(){}});
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/card-inline.js'),'utf8'),{window,document,innerHeight:900,navigator:{},getComputedStyle:()=>({overflowY:'visible'}),MutationObserver:class{observe(){}},Event:class{constructor(type){this.type=type;}},setTimeout:fn=>(timer=fn,1),clearTimeout(){},requestAnimationFrame:fn=>(frame=fn,1),cancelAnimationFrame(){}});
- return {editor,card,blocks,buttons,selected,get editingOptions(){return editingOptions;},fields,config,event,window,hold:()=>timer(),runFrame:()=>frame(),get scroll(){return scroll;},fire(key,event){for(const fn of window.events[key]||[])fn(event);}};
+ return {editor,form,card,blocks,buttons,selected,get editingOptions(){return editingOptions;},fields,config,event,window,hold:()=>timer(),runFrame:()=>frame(),get scroll(){return scroll;},fire(key,event){for(const fn of window.events[key]||[])fn(event);}};
 }
+
+test('adding a block inserts after the selection captured before opening the chooser',()=>{
+ const f=fixture();
+ f.card.fire('card:selection',{detail:{element:f.blocks[0]}});f.form.fire('card:begin-insert');
+ // Opening a new editor must not replace the anchor captured by Add block.
+ f.card.fire('card:selection',{detail:{element:f.blocks[2]}});
+ f.form.fire('card:insert-block',{detail:{key:'text-a1234567'}});
+ assert.deepEqual(JSON.parse(f.fields.layout_data.value).order,['identity','text-a1234567','bio','video']);
+});
+
+test('reusing a block after itself keeps it in order and missing selections append safely',()=>{
+ const f=fixture();f.card.fire('card:selection',{detail:{element:f.blocks[1]}});f.form.fire('card:begin-insert');
+ f.form.fire('card:insert-block',{detail:{key:'bio'}});
+ assert.deepEqual(JSON.parse(f.fields.layout_data.value).order,['identity','bio','video']);
+ const g=fixture();g.form.fire('card:begin-insert');g.form.fire('card:insert-block',{detail:{key:'map'}});
+ assert.deepEqual(JSON.parse(g.fields.layout_data.value).order,['identity','bio','video','map']);
+});
+
+test('a contact selection anchors block insertion to the contact group and new buttons to its selected contact',()=>{
+ const f=fixture(2,['identity','contacts','bio']);
+ f.card.fire('card:selection',{detail:{element:f.buttons[0]}});f.form.fire('card:begin-insert');
+ f.form.fire('card:insert-block',{detail:{key:'carousel'}});
+ assert.deepEqual(JSON.parse(f.fields.layout_data.value).order,['identity','contacts','carousel','bio']);
+ // Seed existing button count, then add a contact after the first one (index 0).
+ f.form.fire('input',{target:{name:'button_items',value:'[{},{}]'}});
+ f.form.fire('card:begin-insert');f.form.fire('input',{target:{name:'button_items',value:'[{},{},{}]'}});
+ assert.deepEqual(JSON.parse(f.fields.layout_data.value).buttonOrder,[0,2,1]);
+});
 
 test('simple mode drags a newly added bottom block to the top and persists its order',()=>{
  const f=fixture();assert.equal(f.editor.dataset.editMode,'simple');
