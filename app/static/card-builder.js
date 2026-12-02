@@ -149,7 +149,10 @@
       const preview=editor.querySelector('.contact-card'),layout=window.CardLayout.get(preview),config={...(isNew?pendingPresentation?.geometry:{}),...layout.buttons?.[editing],iconSize:Number(iconSize.value)};
       if(compact.checked){config.shape='icon';config.height=config.iconSize;delete config.width;}
       else if(config.shape==='icon'){config.shape='square';config.height=0;config.width=25;}
-      (layout.buttons??={})[editing]=config;field('layout_data').value=JSON.stringify(layout);window.CardLayout.set(preview,layout);
+      (layout.buttons??={})[editing]=config;
+      if(isNew&&(compact.checked||preview.dataset?.buttonLayout==='tiles')){const grid=preview.querySelector('.builder-contact-buttons');if(grid)window.CardResponsive?.enableCells(grid,layout);config.cells={width:1,height:1};((layout.containers??={}).contacts??={}).mode='cells';}
+      if(layout.containers?.contacts?.mode==='cells')config.cells??={width:1,height:1};
+      field('layout_data').value=JSON.stringify(layout);window.CardLayout.set(preview,layout);
     }
     if(isNew&&pendingPresentation&&Object.keys(pendingPresentation.typography).length){const input=field('typography_data');if(input){let data;try{data=JSON.parse(input.value||'{}');}catch{data={};}(data.fields??={})[(editingDaisy?'daisy.':'button.')+editing]=structuredClone(pendingPresentation.typography);input.value=JSON.stringify(data);input.dispatchEvent(new Event('input',{bubbles:true}));}}
     lastStyled[editingDaisy?'daisy':'button']=editing;

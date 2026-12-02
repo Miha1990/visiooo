@@ -76,7 +76,7 @@
  const pixels=range(geometry,'Ширина, px',16,1200,value=>persistLayout((layout,cfg)=>{keepButtonHeight(cfg);cfg.widthMode='fixed';cfg.widthPx=value;if(selectedKey==='avatar')layout.avatarWidth=value;}));
  const height=range(geometry,'Высота, px · 0 = автоматически',0,720,value=>persistLayout((layout,cfg)=>{cfg.height=value;cfg.shape='auto';}));
  const mapHeight=range(geometry,'Высота карты, px',80,720,value=>persistLayout((layout,cfg)=>cfg.height=value));
- const shape=select(geometry,'Форма',[['auto','По содержимому'],['square','Квадрат'],['circle','Круг'],['icon','Только значок']],value=>persistLayout((layout,cfg)=>{cfg.shape=value;cfg.height=0;}));
+ const shape=select(geometry,'Форма',[['auto','По содержимому'],['square','Квадрат'],['rounded','Скруглённый квадрат'],['circle','Круг'],['icon','Только значок']],value=>persistLayout((layout,cfg)=>{cfg.shape=value;cfg.height=0;}));
  const x=range(geometry,'Смещение X, %',-50,50,value=>persistLayout((layout,cfg)=>cfg.offsetX=value));
  const y=range(geometry,'Смещение Y, px',-240,240,value=>persistLayout((layout,cfg)=>cfg.offsetY=value));
  action(geometry,'Сбросить смещение',()=>persistLayout((layout,cfg)=>{delete cfg.offsetX;delete cfg.offsetY;}));
@@ -141,7 +141,7 @@
  action(actions,'Добавить блок',()=>window.CardBuilder.choose());
  const deleteText=action(actions,'Удалить текстовый блок',()=>window.CardTextBlocks.remove(selectedKey));
  const editContent=action(actions,'Редактировать содержимое',()=>{if(isButton())window.CardBuilder.choose('all',Number(selectedKey.split(':')[1]));else if(selectedKey==='save')window.CardActionButtons.open('save');else if(isTextBlock())window.CardTextBlocks.open(selectedKey);else if(['identity','bio'].includes(selectedKey))window.CardBuilder.profile();else if(['carousel','video','map','document'].includes(selectedKey))window.CardBuilder.openMedia(selectedKey);else if(selectedKey==='business')window.CardBuilder.features();else if(selectedKey==='daisy')window.CardBuilder.daisy();else if(['contacts','socials'].includes(selectedKey))window.CardBuilder.choose(selectedKey==='socials'?'social':'all');else editor.querySelector(`.builder-image-${selectedKey==='cover'?'header':selectedKey} input[type=file]`)?.click();});
- action(actions,'Сбросить размер и положение',()=>persistLayout((layout,cfg)=>{for(const key of ['width','height','iconSize','radius','shape','widthMode','widthPercent','widthPx','offsetX','offsetY','span'])delete cfg[key];if(selectedKey==='avatar')delete layout.avatarWidth;}));
+ action(actions,'Сбросить размер и положение',()=>persistLayout((layout,cfg)=>{for(const key of ['width','height','iconSize','radius','shape','widthMode','widthPercent','widthPx','offsetX','offsetY','span','cells'])delete cfg[key];if(selectedKey==='avatar')delete layout.avatarWidth;}));
  const variantControl=styleControls.element.querySelector('[aria-label="Вид кнопки"]');if(variantControl){const label=variantControl.parentElement;label.textContent='Вид элемента';label.append(variantControl);variantControl.setAttribute('aria-label','Вид элемента');}
  for(const label of styleControls.element.children){if(label.tagName==='LEGEND')label.hidden=true;const input=label.querySelector?.('[aria-label="Размер текста"],[aria-label="Цвет текста"]');if(input)label.hidden=true;}
  function setRange(input,value){input.value=value;input.parentElement.querySelector('output').textContent=String(value);}
@@ -161,6 +161,8 @@
     mode.value=container.mode||'';setRange(columns,container.columns||3);setRange(gap,container.gap??8);setRange(span,cfg.span||1);
     mode.parentElement.hidden=columns.parentElement.hidden=span.parentElement.hidden=isButton()||selectedKey==='contacts';
     widthMode.parentElement.hidden=false;
+    if(isButton()&&container.mode==='cells'){widthMode.parentElement.hidden=width.parentElement.hidden=pixels.parentElement.hidden=height.parentElement.hidden=x.parentElement.hidden=y.parentElement.hidden=true;}
+    gap.parentElement.hidden=containerName()==='contacts'&&container.mode==='cells';
    flowScope.textContent=containerName()==='contacts'?'Контейнер контактных кнопок':'Контейнер блоков визитки';icons.hidden=['cover','avatar','logo'].includes(selectedKey);
    const icon=currentIcon();iconPosition.value=icon.position==='only'?'top':icon.position||'top';setRange(iconSize,cfg.iconSize||icon.size||22);iconMode.value=icon.colorMode||'text';iconColor.value=icon.color||'#263342';iconColor.parentElement.hidden=iconMode.value!=='custom';setRange(iconGap,icon.gap??8);
    iconPreview.replaceChildren();if(window.ButtonIcon.create){const sample=window.ButtonIcon.create({kind:isButton()?item().kind:selectedKey,value:item()?.value||'',icon:{...icon,size:cfg.iconSize||icon.size||22}},new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href);if(sample)iconPreview.append(sample);else iconPreview.textContent='Без значка';}

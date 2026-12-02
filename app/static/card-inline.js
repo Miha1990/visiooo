@@ -73,7 +73,7 @@
     const span=tiled?1:window.CardEditorDrag.contactGap(spans,columns),add=node('button',{type:'button','data-empty-contact':'','data-inline-edit':'contacts',class:'inline-add-contact','aria-label':'Добавить контакт',title:'Добавить контакт'},'+');
     add.style.setProperty('--add-span',span);add.style.setProperty('--add-radius',style.borderRadius);add.style.setProperty('--add-height',(tiled?window.CardResponsive.cellWidth(grid.clientWidth||grid.getBoundingClientRect().width,tileSettings):last.getBoundingClientRect().height)+'px');
     if(independent){add.style.setProperty('--add-width',(last.offsetWidth||last.getBoundingClientRect().width)+'px');add.style.setProperty('--add-height',(last.offsetHeight||last.getBoundingClientRect().height)+'px');}
-    add.addEventListener('click',()=>{let count=0;try{count=JSON.parse(value('button_items')||'[]').length;}catch{}const widths=[25,33,50,66,75,100],width=widths.reduce((a,b)=>Math.abs(a-span/columns*100)<=Math.abs(b-span/columns*100)?a:b);pendingContact={count,config:independent?{widthMode:'fixed',widthPx:Math.round(last.offsetWidth||last.getBoundingClientRect().width),height:Math.round(last.offsetHeight||last.getBoundingClientRect().height),shape:last.dataset.sizeShape||'auto'}:tiled?{span:1,rowSpan:1,shape:'icon'}:{width,shape:last.dataset.sizeShape||'square'}};api.choose();});
+    add.addEventListener('click',()=>{let count=0;try{count=JSON.parse(value('button_items')||'[]').length;}catch{}const widths=[25,33,50,66,75,100],width=widths.reduce((a,b)=>Math.abs(a-span/columns*100)<=Math.abs(b-span/columns*100)?a:b);pendingContact={count,config:grid.dataset.cellGrid==='true'?{cells:{width:1,height:1},shape:last.dataset.sizeShape||'auto'}:independent?{widthMode:'fixed',widthPx:Math.round(last.offsetWidth||last.getBoundingClientRect().width),height:Math.round(last.offsetHeight||last.getBoundingClientRect().height),shape:last.dataset.sizeShape||'auto'}:tiled?{span:1,rowSpan:1,shape:'icon'}:{width,shape:last.dataset.sizeShape||'square'}};api.choose();});
     grid.append(add);
   }
   let buttonCount=JSON.parse(input('button_items')?.value||'[]').length;
@@ -98,7 +98,7 @@
   function reorder(el,target,after,overlap=50,avatarX=50){
     const isButton=el.hasAttribute('data-layout-button');if(!target||isButton!==target.hasAttribute('data-layout-button'))return;const list=peers(el);if(!list.includes(target)||el===target)return;
     const keys=list.map(keyFor),key=keyFor(el),onCover=key==='avatar'&&keyFor(target)==='cover';keys.splice(keys.indexOf(key),1);keys.splice(keys.indexOf(keyFor(target))+(onCover||after?1:0),0,key);
-    const config=layout.get(card);if(isButton)config.buttonOrder=keys.map(key=>Number(key.split(':')[1]));else{config.order=keys;if(key==='avatar'){config.avatarOverlap=onCover?overlap:0;if(onCover)config.avatarX=avatarX;}}
+    const config=layout.get(card);if(isButton){config.buttonOrder=keys.map(key=>Number(key.split(':')[1]));if(config.containers?.contacts?.mode==='cells')for(const cfg of Object.values(config.buttons||{}))if(cfg.cells){delete cfg.cells.column;delete cfg.cells.row;}}else{config.order=keys;if(key==='avatar'){config.avatarOverlap=onCover?overlap:0;if(onCover)config.avatarX=avatarX;}}
     layout.set(card,config);persist();status.textContent=onCover?'Фото наложено на обложку. Сохраните визитку.':'Порядок блоков изменён. Сохраните визитку.';
   }
   // Touch listeners let a normal swipe scroll, but keep the held gesture in the editor.
@@ -111,7 +111,7 @@
     g.placeholder.style.setProperty('outline','2px dashed var(--accent,#2457db)','important');g.placeholder.style.setProperty('outline-offset','-2px','important');
     const parent=g.parent.getBoundingClientRect(),scale=parent.width/Math.max(1,g.parent.offsetWidth||parent.width);
     g.dragStyles=new Map();
-    for(const [key,value] of Object.entries({position:'absolute',left:(g.rect.left-parent.left)/scale+'px',top:(g.rect.top-parent.top)/scale+'px',width:g.rect.width/scale+'px',height:g.rect.height/scale+'px',margin:'0'})){
+    for(const [key,value] of Object.entries({position:'absolute','grid-column':'auto','grid-row':'auto',left:(g.rect.left-parent.left)/scale+'px',top:(g.rect.top-parent.top)/scale+'px',width:g.rect.width/scale+'px',height:g.rect.height/scale+'px',margin:'0'})){
       g.dragStyles.set(key,[g.el.style.getPropertyValue(key),g.el.style.getPropertyPriority(key)]);g.el.style.setProperty(key,value,'important');
     }
     g.previewAnimations=new Map();

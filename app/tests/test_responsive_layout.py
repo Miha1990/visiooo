@@ -37,6 +37,26 @@ class ResponsiveLayoutTests(TestCase):
                     {'kind':'telegram','label':'Личный Telegram','value':'@anna'},
                     {'kind':'email','label':'Почта','value':'anna@example.test'}]}),**values}
 
+    def test_integer_cell_sizes_and_positions_survive_save_reload_and_publish(self):
+        layout={'containers':{'contacts':{'mode':'cells'}},'buttonOrder':[1,0],
+                'buttons':{'0':{'shape':'circle','iconSize':24,'cells':{'width':2,'height':1,'column':0,'row':0}},
+                           '1':{'shape':'rounded','cells':{'width':1,'height':2,'column':2,'row':0}}}}
+        buttons=[{'kind':'telegram','label':f'Tile {i}','value':f'https://t.me/example_{i}'} for i in range(2)]
+        response=self.client.post(f'/app/cards/{self.card.pk}/edit',self.data(
+            layout_data=json.dumps(layout),button_items=json.dumps(buttons)))
+        self.assertEqual(response.status_code,303,response.content)
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.draft['layout'],layout)
+        self.assertEqual(json.loads(CardForm.for_card(self.card)['layout_data'].value()),layout)
+        publish_card(self.user,self.card.pk,self.card.draft_version)
+        page=Client().get(f'/c/{self.card.public_id}')
+        self.assertContains(page,'"cells": {"width": 2, "height": 1, "column": 0, "row": 0}')
+        self.assertNotContains(page,'size-handle')
+        for key,value in [('width',0),('width',1.5),('height',0),('height',9),('column',-1),('row','2')]:
+            invalid=deepcopy(layout);invalid['buttons']['0']['cells'][key]=value
+            form=CardForm.for_card(self.card,self.data(layout_data=json.dumps(invalid),button_items=json.dumps(buttons)))
+            self.assertFalse(form.is_valid(),(key,value))
+
     def test_mixed_tile_sizes_order_and_small_glyph_survive_save_and_publish(self):
         layout={'containers':{'contacts':{'mode':'tiles','columns':4,'gap':8}},
                 'buttonOrder':[2,0,1],

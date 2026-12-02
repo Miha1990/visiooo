@@ -1,6 +1,38 @@
 /* Responsive constraints are shared by the editor and published cards. */
 (function(root,factory){const api=factory(root);if(typeof module==='object')module.exports=api;else root.CardResponsive=api;})(typeof window==='object'?window:globalThis,function(root){
  const banks=new WeakMap(),tileObservers=new WeakMap(),tileSettings=new WeakMap();
+ const GRID=Object.freeze({cell:72,gap:10,maxColumns:16,maxRows:8});
+ const integer=(value,min,max)=>Math.max(min,Math.min(max,Math.round(value)));
+ const pixels=count=>count*GRID.cell+(count-1)*GRID.gap;
+ function innerWidth(el){const style=root.getComputedStyle?.(el);return Math.max(0,el.clientWidth-(parseFloat(style?.paddingLeft)||0)-(parseFloat(style?.paddingRight)||0));}
+ const gridColumns=width=>integer(Math.floor((width+GRID.gap)/(GRID.cell+GRID.gap)),1,GRID.maxColumns);
+ const snap=(size,delta=0,max=GRID.maxColumns)=>integer(Math.floor((size+GRID.gap)/(GRID.cell+GRID.gap)+0.5)+Math.sign(delta)*Math.floor(Math.abs(delta)/(GRID.cell+GRID.gap)+0.5),1,max);
+ function pack(items,count,anchor=null){
+  const occupied=new Set(),result=new Map();
+  const free=p=>{for(let y=p.row;y<p.row+p.height;y++)for(let x=p.column;x<p.column+p.width;x++)if(occupied.has(x+','+y))return false;return true;};
+  const reserve=(id,p)=>{result.set(id,p);for(let y=p.row;y<p.row+p.height;y++)for(let x=p.column;x<p.column+p.width;x++)occupied.add(x+','+y);};
+  const fit=item=>({width:integer(item.width||1,1,count),height:integer(item.height||1,1,GRID.maxRows),column:integer(item.column||0,0,count-integer(item.width||1,1,count)),row:integer(item.row||0,0,240)});
+  if(anchor){const item=items.find(item=>item.id===anchor);if(item)reserve(item.id,fit(item));}
+  let displacedRow=0;
+  for(const item of items){if(result.has(item.id))continue;const p=fit(item);if(!free(p)){let row=Math.max(p.row+(anchor?1:0),displacedRow),found=false;for(;!found;row++)for(let column=0;column<=count-p.width;column++){const candidate={...p,column,row};if(free(candidate)){Object.assign(p,candidate);found=true;break;}}displacedRow=p.row;}reserve(item.id,p);}
+  return result;
+ }
+ function contactElements(grid){return [...grid.querySelectorAll(':scope>[data-layout-button]')];}
+ function placements(grid,layout,anchor=null){const count=gridColumns(innerWidth(grid));return pack(contactElements(grid).map(el=>({id:el.dataset.layoutButton,...layout.buttons?.[el.dataset.layoutButton]?.cells})),count,anchor);}
+ function enableCells(grid,layout){
+  if(layout.containers?.contacts?.mode==='cells')return;
+  const bounds=grid.getBoundingClientRect(),scale=bounds.width/Math.max(1,grid.offsetWidth||bounds.width);
+  for(const el of contactElements(grid)){const r=el.getBoundingClientRect(),cfg=(layout.buttons??={})[el.dataset.layoutButton]??={};cfg.cells={width:snap(r.width/scale),height:snap(r.height/scale,0,GRID.maxRows),column:Math.max(0,Math.round((r.left-bounds.left)/scale/(GRID.cell+GRID.gap))),row:Math.max(0,Math.round((r.top-bounds.top)/scale/(GRID.cell+GRID.gap)))};}
+  ((layout.containers??={}).contacts??={}).mode='cells';
+  commitCells(grid,layout);
+ }
+ function commitCells(grid,layout,anchor=null){for(const [id,p]of placements(grid,layout,anchor)){const cfg=(layout.buttons??={})[id]??={};cfg.cells={...p,width:cfg.cells?.width||p.width,height:cfg.cells?.height||p.height};}}
+ function renderCells(grid,layout){
+  const enabled=layout.containers?.contacts?.mode==='cells';grid.dataset.cellGrid=String(enabled);if(!enabled)return;
+  const width=innerWidth(grid),count=gridColumns(width),positions=placements(grid,layout,grid.dataset.resizeAnchor||null);
+  grid.style.setProperty('--tile-columns',count);grid.style.setProperty('--tile-cell',Math.min(GRID.cell,width||GRID.cell)+'px');grid.style.setProperty('--tile-gap',GRID.gap+'px');
+  for(const el of contactElements(grid)){const p=positions.get(el.dataset.layoutButton),cfg=layout.buttons?.[el.dataset.layoutButton]||{};el.dataset.cellWidth=p.width;el.dataset.cellHeight=p.height;el.style.setProperty('--tile-column',p.column+1);el.style.setProperty('--tile-row',p.row+1);el.style.setProperty('--tile-width',p.width);el.style.setProperty('--tile-height',p.height);const shape=cfg.shape||'square';el.style.setProperty('--tile-radius',shape==='circle'?(p.width===1||p.height===1?'999px':'24px'):shape==='square'?'0px':(cfg.radius??14)+'px');}
+ }
  function columns(settings={}){return settings.mode==='column'?1:Math.max(1,Math.min(6,settings.columns||(settings.mode==='tiles'?4:3)));}
  function cellWidth(width,settings){return Math.max(0,(width-(columns(settings)-1)*(settings.gap??8))/columns(settings));}
  function gridPlacement(config,count,button=false){return !button&&config.widthMode==='fill'?'1 / -1':'span '+Math.max(1,Math.min(count,config.span||1));}
@@ -43,7 +75,7 @@
    const el=card.querySelector(selector);if(!el)continue;const config=layout.containers?.[key];
    el.dataset.responsiveLayout=config?.mode||'';
    if(config){el.style.setProperty('--responsive-columns',columns(config));el.style.setProperty('--responsive-gap',(config.gap??(key==='body'?12:8))+'px');el.style.setProperty('--responsive-align',config.align||'stretch');}
-   if(key==='contacts'){el.dataset.independentTiles='true';tileSettings.set(el,config);measureTiles(el);if(config?.mode==='tiles'&&root.ResizeObserver&&!tileObservers.has(el)){const observer=new root.ResizeObserver(()=>measureTiles(el));observer.observe(el);tileObservers.set(el,observer);}}
+   if(key==='contacts'){el.dataset.independentTiles='true';tileSettings.set(el,config);measureTiles(el);}
   }
   card.querySelectorAll('[data-layout-block],[data-layout-button]').forEach(el=>{
    const button=el.hasAttribute('data-layout-button'),key=button?el.dataset.layoutButton:el.dataset.layoutBlock,config=(button?layout.buttons:layout.blocks)?.[key]||{};
@@ -58,8 +90,8 @@
    if(button&&container&&!config.shape)el.dataset.sizeShape='square';
    if(!button&&key==='avatar'&&config.widthMode&&config.widthMode!=='fixed')card.dataset.fixedAvatar='false';
   });
-  const contacts=card.querySelector('.builder-contact-buttons');if(contacts)measureTiles(contacts);
+  const contacts=card.querySelector('.builder-contact-buttons');if(contacts){measureTiles(contacts);renderCells(contacts,layout);tileSettings.set(contacts,{...tileSettings.get(contacts),layout});if(root.ResizeObserver&&!tileObservers.has(contacts)){const observer=new root.ResizeObserver(()=>{const settings=tileSettings.get(contacts);measureTiles(contacts);if(settings?.layout)renderCells(contacts,settings.layout);});observer.observe(contacts);tileObservers.set(contacts,observer);}}
   for(const [role,template]of bank(card))paintIcon(card,role,template);
  }
- return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,resizeButton,setBlockIcon};
+ return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,resizeButton,setBlockIcon,GRID,pixels,innerWidth,gridColumns,snap,pack,placements,enableCells,commitCells};
 });
