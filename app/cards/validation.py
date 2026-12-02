@@ -24,6 +24,8 @@ def validate_content(content, workspace=None, *, allow_empty_buttons=True):
         raise ValidationError('Текстовые блоки должны иметь разные идентификаторы.')
     if any(ord(char) < 32 and char not in '\n\r\t' for block in blocks for char in block['text']):
         raise ValidationError('Текст блока содержит недопустимые символы.')
+    if any(ord(char) < 32 for block in blocks for char in block.get('title', '')):
+        raise ValidationError('Заголовок раскрывающегося списка должен быть одной строкой.')
     validate_typography(content)
     from .button_icons import validate_icon_resources
     validate_icon_resources(content,workspace)

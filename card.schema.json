@@ -12,7 +12,7 @@
     "links"
   ],
   "properties": {
-    "textBlocks":{"type":"array","maxItems":20,"items":{"type":"object","additionalProperties":false,"required":["id","text"],"properties":{"id":{"type":"string","pattern":"^text-[a-f0-9]{8}$"},"text":{"type":"string","maxLength":1000}}}},
+    "textBlocks":{"type":"array","maxItems":20,"items":{"type":"object","additionalProperties":false,"required":["id","text"],"properties":{"id":{"type":"string","pattern":"^text-[a-f0-9]{8}$"},"text":{"type":"string","maxLength":1000},"type":{"const":"disclosure"},"title":{"type":"string","minLength":1,"maxLength":120,"pattern":"\\S"}},"dependentRequired":{"title":["type"],"type":["title"]}}},
     "typography":{"type":"object","additionalProperties":false,"properties":{
       "font":{"enum":["default","golos","montserrat","lora","oswald"]},
       "fields":{"type":"object","maxProperties":100,"additionalProperties":false,"patternProperties":{

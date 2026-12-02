@@ -10,7 +10,7 @@
  const stage=editor.querySelector('.builder-editor');stage.append(panel);panel.append(heading,hint,selectionList,body);editor.classList.add('inspector-active');
  let selectedKey='',loading=false,queued=false,textSelection=null;
  const isTextBlock=()=>selectedKey.startsWith('text-');
- const blockLabel=key=>key.startsWith('text-')?'Текстовый блок':labels[key]||key;
+ const blockLabel=key=>key.startsWith('text-')?(window.CardTextBlocks?.get().find(block=>block.id===key)?.type==='disclosure'?'Раскрывающийся список':'Текстовый блок'):labels[key]||key;
  const isButton=()=>selectedKey.startsWith('button:');
  const element=()=>selectedKey?card.querySelector(isButton()?`[data-layout-button="${selectedKey.split(':')[1]}"]`:`[data-layout-block="${selectedKey}"]`):null;
  const item=()=>isButton()?window.CardBuilder.getButton(Number(selectedKey.split(':')[1])):null;
@@ -65,6 +65,8 @@
   }
   const showFile=isButton()&&button.kind==='file'&&fileMedia;filePanel.hidden=!showFile;
   if(showFile&&fileMedia.parentElement!==filePanel)filePanel.append(fileMedia);else if(!showFile&&fileMedia?.parentElement===filePanel)fileParent.append(fileMedia);
+  disclosureTitle.parentElement.hidden=!isTextBlock()||window.CardTextBlocks?.get().find(block=>block.id===selectedKey)?.type!=='disclosure';
+  if(!disclosureTitle.parentElement.hidden)setValue(disclosureTitle,window.CardTextBlocks.get().find(block=>block.id===selectedKey).title);
   textPreview.readOnly=!editable;textPreview.maxLength=isTextBlock()?1000:80;
  }
  const geometry=section('Размер и положение',true);
@@ -86,6 +88,7 @@
  const gap=range(flow,'Расстояние между элементами, px',0,40,value=>persistLayout(layout=>{const name=containerName();(layout.containers??={})[name]={mode:'grid',columns:3,...layout.containers[name],gap:value};}));
  const span=range(flow,'Занимать колонок',1,6,value=>persistLayout((layout,cfg)=>cfg.span=value));
  const textSection=section('Текст'),textTarget=select(textSection,'Текст элемента',[],()=>{textSelection=null;syncText();});
+ const disclosureTitle=control(textSection,'Заголовок раскрывающегося списка','text',{maxlength:120},value=>{if(isTextBlock())window.CardTextBlocks.updateTitle(selectedKey,value);});disclosureTitle.parentElement.hidden=true;
  const textPreview=node('textarea',{class:'inspector-text-selection',rows:'3',readonly:'','aria-label':'Выделите текст для оформления'});
  const textScope=node('p',{class:'inspector-text-scope','aria-live':'polite'});
  textSection.append(textPreview,textScope);textPreview.addEventListener('input',updateTextContent);

@@ -11,36 +11,41 @@
   card.querySelectorAll('[data-text-block]').forEach(el=>{if(!ids.has(el.dataset.textBlock))el.remove();});
   for(const block of blocks){
    let el=card.querySelector(`[data-text-block="${block.id}"]`);
-   if(!el){el=node('section',{class:'card-text-block','data-layout-block':block.id,'data-text-block':block.id,'aria-label':'Текстовый блок'});el.append(node('p',{'data-text-block-content':'','data-text-key':block.id}));body.append(el);}
+   if(!el){el=node('section',{class:'card-text-block','data-layout-block':block.id,'data-text-block':block.id,'aria-label':block.type==='disclosure'?'Раскрывающийся список':'Текстовый блок'});
+    const text=node('p',{'data-text-block-content':'','data-text-key':block.id});
+    if(block.type==='disclosure'){const details=node('details',{class:'card-disclosure','data-card-disclosure':''}),summary=node('summary');summary.append(node('span',{'data-disclosure-title':''}),node('span',{class:'card-disclosure-chevron','aria-hidden':'true'}));details.append(summary,text);el.append(details);}else el.append(text);body.append(el);}
+   if(block.type==='disclosure'){const title=el.querySelector('[data-disclosure-title]');if(title.textContent!==block.title)title.textContent=block.title;}
    const text=el.querySelector('[data-text-block-content]');if(text.textContent!==block.text)text.textContent=block.text;text.dataset.textEmpty=String(!block.text.trim());
   }
  }
  function persist(blocks){source.value=JSON.stringify(blocks);paint();emit(source);}
  function update(id,text){const blocks=read(),block=blocks.find(block=>block.id===id);if(!block)return;block.text=Array.from(text).slice(0,1000).join('');persist(blocks);}
+ function updateTitle(id,title){const blocks=read(),block=blocks.find(block=>block.id===id);if(block?.type!=='disclosure')return;block.title=Array.from(title.replace(/[\x00-\x1f]/g,'')).slice(0,120).join('');persist(blocks);}
  function remove(id){
   const layout=structuredClone(window.CardLayout.get(card));if(layout.order)layout.order=layout.order.filter(key=>key!==id);if(layout.blocks)delete layout.blocks[id];
   for(const name of ['typography_data','button_settings']){const data=object(name);if(name==='typography_data'){if(data.fields)delete data.fields[id];}else delete data[id];const input=form.elements.namedItem(name);input.value=JSON.stringify(data);emit(input);}
   persist(read().filter(block=>block.id!==id));window.CardLayout.set(card,layout);const input=form.elements.namedItem('layout_data');input.value=JSON.stringify(layout);emit(input);
  }
- let dialog,active='',textInput,settings=[];
+ let dialog,active='',textInput,titleInput,dialogHeading,settings=[];
  function open(id){
   if(editor.dataset.adminEditor==='true'&&window.CardInspector){window.CardInspector.select(id);return;}
   const block=read().find(block=>block.id===id);if(!block)return;active=id;
   if(!dialog){
    dialog=node('dialog',{class:'builder-dialog text-block-dialog','aria-label':'Текстовый блок'});const head=node('div',{class:'builder-dialog-head'}),close=node('button',{type:'button',class:'builder-close'},'Готово');head.append(node('h2',{},'Текстовый блок'),close);dialog.append(head);form.append(dialog);close.addEventListener('click',()=>dialog.close());
    const label=node('label',{},'Текст'),input=node('textarea',{rows:6,maxlength:1000,'aria-label':'Текст блока'});label.append(input);dialog.append(label);textInput=input;input.addEventListener('input',()=>update(active,input.value));
+   dialogHeading=head.querySelector('h2');const titleLabel=node('label',{},'Заголовок'),title=node('input',{type:'text',maxlength:120,'aria-label':'Заголовок раскрывающегося списка'});titleLabel.append(title);dialog.append(titleLabel,label);titleInput=title;title.addEventListener('input',()=>updateTitle(active,title.value));
    const change=patch=>{const data=object('typography_data'),style=(data.fields??={})[active]??={};Object.assign(style,patch);if(style.runs){style.runs=style.runs.map(run=>Object.fromEntries(Object.entries(run).filter(([key])=>!(key in patch)))).filter(run=>Object.keys(run).length>2);if(!style.runs.length)delete style.runs;}const field=form.elements.namedItem('typography_data');field.value=JSON.stringify(data);emit(field);};
    const control=(key,title,type,choices,fallback)=>{const label=node('label',{},title),input=node(choices?'select':'input',choices?{}:{type});if(choices)for(const [value,title]of choices)input.append(node('option',{value},title));if(type==='number'){input.min=8;input.max=72;}label.append(input);dialog.append(label);input.addEventListener(choices?'change':'input',()=>{if(type==='number'&&(!input.checkValidity()||!input.value))return;change({[key]:type==='number'?Number(input.value):input.value});});settings.push({key,input,fallback});};
    control('font','Шрифт','select',Object.entries(window.CardTypography.fonts).map(([key,[label]])=>[key,label]),'default');control('fontSize','Размер текста, px','number',null,16);control('color','Цвет текста','color',null,'#263342');control('align','Выравнивание','select',[['left','Слева'],['center','По центру'],['right','Справа'],['justify','По ширине']],'left');control('fontWeight','Начертание','select',[['normal','Обычный'],['bold','Жирный']],'normal');control('fontStyle','Наклон','select',[['normal','Прямой'],['italic','Курсив']],'normal');
-   const deletion=node('button',{type:'button',class:'builder-remove'},'Удалить текстовый блок');dialog.append(deletion);deletion.addEventListener('click',()=>{dialog.close();remove(active);});
+   const deletion=node('button',{type:'button',class:'builder-remove'},'Удалить блок');dialog.append(deletion);deletion.addEventListener('click',()=>{dialog.close();remove(active);});
   }
-  textInput.value=block.text;const style=object('typography_data').fields?.[id]||{};for(const {key,input,fallback}of settings)input.value=style[key]??fallback;dialog.showModal();
+  titleInput.parentElement.hidden=block.type!=='disclosure';titleInput.value=block.title||'';dialogHeading.textContent=block.type==='disclosure'?'Раскрывающийся список':'Текстовый блок';dialog.setAttribute('aria-label',dialogHeading.textContent);textInput.value=block.text;const style=object('typography_data').fields?.[id]||{};for(const {key,input,fallback}of settings)input.value=style[key]??fallback;dialog.showModal();
  }
- function add(){
-  const blocks=read();if(blocks.length>=20){let message=editor.querySelector('[data-text-block-limit]');if(!message){message=node('p',{'data-text-block-limit':'',role:'status'},'Можно добавить до 20 текстовых блоков.');form.prepend(message);}return null;}
+ function add(type){
+  const blocks=read();if(blocks.length>=20){let message=editor.querySelector('[data-text-block-limit]');if(!message){message=node('p',{'data-text-block-limit':'',role:'status'},'Можно добавить до 20 текстовых блоков и раскрывающихся списков.');form.prepend(message);}return null;}
   let id;do{id='text-'+crypto.randomUUID().replace(/-/g,'').slice(0,8);}while(blocks.some(block=>block.id===id));
-  blocks.push({id,text:'Новый текст'});persist(blocks);form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:id}}));open(id);return id;
+  blocks.push(type==='disclosure'?{id,type,title:'Что можно заказать?',text:'Расскажите об услугах и вариантах заказа.'}:{id,text:'Новый текст'});persist(blocks);form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:id}}));open(id);return id;
  }
  form.addEventListener('input',event=>{if(event.target===source)paint();});paint();
- window.CardTextBlocks={add,update,remove,open,get:read};
+ window.CardTextBlocks={add,update,updateTitle,remove,open,get:read};
 })();

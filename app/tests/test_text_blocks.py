@@ -40,6 +40,24 @@ class TextBlockSchemaTests(SimpleTestCase):
             content=self.content();content.pop('typography');content['textBlocks']=blocks
             with self.subTest(blocks=blocks[:1]),self.assertRaises(ValidationError):validate_content(content)
 
+    def test_disclosure_title_body_and_native_closed_rendering(self):
+        content=self.content()
+        content['textBlocks'][0].update(type='disclosure',title='Что можно заказать? <img src=x>')
+        validate_content(content)
+        html=render_to_string('cards/text_blocks.html',{'content':content})
+        self.assertIn('<details class="card-disclosure" data-card-disclosure>',html)
+        self.assertIn('Что можно заказать? &lt;img src=x&gt;',html)
+        self.assertIn('card-disclosure-chevron',html)
+        self.assertNotIn('<img src=x>',html)
+        self.assertNotIn(' open',html)
+        for patch in ({'title':''},{'title':' '*3},{'title':'a'*121},{'title':'two\nlines'},
+                      {'type':'unknown'},{'title':None}):
+            invalid=deepcopy(content);invalid['textBlocks'][0].update(patch)
+            with self.subTest(patch=patch),self.assertRaises(ValidationError):validate_content(invalid)
+        for missing in ('type','title'):
+            invalid=deepcopy(content);invalid['textBlocks'][0].pop(missing)
+            with self.subTest(missing=missing),self.assertRaises(ValidationError):validate_content(invalid)
+
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TextBlockFlowTests(TestCase):
@@ -47,6 +65,28 @@ class TextBlockFlowTests(TestCase):
     metadata=fixtures.FlexibleTemplateTests.metadata
     send=fixtures.FlexibleTemplateTests.send
     customer=fixtures.FlexibleTemplateTests.customer
+
+    def test_disclosure_survives_editor_template_and_public_card(self):
+        blocks=[{'id':'text-a1234567','type':'disclosure','title':'Что можно заказать?',
+                 'text':'Одежду, обувь и аксессуары.\nУсловия согласуем заранее.'}]
+        form=CardForm.for_card(self.card);data={name:form[name].value() or '' for name in form.fields}
+        data.update(text_blocks_data=json.dumps(blocks),layout_data=json.dumps({'order':['identity','text-a1234567']}))
+        response=self.client.post(f'/app/cards/{self.card.pk}/edit',data)
+        self.assertEqual(response.status_code,303,response.content)
+        self.card.refresh_from_db();self.assertEqual(self.card.draft['textBlocks'],blocks)
+        self.assertContains(self.client.get(f'/app/cards/{self.card.pk}/edit'),'data-card-disclosure')
+        self.send();user,workspace=self.customer();self.client.post('/app/templates',{'template_id':self.item.pk})
+        user.email_verified_at=timezone.now();user.save(update_fields=['email_verified_at'])
+        card=Card.objects.get(workspace=workspace)
+        self.assertEqual(card.draft['textBlocks'],blocks)
+        for designed in (True,False):
+            if not designed:
+                card.draft.pop('design',None);card.save()
+            publish_card(user,card.pk,card.draft_version)
+            page=Client().get(f'/c/{card.public_id}')
+            self.assertContains(page,'<details class="card-disclosure" data-card-disclosure>')
+            self.assertContains(page,'Что можно заказать?')
+            self.assertContains(page,'Одежду, обувь и аксессуары.')
 
     def test_admin_text_blocks_save_publish_copy_and_render_in_both_card_layouts(self):
         form=CardForm.for_card(self.card);data={name:form[name].value() or '' for name in form.fields}

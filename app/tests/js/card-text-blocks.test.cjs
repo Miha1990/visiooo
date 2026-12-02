@@ -8,7 +8,7 @@ test('text blocks add independent stable IDs, keep plain multiline Unicode, and 
   remove(){this.parentElement.children=this.parentElement.children.filter(el=>el!==this);}
   all(){return this.children.flatMap(el=>[el,...el.all()]);}
   querySelectorAll(selector){return this.all().filter(el=>selector==='[data-text-block]'?el.dataset.textBlock!==undefined:false);}
-  querySelector(selector){return this.all().find(el=>selector==='[data-text-block-content]'?el.dataset.textBlockContent!==undefined:selector==='[data-text-block-limit]'?el.dataset.textBlockLimit!==undefined:selector.startsWith('[data-text-block=')?el.dataset.textBlock===selector.match(/"(.+)"/)[1]:false)||null;}
+  querySelector(selector){return this.all().find(el=>selector==='[data-disclosure-title]'?el.dataset.disclosureTitle!==undefined:selector==='[data-text-block-content]'?el.dataset.textBlockContent!==undefined:selector==='[data-text-block-limit]'?el.dataset.textBlockLimit!==undefined:selector.startsWith('[data-text-block=')?el.dataset.textBlock===selector.match(/"(.+)"/)[1]:false)||null;}
   addEventListener(type,fn){(this.events[type]??=[]).push(fn);}
   dispatchEvent(event){for(const fn of this.events[event.type]||[])fn(event);}
  }
@@ -27,5 +27,13 @@ test('text blocks add independent stable IDs, keep plain multiline Unicode, and 
  fields.typography_data.value=JSON.stringify({fields:{[first]:{fontSize:24},[second]:{color:'#123456'}}});fields.button_settings.value=JSON.stringify({[first]:{icon:{source:'none'}},save:{label:'Сохранить'}});layout={order:[second,first],blocks:{[first]:{offsetY:8},[second]:{widthMode:'fill'}}};
  api.remove(first);assert.equal(api.get().length,1);assert.equal(api.get()[0].id,second);assert.equal(card.querySelector(`[data-text-block="${first}"]`),null);
  assert.deepEqual(JSON.parse(fields.typography_data.value),{fields:{[second]:{color:'#123456'}}});assert.deepEqual(JSON.parse(fields.button_settings.value),{save:{label:'Сохранить'}});assert.deepEqual(Array.from(layout.order),[second]);assert.equal(layout.blocks[first],undefined);
+ const disclosure=api.add('disclosure');assert.equal(api.get()[1].title,'Что можно заказать?');assert.equal(api.get()[1].type,'disclosure');
+ api.updateTitle(disclosure,'Условия <script> 😀');api.update(disclosure,'Подробности\nВторая строка');
+ const disclosureElement=card.querySelector(`[data-text-block="${disclosure}"]`);
+ assert.equal(disclosureElement.querySelector('[data-disclosure-title]').textContent,'Условия <script> 😀');
+ assert.equal(disclosureElement.querySelector('[data-text-block-content]').textContent,'Подробности\nВторая строка');
+ api.updateTitle(disclosure,'😀'.repeat(121));assert.equal(Array.from(api.get()[1].title).length,120);
+ api.updateTitle(disclosure,'Заголовок\nбез перевода');assert.equal(api.get()[1].title,'Заголовокбез перевода');
+ api.remove(disclosure);assert.equal(card.querySelector(`[data-text-block="${disclosure}"]`),null);
  for(let i=1;i<20;i++)api.add();assert.equal(api.get().length,20);assert.equal(api.add(),null);
 });

@@ -89,4 +89,15 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  const kind=find('Тип кнопки');kind.value='email';await kind.fire('change');assert.equal(item.kind,'email');assert.equal(item.extension,undefined);assert.equal(item.value,'');
  destination.value='mail@example.test';await destination.fire('input');assert.equal(item.value,'mail@example.test');
  assert.equal(panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='Редактировать содержимое').hidden,true);
+ const disclosure={id:'text-a1234567',type:'disclosure',title:'Что можно заказать?',text:'Одежда и обувь'};
+ const disclosureBlock=new El('section');disclosureBlock.setAttribute('data-layout-block',disclosure.id);card.append(disclosureBlock);
+ const originalQuery=card.querySelector;card.querySelector=selector=>selector===`[data-layout-block="${disclosure.id}"]`?disclosureBlock:originalQuery(selector);
+ const disclosureBody=new El('p');disclosureBody.textContent=disclosure.text;disclosureBlock.append(disclosureBody);
+ window.CardTextBlocks={get:()=>[disclosure],updateTitle:(id,value)=>{assert.equal(id,disclosure.id);disclosure.title=value;},update:(id,value)=>{assert.equal(id,disclosure.id);disclosure.text=value;disclosureBody.textContent=value;}};
+ window.CardTypography.nodes=()=>[{key:disclosure.id,el:disclosureBody}];
+ window.CardInspector.select(disclosure.id);
+ const disclosureTitle=find('Заголовок раскрывающегося списка');assert.equal(disclosureTitle.parentElement.hidden,false);assert.equal(disclosureTitle.value,'Что можно заказать?');
+ disclosureTitle.value='Условия заказа';await disclosureTitle.fire('input');assert.equal(disclosure.title,'Условия заказа');
+ text.value='Доставка по договорённости';await text.fire('input');assert.equal(disclosure.text,'Доставка по договорённости');assert.equal(disclosure.title,'Условия заказа');
+ window.CardInspector.select('contacts');assert.equal(disclosureTitle.parentElement.hidden,true);
 });

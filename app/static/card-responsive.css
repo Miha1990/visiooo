@@ -14,6 +14,7 @@
 .block-panel-icon[data-icon-position=bottom]{order:100;margin-top:var(--configured-icon-gap,8px);margin-bottom:0}
 .card-text-block{padding:14px;box-sizing:border-box;min-width:0;overflow-wrap:anywhere}.card-text-block>[data-text-block-content]{margin:0;line-height:1.55;white-space:pre-wrap}
 .editor .card-text-block [data-text-empty=true]:before{content:'Введите текст';color:#8b96a2;font:14px/1.5 system-ui}
+.card-disclosure{min-width:0;width:100%}.card-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;cursor:pointer;list-style:none;font-weight:600;line-height:1.45;overflow-wrap:anywhere}.card-disclosure>summary::-webkit-details-marker{display:none}.card-disclosure>summary:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:4px}.card-disclosure-chevron{width:9px;height:9px;flex:0 0 9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 6px 5px 0}.card-disclosure[open]>summary .card-disclosure-chevron{transform:rotate(225deg);margin-top:7px}.card-disclosure>[data-text-block-content]{margin:12px 0 0;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .text-block-dialog label{display:grid;gap:6px;margin:12px 0}.text-block-dialog textarea{min-height:120px;resize:vertical}
 .contact-card.layout-custom [data-layout-block=map]{min-width:min(100%,80px)!important}
 .contact-card [data-layout-block=map] .card-map{height:var(--map-height,320px)!important;min-height:0!important;aspect-ratio:auto}
