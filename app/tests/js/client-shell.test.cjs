@@ -13,7 +13,7 @@ function setup(navigator={}, modal=true, portrait=null){
  const status={textContent:''};
  const document={querySelector:selector=>({'[data-owner-portrait]':portrait,'[data-qr-dialog]':qr,'[data-share-dialog]':shareDialog,'#client-share-url':input,'[data-client-share-status]':status})[selector],
   querySelectorAll:selector=>({'[data-open-qr]':[link],'.client-dialog':[qr,shareDialog],'[data-client-share]':[button]})[selector]||[]};
- vm.runInNewContext(source,{document,navigator});
+ vm.runInNewContext(source,{document,navigator,window:{DialogBackdrop:require('../../static/dialog-backdrop.js')}});
  return {qr,button,link,shareDialog,input,status};
 }
 test('QR opens in a dialog while unsupported browsers keep the direct image link',()=>{

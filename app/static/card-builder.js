@@ -29,7 +29,7 @@
   const dialog=(title,parent=editor)=>{
     const el=node('dialog',{class:'builder-dialog','aria-label':title}),head=node('div',{class:'builder-dialog-head'});
     head.append(node('h2',{},title),button('Закрыть',()=>el.close(),'builder-close'));el.append(head);parent.append(el);
-    el.addEventListener('click',event=>{const rect=el.getBoundingClientRect();if(event.target===el&&(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom))el.close();});
+    window.DialogBackdrop?.bind(el);
     return el;
   };
   const profile=dialog('Информация о себе',form);

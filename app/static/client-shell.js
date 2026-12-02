@@ -7,10 +7,7 @@
     event.preventDefault();
     if (!qrDialog.open) qrDialog.showModal();
   }));
-  document.querySelectorAll('.client-dialog').forEach(dialog => dialog.addEventListener('click', event => {
-    const bounds = dialog.getBoundingClientRect();
-    if (event.target === dialog && (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom)) dialog.close();
-  }));
+  document.querySelectorAll('.client-dialog').forEach(dialog => window.DialogBackdrop?.bind(dialog));
   const status = document.querySelector('[data-client-share-status]');
   const fallback = () => {
     const dialog = document.querySelector('[data-share-dialog]');
