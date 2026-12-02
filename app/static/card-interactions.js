@@ -46,6 +46,12 @@ document.querySelectorAll('[data-avatar-toggle]').forEach(button => {
   const workStatus=(business,now)=>workInfo(business,now).status;
   function renderBusiness(card,business){
     const section=card.querySelector('[data-work-summary]');if(!section)return;
+    const background=/^#[0-9a-f]{6}$/i.test(business.background||'')?business.background:'';
+    if(background){
+      const linear=[1,3,5].map(index=>parseInt(background.slice(index,index+2),16)/255).map(value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4);
+      const luminance=linear.reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0),foreground=(luminance+.05)/.05>=1.05/(luminance+.05)?'#000000':'#ffffff';
+      section.style.setProperty('--work-bg',background);section.style.setProperty('--work-text',foreground);section.style.setProperty('--work-accent',foreground);
+    }else for(const key of ['--work-bg','--work-text','--work-accent'])section.style.removeProperty(key);
     const status=section.querySelector('[data-work-status]'),hours=section.querySelector('[data-work-hours]');
     const info=workInfo(business),hasHours=Boolean(business.hours?.length);
     status.textContent=info.status;status.hidden=!status.textContent;

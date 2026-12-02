@@ -23,6 +23,18 @@ def business_info(content):
 
 
 @register.simple_tag
+def business_style(content):
+    import re
+    from django.utils.html import format_html
+    from cards.designs import contrast
+    background = content.get('business', {}).get('background', '')
+    if not re.fullmatch(r'#[0-9a-fA-F]{6}', background):
+        return ''
+    foreground = '#000000' if contrast(background, '#000000') >= contrast(background, '#ffffff') else '#ffffff'
+    return format_html('--work-bg:{};--work-text:{};--work-accent:{}', background, foreground, foreground)
+
+
+@register.simple_tag
 def primary_action_href(content):
     from cards.card_features import action_href
     return action_href(content.get('primaryAction'))

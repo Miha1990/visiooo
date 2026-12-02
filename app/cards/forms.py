@@ -38,6 +38,10 @@ class CardForm(forms.Form):
         widget=forms.TextInput(attrs={'placeholder':'Оставьте пустым — статус по графику'}),
         help_text='По умолчанию статус меняется автоматически: «Открыто до…» или «Сейчас закрыто». Заполненный текст заменит автоматический статус.')
     work_timezone = forms.ChoiceField(label='Часовой пояс графика', choices=ZONES, required=False)
+    work_color_mode = forms.ChoiceField(label='Цвет блока', required=False, initial='theme',
+        choices=[('theme', 'По цветовой схеме визитки'), ('custom', 'Свой цвет')])
+    work_background = forms.RegexField(label='Цвет фона блока', regex=r'^#[0-9a-fA-F]{6}$', required=False,
+        initial='#ffffff', widget=forms.TextInput(attrs={'type':'color'}))
     action_kind = forms.ChoiceField(label='Главное действие', required=False,
         choices=[('', 'Без закреплённой кнопки'), ('phone', 'Позвонить'), ('booking', 'Записаться'), ('message', 'Написать')])
     action_label = forms.CharField(label='Надпись на кнопке', required=False, max_length=60,
@@ -128,7 +132,7 @@ class CardForm(forms.Form):
 
     @property
     def work_fields(self):
-        return [self[key] for key in ('work_status','work_timezone')]
+        return [self[key] for key in ('work_status','work_timezone','work_color_mode','work_background')]
 
     @property
     def action_fields(self):
@@ -237,6 +241,12 @@ class CardForm(forms.Form):
             if data.get('work_status') or hours:
                 content['business'] = {'status':data.get('work_status',''),
                     'timezone':data.get('work_timezone') or 'Europe/Moscow', 'hours':hours}
+                if data.get('work_color_mode') == 'custom':
+                    content['business']['background'] = data.get('work_background') or '#ffffff'
+                elif 'work_color_mode' not in self.data and self.card:
+                    background = self.card.draft.get('business', {}).get('background')
+                    if background:
+                        content['business']['background'] = background
         if 'action_kind' in self.data:
             content.pop('primaryAction', None)
             if data.get('action_kind'):
@@ -338,6 +348,8 @@ class CardForm(forms.Form):
         initial['video_items'] = json.dumps(videos[1:], ensure_ascii=False)
         business = card.draft.get('business', {})
         initial.update(work_status=business.get('status',''), work_timezone=business.get('timezone','Europe/Moscow'),
+                       work_color_mode='custom' if business.get('background') else 'theme',
+                       work_background=business.get('background', '#ffffff'),
                        motion=card.draft.get('motion', True))
         for hours in business.get('hours', []):
             for suffix in ('open', 'close'):

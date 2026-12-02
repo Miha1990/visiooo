@@ -14,6 +14,7 @@
   function update(){
     if(window.CardFeatures&&field('work_status')){
       const business={status:value('work_status'),timezone:value('work_timezone')||'Europe/Moscow',hours:[]};
+      if(value('work_color_mode')==='custom')business.background=value('work_background');
       for(let day=0;day<7;day++){const open=value(`work_${day}_open`),close=value(`work_${day}_close`);if(open&&close&&open!==close)business.hours.push({day,open,close});}
       window.CardFeatures.renderBusiness(card,business);
       card.dataset.motion=field('motion')?.checked?'true':'false';

@@ -1,5 +1,5 @@
 {% load card_tags %}{% if preview or content.business.status or content.business.hours %}{% business_info content as work %}
-<section class="work-summary" data-work-summary data-layout-block="business" data-work-state="{{ work.state }}" data-work-has-hours="{% if work.hours %}true{% else %}false{% endif %}" {% if not work.status and not work.hours %}hidden{% endif %} aria-label="Статус и график работы">
+<section class="work-summary" style="{% business_style content %}" data-work-summary data-layout-block="business" data-work-state="{{ work.state }}" data-work-has-hours="{% if work.hours %}true{% else %}false{% endif %}" {% if not work.status and not work.hours %}hidden{% endif %} aria-label="Статус и график работы">
   {{ content.business|json_script }}
   <details data-work-hours>
     <summary aria-label="Режим работы — показать расписание на неделю">

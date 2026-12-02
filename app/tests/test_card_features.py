@@ -60,6 +60,29 @@ class CardFeaturesTests(TestCase):
         self.assertContains(page, 'aria-label="Повторить предыдущее время: Понедельник"')
         self.assertContains(page, 'aria-label="Повторить предыдущее время: Воскресенье"')
 
+    def test_schedule_color_survives_save_publish_and_resets_to_card_theme(self):
+        from cards.validation import validate_content
+        from cards.templatetags.card_tags import business_style
+        form = CardForm.for_card(self.card, self.data(work_color_mode='custom', work_background='#102030'))
+        self.assertTrue(form.is_valid(), form.errors)
+        save_card(self.user, self.card.pk, self.card.draft_version, form.content)
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.draft['business']['background'], '#102030')
+        self.assertEqual(CardForm.for_card(self.card).initial['work_color_mode'], 'custom')
+        publish_card(self.user, self.card.pk, self.card.draft_version)
+        response = Client().get(f'/c/{self.card.public_id}')
+        self.assertContains(response, '--work-bg:#102030;--work-text:#ffffff')
+        form = CardForm.for_card(self.card, self.data(work_color_mode='theme', work_background='#102030'))
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertNotIn('background', form.content['business'])
+        self.assertEqual(business_style(form.content), '')
+        light = deepcopy(form.content);light['business']['background'] = '#ffffff'
+        self.assertIn('--work-text:#000000', business_style(light))
+        light['business']['background'] = 'red;position:fixed'
+        with self.assertRaises(ValidationError):validate_content(light)
+        invalid = CardForm.for_card(self.card, self.data(work_color_mode='custom', work_background='red'))
+        self.assertFalse(invalid.is_valid())
+
     def data(self, **values):
         return {'draft_version':self.card.draft_version, 'name':'Анна', 'template':'classic', 'accent':'#2457db',
                 'work_status':'Принимаю заказы', 'work_timezone':'Europe/Moscow', 'work_0_open':'09:00',

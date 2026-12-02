@@ -26,6 +26,19 @@ function avatar() {
   return {button, photo, qr, image, hint};
 }
 
+test('schedule color updates live, selects readable text and clears overrides for the card theme',()=>{
+ const window={},values={},nodes={};
+ for(const name of ['status','hours','today','days','zone'])nodes[name]=element();
+ nodes.hours.querySelector=()=>element();nodes.days.replaceChildren=()=>{};
+ const section={dataset:{},style:{setProperty:(key,value)=>values[key]=value,removeProperty:key=>delete values[key]},querySelector:selector=>nodes[selector.match(/data-work-(\w+)/)[1]]};
+ const card={querySelector:()=>section};
+ vm.runInNewContext(source('card-interactions.js'),{document:{querySelectorAll:()=>[]},window});
+ const render=background=>window.CardFeatures.renderBusiness(card,{status:'Принимаю заказы',hours:[],background});
+ render('#102030');assert.equal(values['--work-bg'],'#102030');assert.equal(values['--work-text'],'#ffffff');
+ render('#ffffff');assert.equal(values['--work-text'],'#000000');
+ render(undefined);assert.deepEqual(values,{});render('red;position:fixed');assert.deepEqual(values,{});
+});
+
 test('one click shows QR, second click restores photo and accessibility state', () => {
   const {button, photo, qr, image} = avatar();
   button.events.click();
