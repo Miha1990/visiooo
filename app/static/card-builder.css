@@ -1,4 +1,11 @@
 /* Customer editor follows the card-shaped fields in the reference. */
+.card-builder-active:not(.inspector-active){max-width:420px!important}
+@media(max-width:780px){.card-builder-active:not(.inspector-active){max-width:460px!important}}
+@media(max-width:600px){
+ .shell.editor.card-builder-active:not(.inspector-active){width:100%!important;max-width:100%!important;margin-inline:0!important}
+ .card-builder-active:not(.inspector-active) .builder-editor,.card-builder-active:not(.inspector-active) .inline-card-host,.card-builder-active:not(.inspector-active) .phone-preview{width:100%!important;max-width:100%!important;margin-inline:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+ .card-builder-active:not(.inspector-active) .phone-preview>.contact-card{width:100%!important;max-width:100%!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+}
 .icon-settings-row{display:flex;align-items:center;gap:12px;margin:12px 0}.icon-mini-preview{display:flex;align-items:center;justify-content:center;width:54px;height:54px;min-width:54px;padding:0;border:1px dashed #bdcbd6;border-radius:10px;background:white}
 .builder-save-choices>.button{display:block;width:100%;margin-top:12px;min-height:44px}
 .client-area:has(.card-builder-active){background:#fff;padding-bottom:0}

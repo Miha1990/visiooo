@@ -13,10 +13,10 @@
   const photoEdit=node('button',{type:'button',class:'inline-avatar-edit','data-inline-media':'avatar','aria-label':'Изменить фото',title:'Изменить фото'});
   photoEdit.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M4 15 16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1z"/></svg>';
   photoEdit.addEventListener('click',event=>{event.stopPropagation();upload('avatar')?.click();});
-  if(cover)cover.append(actions);if(photo&&upload('avatar'))card.append(photoEdit);
+  if(photo&&upload('avatar'))card.append(photoEdit);
   function mediaControls(editing){
-    actions.hidden=!editing;photoEdit.hidden=!editing;
-    if(coverBlock&&coverWasHidden&&coverBlock.dataset.templateHidden!=='true')coverBlock.hidden=!editing;
+    actions.hidden=!editing||!actions.children.length;photoEdit.hidden=!editing;
+    if(coverBlock&&coverWasHidden&&coverBlock.dataset.templateHidden!=='true')coverBlock.hidden=true;
     if(avatarBlock&&avatarWasHidden&&avatarBlock.dataset.templateHidden!=='true')avatarBlock.hidden=true;
     if(!photo||!photoEdit.isConnected)return;
     photoEdit.hidden=!editing||Boolean(photo.closest('[hidden]'));
@@ -29,7 +29,7 @@
   editor.dataset.editMode='simple';
   const advanced=()=>editor.dataset.editMode==='advanced';
   for(const [mode,label]of [['simple','Простой'],['advanced','Продвинутый']]){const button=node('button',{type:'button','data-edit-mode':mode,'aria-pressed':String(mode==='simple')},label);button.addEventListener('click',()=>{endGesture();suppressClickUntil=0;editor.dataset.editMode=mode;status.textContent='';sync();});modes.append(button);}
-  host.append(modes);if(tools)host.append(tools);host.append(preview,status);form.prepend(host);editor.classList.add('inline-builder');
+  host.append(modes,actions);if(tools)host.append(tools);host.append(preview,status);form.prepend(host);editor.classList.add('inline-builder');
   let syncing=false,pendingContact=null;
   const insertion=node('div',{class:'inline-insert-toolbar'}),insertionButton=node('button',{type:'button'},'+ Добавить блок');
   insertion.append(insertionButton);host.prepend(insertion);insertionButton.addEventListener('click',()=>api.choose());

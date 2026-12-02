@@ -25,6 +25,7 @@
   const mode=node('input',{type:'hidden',name:'builder_mode',value:'tiles'});form.append(mode);form.action=location.pathname;
   const errors=[...sourceBox.querySelectorAll('.errorlist')].map(el=>el.textContent.trim()).filter(Boolean);
   editor.prepend(built);built.append(cover,form);form.prepend(identity,tiles,rows,socials);
+  const categoryNav=editor.querySelector('[data-template-categories]');if(categoryNav)built.prepend(categoryNav);
   const dialog=(title,parent=editor)=>{
     const el=node('dialog',{class:'builder-dialog','aria-label':title}),head=node('div',{class:'builder-dialog-head'});
     head.append(node('h2',{},title),button('Закрыть',()=>el.close(),'builder-close'));el.append(head);parent.append(el);

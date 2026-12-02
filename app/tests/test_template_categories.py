@@ -1,0 +1,57 @@
+from copy import deepcopy
+from urllib.parse import urlencode
+
+from django.test import TestCase, override_settings
+
+from cards.designs import DEFAULT
+from cards.models import CardTemplate
+from tests import test_visual_editor as fixtures
+
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class TemplateCategoryTests(TestCase):
+    setUp = fixtures.VisualEditorTests.setUp
+
+    def templates(self):
+        self.user.is_staff = False
+        self.user.is_superuser = False
+        self.user.save(update_fields=['is_staff', 'is_superuser'])
+        entries = []
+        for name, category, status in (
+            ('Байер', 'Услуги', 'published'), ('Дизайнер', 'Услуги', 'published'),
+            ('Адвокат', 'Юристы', 'published'), ('Закрытый образец', 'Скрытая категория', 'draft')):
+            entries.append(CardTemplate.objects.create(name=name, category=category, status=status,
+                            draft=deepcopy(DEFAULT), published=deepcopy(DEFAULT), published_version=1))
+        return entries
+
+    def test_customer_editor_has_published_categories_above_the_card_without_mutating_draft(self):
+        entries = self.templates()
+        design = deepcopy(DEFAULT)
+        design.update(sourceId=str(entries[0].pk), sourceName=entries[0].name, sourceVersion=1)
+        self.card.draft['design'] = design
+        self.card.save()
+        before = deepcopy(self.card.draft)
+        page = self.client.get(f'/app/cards/{self.card.pk}/edit')
+        self.assertContains(page, 'aria-label="Категории шаблонов визиток"')
+        self.assertNotContains(page, 'Скрытая категория')
+        navigation = page.context['template_categories']
+        self.assertEqual([item['label'] for item in navigation], ['Все', 'Услуги', 'Юристы'])
+        self.assertEqual([item['label'] for item in navigation if item['active']], ['Услуги'])
+        self.assertIn(urlencode({'category': 'Юристы'}), navigation[-1]['url'])
+        html = page.content.decode()
+        self.assertLess(html.index('data-template-categories'), html.index('class="phone-preview"'))
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.draft, before)
+
+    def test_catalog_filters_by_category_and_preserves_target_card(self):
+        self.templates()
+        for path in ('/app/templates', f'/app/cards/{self.card.pk}/templates'):
+            page = self.client.get(path, {'category': 'Услуги'})
+            self.assertEqual([entry['item'].name for entry in page.context['items']], ['Байер', 'Дизайнер'])
+            self.assertEqual(page.context['selected_category'], 'Услуги')
+            self.assertEqual([item['label'] for item in page.context['template_categories'] if item['active']], ['Услуги'])
+            self.assertNotContains(page, 'Закрытый образец')
+            self.assertEqual(page.context['card'].pk if page.context['card'] else None,
+                             self.card.pk if '/cards/' in path else None)
+        page = self.client.get('/app/templates')
+        self.assertEqual(len(page.context['items']), 3)

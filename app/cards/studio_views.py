@@ -297,7 +297,16 @@ def catalog(request, pk=None):
             messages.success(request, 'Шаблон применён. Добавьте свои данные и опубликуйте визитку.')
             return redirect303(f'/app/cards/{target.pk}/edit')
         return redirect303(f'/app/cards/{pk}/edit' if card else '/app/templates')
+    from .catalog_navigation import category_navigation
+    selected_category = request.GET.get('category', '').strip()
+    templates = CardTemplate.objects.filter(status='published')
+    if selected_category:
+        templates = templates.filter(category=selected_category)
     items = [{'item': item, **({'content': item.published_content, 'template_preview': item}
                               if item.published_content else demo(item.published, item.pk))}
-             for item in CardTemplate.objects.filter(status='published')]
-    return render(request, 'studio/catalog.html', {'items': items, 'card': card})
+             for item in templates]
+    from django.urls import reverse
+    url = reverse('template_catalog', args=[card.pk]) if card else reverse('template_catalog_create')
+    return render(request, 'studio/catalog.html', {'items': items, 'card': card,
+                  'template_categories': category_navigation(url, selected_category),
+                  'selected_category': selected_category})

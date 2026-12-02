@@ -152,7 +152,13 @@ def edit(request, pk):
     from .studio_forms import NewTemplateForm
     from .template_cards import editor_content
     content = editor_content(card.draft) if card.template_id else card.draft
+    from .catalog_navigation import category_navigation
+    from .models import CardTemplate
+    source_id = content.get('design', {}).get('sourceId')
+    selected_category = (CardTemplate.objects.filter(pk=source_id, status='published')
+                         .values_list('category', flat=True).first() or '') if source_id else ''
     return render(request, 'cards/edit.html', {'card': card, 'form': form, 'content': content,
+        'template_categories': category_navigation(reverse('template_catalog', args=[card.pk]), selected_category) if not card.template_id else [],
         'template_mode': bool(card.template_id),
         'admin_editor': request.user.is_staff and (request.user.has_perm('cards.change_cardtemplate') or request.user.has_perm('cards.change_card')),
         'template_form': NewTemplateForm(instance=card.template, auto_id='template_%s') if card.template_id else None,
