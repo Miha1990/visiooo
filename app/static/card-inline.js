@@ -57,9 +57,10 @@
     const buttons=[...grid.querySelectorAll(':scope>[data-layout-button]')];if(!buttons.length||buttons.length>=30)return;
     const last=buttons.at(-1),style=getComputedStyle(last),columns=getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length;
     const spans=buttons.map(el=>{const computed=getComputedStyle(el);return Number((computed.gridColumnStart+' '+computed.gridColumnEnd).match(/span\s+(\d+)/)?.[1])||1;});
-    const span=window.CardEditorDrag.contactGap(spans,columns),add=node('button',{type:'button','data-empty-contact':'','data-inline-edit':'contacts',class:'inline-add-contact','aria-label':'Добавить контакт',title:'Добавить контакт'},'+');
-    add.style.setProperty('--add-span',span);add.style.setProperty('--add-radius',style.borderRadius);add.style.setProperty('--add-height',last.getBoundingClientRect().height+'px');
-    add.addEventListener('click',()=>{let count=0;try{count=JSON.parse(value('button_items')||'[]').length;}catch{}const widths=[25,33,50,66,75,100],width=widths.reduce((a,b)=>Math.abs(a-span/columns*100)<=Math.abs(b-span/columns*100)?a:b);pendingContact={count,config:{width,shape:last.dataset.sizeShape||'square'}};api.choose();});
+    const tileSettings=layout.get(card).containers?.contacts,tiled=tileSettings?.mode==='tiles';
+    const span=tiled?1:window.CardEditorDrag.contactGap(spans,columns),add=node('button',{type:'button','data-empty-contact':'','data-inline-edit':'contacts',class:'inline-add-contact','aria-label':'Добавить контакт',title:'Добавить контакт'},'+');
+    add.style.setProperty('--add-span',span);add.style.setProperty('--add-radius',style.borderRadius);add.style.setProperty('--add-height',(tiled?window.CardResponsive.cellWidth(grid.clientWidth||grid.getBoundingClientRect().width,tileSettings):last.getBoundingClientRect().height)+'px');
+    add.addEventListener('click',()=>{let count=0;try{count=JSON.parse(value('button_items')||'[]').length;}catch{}const widths=[25,33,50,66,75,100],width=widths.reduce((a,b)=>Math.abs(a-span/columns*100)<=Math.abs(b-span/columns*100)?a:b);pendingContact={count,config:tiled?{span:1,rowSpan:1,shape:'icon'}:{width,shape:last.dataset.sizeShape||'square'}};api.choose();});
     grid.append(add);
   }
   let buttonCount=JSON.parse(input('button_items')?.value||'[]').length;

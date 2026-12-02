@@ -50,3 +50,4 @@
 @media(prefers-reduced-motion:reduce){.contact-card .daisy-petal{transition:none!important}}
 
 .contact-card.layout-custom[data-button-layout=tiles] .builder-contact-button:not([data-size-shape=icon])>img{width:var(--button-icon-size,28px);height:var(--button-icon-size,28px)}
+.shape-tools{flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box}

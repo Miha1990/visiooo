@@ -26,7 +26,7 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  editor.querySelector=selector=>selector==='.builder-editor'?stage:selector==='.phone-preview'?phone:selector==='.phone-preview .contact-card'?card:null;
  document.querySelector=selector=>selector.startsWith('.editor')?editor:selector.startsWith('script')?{src:'https://example.test/static/admin-card-inspector.hash.js'}:null;document.getElementById=()=>form;
  let layout={},item={kind:'phone',label:'Позвонить',value:'+79289091817'},iconOptions;
- const window={CardResponsive:{},CardLayout:{get:()=>layout,set:(c,next)=>layout=next,select(c,el){card.dispatchEvent({type:'card:selection',detail:{element:el}});}},
+ const window={CardResponsive:require('../../static/card-responsive.js'),CardLayout:{get:()=>layout,set:(c,next)=>layout=next,select(c,el){card.dispatchEvent({type:'card:selection',detail:{element:el}});}},
   CardTypography:{...require('../../static/card-typography.js'),nodes:()=>[{key:'button.0',el:label}]},
   CardBuilder:{getButton:()=>structuredClone(item),updateButton(index,patch){item={...item,...patch};if('label' in patch)label.textContent=patch.label;}},
   ButtonIcon:{defaults:{source:'auto'}},IconSettings:{async open(options){iconOptions=options;options.onChange({source:'library',name:'lucide:phone',position:'left'});}}};
@@ -100,4 +100,11 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  disclosureTitle.value='Условия заказа';await disclosureTitle.fire('input');assert.equal(disclosure.title,'Условия заказа');
  text.value='Доставка по договорённости';await text.fire('input');assert.equal(disclosure.text,'Доставка по договорённости');assert.equal(disclosure.title,'Условия заказа');
  window.CardInspector.select('contacts');assert.equal(disclosureTitle.parentElement.hidden,true);
+ window.CardInspector.select(undefined,0);
+ await panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='2×2').fire('click');
+ assert.equal(layout.containers.contacts.mode,'tiles');assert.equal(layout.buttons[0].span,2);assert.equal(layout.buttons[0].rowSpan,2);
+ window.CardInspector.select(undefined,0);assert.equal(find('Смещение X, %').parentElement.hidden,true);
+ const rows=find('Занимать строк');rows.value='1';await rows.fire('input');assert.equal(layout.buttons[0].rowSpan,1);
+ window.CardInspector.select('contacts');mode.value='grid';await mode.fire('change');window.CardInspector.select(undefined,0);
+ assert.equal(find('Смещение X, %').parentElement.hidden,false);
 });
