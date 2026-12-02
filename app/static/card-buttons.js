@@ -4,6 +4,13 @@
 })(typeof window !== 'undefined' ? window : globalThis, function(links, scriptUrl) {
   const kinds=new Set(['phone','other_phone','email','file','link','vk','instagram','telegram','dzen','youtube','ok','whatsapp','viber','max','other_social','threads','avito','website']);
   const icon=kind=>({other_phone:'phone',other_social:'website'})[kind]||kind;
+  function presentation(item={},geometry={},typography={}){
+    const result={item:{},geometry:{},typography:{}};
+    for(const key of ['style','icon','appearance'])if(item[key]!==undefined)result.item[key]=structuredClone(item[key]);
+    for(const key of ['width','height','iconSize','radius','shape','widthMode','widthPercent','widthPx','span','rowSpan','backgroundColor','style'])if(geometry[key]!==undefined)result.geometry[key]=structuredClone(geometry[key]);
+    for(const key of ['font','fontSize','fontWeight','fontStyle','align','color'])if(typography[key]!==undefined)result.typography[key]=typography[key];
+    return result;
+  }
   const inputs={
     telegram:{prefix:'https://t.me/',pattern:/^[A-Za-z0-9_]{1,32}$/,hosts:['t.me','telegram.me']},
     instagram:{prefix:'https://www.instagram.com/',pattern:/^[A-Za-z0-9_.]{1,30}$/,hosts:['instagram.com']},
@@ -63,5 +70,5 @@
     const social=card.querySelector('.social-section');if(social)social.hidden=true;
     if(typeof window!=='undefined')window.CardLayout?.refresh(card);
   }
-  return {href,icon,render,normalize,inputs};
+  return {href,icon,render,normalize,inputs,presentation};
 });

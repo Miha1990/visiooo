@@ -1,5 +1,33 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');
 const {href,icon,normalize}=require('../../static/card-buttons.js');
+
+test('new button inherits independent presentation and uploaded icon without contact data or text ranges',()=>{
+ const {presentation}=require('../../static/card-buttons.js');
+ const original={kind:'phone',label:'Личный номер',value:'+79289091817',extension:'123',
+  appearance:'plain',style:{backgroundColor:'#123456',textColor:'#ffffff',radius:16,fontSize:18},
+  icon:{source:'custom',customAssetId:'photo-in-this-workspace',size:24,position:'left',colorMode:'brand'}};
+ const geometry={span:2,rowSpan:2,shape:'auto',iconSize:24,radius:20,offsetX:30,offsetY:70};
+ const typography={font:'lora',fontSize:18,align:'center',color:'#123456',runs:[{start:0,end:6,color:'#ffffff'}]};
+ const copied=presentation(original,geometry,typography);
+ assert.equal(copied.item.icon.customAssetId,original.icon.customAssetId);
+ assert.equal(copied.item.appearance,'plain');assert.equal(copied.item.style.backgroundColor,'#123456');
+ for(const field of ['kind','label','value','extension'])assert.equal(copied.item[field],undefined);
+ assert.equal(copied.geometry.span,2);assert.equal(copied.geometry.rowSpan,2);
+ assert.equal(copied.geometry.offsetX,undefined);assert.equal(copied.geometry.offsetY,undefined);
+ assert.equal(copied.typography.runs,undefined);assert.equal(copied.typography.font,'lora');
+ copied.item.style.radius=8;copied.item.icon.size=12;copied.geometry.span=1;
+ assert.equal(original.style.radius,16);assert.equal(original.icon.size,24);assert.equal(geometry.span,2);
+ const next=presentation(copied.item,copied.geometry,copied.typography);next.item.icon.position='top';
+ assert.equal(copied.item.icon.position,'left');
+ assert.deepEqual(presentation(),{item:{},geometry:{},typography:{}});
+});
+
+test('automatic inherited icons retain their appearance and detect the new contact type',()=>{
+ const {presentation}=require('../../static/card-buttons.js'),icons=require('../../static/button-icons.js');
+ const inherited=presentation({icon:{source:'auto',size:20,position:'right',backgroundShape:'circle',backgroundSize:36}});
+ const email={...inherited.item,kind:'email',value:'mail@example.test'};
+ assert.equal(icons.detect(email)[0],'lucide:mail');assert.equal(email.icon.position,'right');assert.equal(email.icon.backgroundSize,36);
+});
 test('typed buttons preserve their action and normalize phone or web values',()=>{
  assert.equal(href({kind:'phone',value:'8 (928) 909-18-17'}),'tel:+79289091817');
  assert.equal(href({kind:'other_phone',value:'+74951234567'}),'tel:+74951234567');
