@@ -110,4 +110,6 @@
   window.addEventListener('online',() => { loadList(); loadThread(); });
   window.addEventListener('beforeunload',event => { if ([...drafts.values()].some(s=>s.trim()) || pending.size) { event.preventDefault(); event.returnValue = ''; } });
   loadList();
+  const requestedThread = new URLSearchParams(location.search).get('thread');
+  if (/^[a-f0-9-]{36}$/.test(requestedThread || '')) choose(requestedThread);
 })();

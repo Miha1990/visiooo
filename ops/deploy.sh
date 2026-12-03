@@ -25,6 +25,7 @@ backup="backups/database-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"
 test -s "$backup"
 "${dc[@]}" run --rm --no-deps web python manage.py check --deploy --fail-level WARNING
 "${dc[@]}" run --rm --no-deps web python manage.py migrate --noinput
+"${dc[@]}" run --rm --no-deps web python manage.py init_push
 "${dc[@]}" run --rm --no-deps web python manage.py install_premium_template
 "${dc[@]}" up -d --wait --wait-timeout 120 web notifications
 # Reload the bind-mounted configuration even if only the file contents changed.

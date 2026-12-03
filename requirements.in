@@ -4,3 +4,4 @@ qrcode[pil]>=8,<9
 jsonschema[format]>=4,<5
 python-dotenv>=1,<2
 dnspython>=2.8,<3
+pywebpush>=2,<3

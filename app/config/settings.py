@@ -143,5 +143,7 @@ YOOKASSA_SECRET_KEY = os.getenv('YOOKASSA_SECRET_KEY', '')
 YOOKASSA_TEST_MODE = os.getenv('YOOKASSA_TEST_MODE', 'true').lower() == 'true'
 NPD_RECEIPTS_CONFIRMED = os.getenv('NPD_RECEIPTS_CONFIRMED', 'false').lower() == 'true'
 TRUST_PROXY = os.getenv('TRUST_PROXY', 'false').lower() == 'true'
+PUSH_VAPID_KEY_FILE = os.getenv('PUSH_VAPID_KEY_FILE', str(PRIVATE_MEDIA_ROOT / 'push-vapid.pem'))
+PUSH_VAPID_SUBJECT = os.getenv('PUSH_VAPID_SUBJECT', 'mailto:support@visiooo.ru')
 if TRUST_PROXY:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

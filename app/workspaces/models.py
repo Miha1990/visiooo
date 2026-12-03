@@ -12,6 +12,10 @@ class Workspace(models.Model):
         help_text='Отдельная дополнительная опция для всех визиток аккаунта. Пока подключается администратором для тестирования.')
     chat_access_until = models.DateTimeField('Чат доступен до', null=True, blank=True,
         help_text='Пусто — тестовый доступ без срока. Позже срок может продлеваться отдельной оплатой чата.')
+    push_visits = models.BooleanField('Push: посещения визиток', default=False)
+    push_unique = models.BooleanField('Push: уникальные посетители', default=False)
+    push_chat = models.BooleanField('Push: сообщения в чат', default=False)
+    push_version = models.PositiveIntegerField(default=1, editable=False)
 
     @property
     def chat_available(self):
@@ -34,3 +38,6 @@ class Membership(models.Model):
         verbose_name = 'участник кабинета'
         verbose_name_plural = 'Участники кабинетов'
         constraints = [models.UniqueConstraint(fields=['user', 'workspace'], name='unique_membership')]
+
+
+from .push_models import PushDevice, PushDelivery  # noqa: E402,F401

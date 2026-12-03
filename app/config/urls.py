@@ -16,6 +16,7 @@ from cards import studio_views as studio
 from cards import visual_views as visual
 from cards import client_content
 from cards import chat_views as chat
+from workspaces import push_views as push
 from domains import views as domain_views
 from billing import views as billing
 from . import legal_views
@@ -23,6 +24,11 @@ from . import webapp
 from . import seo
 
 urlpatterns = [
+    path('app/push',push.settings_page,name='push_settings'),
+    path('app/push/config',push.config,name='push_config'),
+    path('app/push/preferences',push.preferences,name='push_preferences'),
+    path('app/push/subscription',push.subscription,name='push_subscription'),
+    path('app/push-worker.js',push.worker,name='push_worker'),
     path('app/chat', chat.settings_page, name='card_chat_settings'),
     path('app/chat/save', chat.settings_save, name='card_chat_save'),
     path('app/chat/preview', chat.preview, name='card_chat_preview'),

@@ -1,0 +1,18 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Уведомления — Визитка{% endblock %}
+{% block extra_head %}<script src="{% static 'push-settings.js' %}" defer></script><link rel="stylesheet" href="{% static 'push-settings.css' %}">{% endblock %}
+{% block content %}<section class="shell push-settings" data-push-settings>
+<a href="{% url 'client_menu' %}">← Меню аккаунта</a><h1>Push-уведомления</h1><p>Выберите, о каких событиях сообщать. Настройки общие для всех визиток аккаунта.</p>
+<form class="panel stack" data-push-preferences>{% csrf_token %}<h2>За что получать уведомления</h2>
+<label><input type="checkbox" data-push-option="visits"> Посетили визитки</label>
+<label><input type="checkbox" data-push-option="unique"> Уникальные посетители</label>
+{% if workspace.chat_available %}<label><input type="checkbox" data-push-option="chat"> Написали в чат</label>{% endif %}
+<p class="muted micro">Уникальный посетитель — первое посещение за сутки по статистике визиток. Если включены обе галочки посещений, первое посещение может дать два уведомления.</p>
+<button class="button" data-push-save>Сохранить выбор</button><p data-push-save-status role="status"></p></form>
+<div class="panel stack"><h2>Это устройство</h2><p data-push-device-state role="status">Проверяем поддержку уведомлений…</p>
+<button type="button" class="button" data-push-enable disabled>Подключить уведомления</button>
+<button type="button" class="button secondary" data-push-disable hidden>Отключить на этом устройстве</button>
+<button type="button" class="button secondary" data-push-test hidden>Проверить уведомление</button>
+<p>На iPhone или iPad с iOS/iPadOS 16.4 или новее добавьте сайт на экран «Домой», откройте его по значку и разрешите уведомления. На других устройствах используйте браузер с поддержкой Web Push.</p>
+<p class="micro muted">Уведомления приходят на подключённые устройства, пока вы вошли в этот аккаунт. Разрешение браузера запрашивается только после нажатия кнопки.</p>
+<p data-push-status role="status"></p></div></section>{% endblock %}

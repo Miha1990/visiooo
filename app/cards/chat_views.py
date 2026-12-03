@@ -225,7 +225,9 @@ def public_chat(request, public_id):
                 thread.card = card
                 if name.strip():
                     thread.visitor_name = name.strip()
-                append(thread,'VISITOR',text,key)
+                message = append(thread,'VISITOR',text,key)
+                from workspaces.push import chat_event
+                chat_event(workspace,message)
                 if thread.status != 'ACTIVE':
                     reply = chatbot_reply(bot,text)
                     append(thread,'BOT',reply['answer'])

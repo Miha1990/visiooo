@@ -95,7 +95,7 @@ def visitor_key(request, card, agent):
 
 def increment_details(request, card, day, agent):
     if request.META.get('HTTP_DNT') == '1' or request.META.get('HTTP_SEC_GPC') == '1':
-        return
+        return None
     device, browser, platform = browser_details(agent)
     traffic = connection.ops.quote_name(CardTrafficDay._meta.db_table)
     visitors = connection.ops.quote_name(CardVisitorDay._meta.db_table)
@@ -110,6 +110,7 @@ def increment_details(request, card, day, agent):
             if key:
                 cursor.execute(f'INSERT INTO {visitors} (card_id, day, visitor_key) VALUES (%s, %s, %s) '
                                'ON CONFLICT (card_id, day, visitor_key) DO NOTHING', [card_id, day, key])
+                return key if cursor.rowcount == 1 else None
 
 
 def increment_view(card, day):
@@ -134,7 +135,10 @@ def record_view(request, card):
     try:
         day = timezone.localdate(timezone=MOSCOW)
         increment_view(card, day)
-        increment_details(request, card, day, agent)
+        unique_key = increment_details(request, card, day, agent)
+        if card.workspace.push_visits or card.workspace.push_unique:
+            from workspaces.push import visit_event
+            visit_event(card,day,unique_key)
     except DatabaseError:
         # Statistics must not make an otherwise available public card fail.
         logger.warning('Не удалось полностью обновить статистику визитки.')

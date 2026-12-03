@@ -107,6 +107,8 @@ services:
     mem_limit: 256m
     logging: *logging
     env_file: app/.env
+    volumes:
+      - private_media:/srv/visiooo/app/private-media:ro
     environment:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       CONTENT_REDIS_URL: ${CONTENT_REDIS_URL:-redis://redis-cache:6379/0}
