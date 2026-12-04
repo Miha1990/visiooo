@@ -1,0 +1,23 @@
+<style>
+.page-loading[hidden]{display:none!important}.page-loading{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,#edf2ff,#f7f8f5 65%);opacity:0;transition:opacity .16s ease}.page-loading.is-visible{opacity:1}.page-loading-content{text-align:center;color:#53645c;font:400 14px/1.5 system-ui,sans-serif}.page-loading-content p{margin:18px 0 0}.page-loading-card{width:192px;height:128px;overflow:visible;filter:drop-shadow(0 14px 18px #2457db1c);animation:visiooo-card-float 2.2s ease-in-out infinite}.page-loading-line{transform-box:fill-box;transform-origin:left;animation:visiooo-card-line 2.2s ease-in-out infinite}.page-loading-line:nth-of-type(2){animation-delay:.12s}.page-loading-line:nth-of-type(3){animation-delay:.24s}.page-loading-dot{animation:visiooo-card-dot 2.2s ease-in-out infinite}@keyframes visiooo-card-float{0%,100%{transform:translateY(3px) rotate(-3deg)}50%{transform:translateY(-5px) rotate(2deg)}}@keyframes visiooo-card-line{0%,100%{opacity:.5;transform:scaleX(.88)}50%{opacity:1;transform:scaleX(1)}}@keyframes visiooo-card-dot{0%,100%{opacity:.55}50%{opacity:1}}@media(prefers-reduced-motion:reduce){.page-loading,.page-loading *{animation:none!important;transition:none!important}}
+</style>
+<script>
+(() => {
+  let finished=false,showTimer,limitTimer,hideTimer;
+  const overlay=()=>document.querySelector('[data-page-loading]');
+  function finish(immediate=false){
+    finished=true;clearTimeout(showTimer);clearTimeout(limitTimer);clearTimeout(hideTimer);
+    const el=overlay();if(!el)return;el.classList.remove('is-visible');
+    if(immediate)el.hidden=true;else hideTimer=setTimeout(()=>{el.hidden=true;},160);
+  }
+  function show(){
+    if(finished)return;const el=overlay();if(!el)return;el.hidden=false;
+    requestAnimationFrame(()=>{if(!finished)el.classList.add('is-visible');});
+  }
+  if(document.readyState==='loading'){
+    showTimer=setTimeout(show,200);limitTimer=setTimeout(()=>finish(),4500);
+    document.addEventListener('DOMContentLoaded',()=>finish(),{once:true});
+  }
+  window.addEventListener('pageshow',()=>finish(true));
+})();
+</script>

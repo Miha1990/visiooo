@@ -2,6 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><title>{% block title %}Визитка — ваши контакты в одном касании{% endblock %}</title>
 {% include 'brand/webapp.html' %}
+{% include 'brand/page_loading_head.html' %}
 {% include 'brand/metadata.html' %}
 <script src="{% static 'web-links.js' %}" defer></script>
 <script src="{% static 'dialog-backdrop.js' %}" defer></script>
@@ -15,7 +16,7 @@
 <link rel="stylesheet" href="{% static 'create-fixed.css' %}"><link rel="stylesheet" href="{% static 'button-appearance.css' %}">
 <link rel="stylesheet" href="{% static 'install.css' %}"><script src="{% static 'install.js' %}" defer></script>
 {% block extra_head %}{% endblock %}<link rel="stylesheet" href="{% static 'mobile-ux.css' %}"><script src="{% static 'mobile-viewport.js' %}" defer></script><link rel="stylesheet" href="{% static 'bookings.css' %}"><script src="{% static 'booking-public.js' %}" defer></script></head>
-<body{% if client_area %} class="client-area"{% endif %}><a class="skip" href="#main">К содержимому</a>
+<body{% if client_area %} class="client-area"{% endif %}>{% include 'brand/page_loading.html' %}<a class="skip" href="#main">К содержимому</a>
 {% if client_area %}
 {% include 'cards/client_icons.html' %}
 {% block client_appbar %}<header class="client-appbar"><a class="brand" href="{% url 'dashboard' %}"><img class="brand-mark" src="{% static 'brand/logo-mark-96.png' %}" width="32" height="32" alt="">визитка</a><span>Личный кабинет</span></header>{% endblock %}
