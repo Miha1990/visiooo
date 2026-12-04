@@ -298,7 +298,9 @@ def conversations(request):
         last_visitor=Max('messages__seq',filter=Q(messages__role='VISITOR'),default=0),
         last_owner=Max('messages__seq',filter=Q(messages__role='OWNER'),default=0)
     ).filter(Q(status='WAITING') | Q(last_visitor__gt=F('owner_read')) | Q(last_visitor__gt=F('last_owner'))).count()
-    counts={'waiting':threads.filter(status='WAITING').count(),'attentionCount':attention}
+    unread_count=CardChatMessage.objects.filter(thread__workspace=workspace,thread__escalated=True,
+        role='VISITOR',seq__gt=F('thread__owner_read')).exclude(thread__status='CLOSED').count()
+    counts={'waiting':threads.filter(status='WAITING').count(),'attentionCount':attention,'unreadCount':unread_count}
     if request.GET.get('summary') == '1':
         return JsonResponse(counts)
     status = request.GET.get('status')
@@ -308,10 +310,18 @@ def conversations(request):
     from django.core.paginator import Paginator
     latest = CardChatMessage.objects.filter(thread_id=OuterRef('pk')).order_by('-seq').values('text')[:1]
     threads = threads.annotate(last_text=Subquery(latest),unread=Count('messages',filter=Q(
-        messages__role='VISITOR',messages__seq__gt=F('owner_read'))))
+        messages__role='VISITOR',messages__seq__gt=F('owner_read'))),
+        last_visitor=Max('messages__seq',filter=Q(messages__role='VISITOR'),default=0),
+        last_owner=Max('messages__seq',filter=Q(messages__role='OWNER'),default=0))
+    if status == 'UNREAD':
+        threads=threads.exclude(status='CLOSED').filter(unread__gt=0)
+    elif status == 'UNANSWERED':
+        threads=threads.exclude(status='CLOSED').filter(Q(status='WAITING') | Q(last_visitor__gt=F('last_owner')))
     page = Paginator(threads,50).get_page(request.GET.get('page'))
     return JsonResponse({'threads':[{'id':str(t.pk),'name':t.visitor_name or 'Посетитель','status':t.status,
-                                    'unreadCount':t.unread,'preview':(t.last_text or '')[:160],
+                                    'unreadCount':t.unread if t.status!='CLOSED' else 0,
+                                    'needsReply':t.status!='CLOSED' and (t.status=='WAITING' or t.last_visitor>t.last_owner),
+                                    'preview':(t.last_text or '')[:160],
                                     'at':t.updated_at.isoformat()} for t in page],
                          'page':page.number,'pages':page.paginator.num_pages,
                          **counts})

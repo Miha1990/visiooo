@@ -167,7 +167,7 @@ class CardChatTests(TestCase):
         self.assertEqual(self.send().json()['status'],'BOT')
         self.assertEqual(self.send('Нужна помощь').json()['status'],'WAITING')
 
-    def test_tile_counts_unread_or_unanswered_conversations_once(self):
+    def test_attention_counts_unread_or_unanswered_conversations_once(self):
         self.enable()
         def count(expected):
             response=self.client.get('/app/chats/data?summary=1')
@@ -187,6 +187,34 @@ class CardChatTests(TestCase):
         self.send('Второй посетитель',client=other);count(2)
         self.post(url,{'operation':'close','expectedLastSeq':new['lastSeq']});count(1)
         self.assertContains(self.client.get('/app/cards'),'class="client-chat-badge"')
+
+    def test_unread_notifications_clear_on_read_while_pending_reply_stays_separate(self):
+        self.enable()
+        first=self.send('Вопрос').json();url='/app/chats/'+first['id']
+        self.send('Детали'); latest=self.send('Ещё детали').json()
+        def listing(status=''):
+            return self.client.get('/app/chats/data?status='+status).json()
+        data=listing('UNREAD')
+        self.assertEqual(data['unreadCount'],3)
+        self.assertEqual(data['threads'][0]['unreadCount'],3)
+        self.assertTrue(data['threads'][0]['needsReply'])
+        self.post(url,{'operation':'read','seq':1})
+        self.assertEqual(listing()['unreadCount'],2)
+        self.post(url,{'operation':'read','seq':latest['lastSeq']})
+        data=listing('UNREAD');self.assertEqual(data['unreadCount'],0);self.assertEqual(data['threads'],[])
+        pending=listing('UNANSWERED');self.assertEqual(len(pending['threads']),1)
+        self.assertTrue(pending['threads'][0]['needsReply'])
+        self.assertEqual(pending['threads'][0]['unreadCount'],0)
+        self.post(url,{'operation':'reply','message':'Ответ','requestId':str(uuid.uuid4())})
+        self.assertEqual(listing('UNANSWERED')['threads'],[])
+        new=self.send('Новый вопрос').json()
+        self.assertEqual(listing('UNREAD')['unreadCount'],1)
+        # A late read acknowledgement cannot clear a newer message.
+        self.post(url,{'operation':'read','seq':latest['lastSeq']})
+        self.assertEqual(listing()['unreadCount'],1)
+        self.post(url,{'operation':'close','expectedLastSeq':new['lastSeq']})
+        self.assertEqual(listing()['unreadCount'],0)
+        self.assertEqual(listing('UNANSWERED')['threads'],[])
 
     def test_unchanged_poll_skips_history_queries_and_invalidates_on_changes(self):
         from django.db import connection

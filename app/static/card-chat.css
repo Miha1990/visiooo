@@ -41,3 +41,8 @@
 @media(max-width:680px){.vchat-widget{right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom) + var(--chat-keyboard,0px));width:calc(100vw - 24px);max-height:none;border-radius:0}.vchat-widget.is-collapsed{width:60px;height:60px;bottom:calc(12px + env(safe-area-inset-bottom) + var(--chat-keyboard,0px) + var(--chat-launcher-lift,0px))}.vchat-widget .vchat-window{border-radius:22px;height:min(620px,calc(var(--chat-viewport,100dvh) - 24px - env(safe-area-inset-bottom) - env(safe-area-inset-top)))}.vchat-widget .vchat-messages{height:auto;max-height:none}.vchat-widget .vchat-panel{max-height:none}}
 @media(prefers-reduced-motion:reduce){.vchat-launcher::before,.vchat-launcher-icon circle,.vchat-widget .vchat-window{animation:none}}
 .vchat-widget.is-compact .vchat-messages{min-height:0}.vchat-widget.is-compact .vchat-composer textarea{height:46px;min-height:46px;padding:10px 12px}.vchat-widget.is-compact .vchat-error{max-height:40px;overflow:auto;margin-block:4px}
+.vchat-thread-badges{display:flex;flex-wrap:wrap;gap:6px}
+.vchat-inbox [data-waiting-count]:empty{display:none}
+.vchat-thread-item .vchat-thread-badges span{display:inline-block;padding:4px 7px;border-radius:8px;font-size:11px;font-weight:600;line-height:1.3}
+.vchat-thread-unread{background:#d62f54;color:#fff}
+.vchat-thread-pending{background:#fff0cf;color:#79520b}

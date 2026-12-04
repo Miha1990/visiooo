@@ -6,36 +6,41 @@
   const log = find('[data-owner-messages]'), error = find('[data-reply-error]'), list = find('[data-chat-threads]');
   const active = find('[data-active-thread]'), filter = find('[data-chat-filter]');
   const drafts = new Map(), pending = new Map();
-  let listSignature='';
+  let listSignature='',listRefreshPending=false;
   let selected = '', state = null, page = 1, pages = 1, loadingList = false, loadingThread = false, olderLoading = false, busy = false, generation = 0, readSeq = 0, signature = '';
   const threadUrl = id => root.dataset.threadBase + encodeURIComponent(id);
   function lock(value) { busy = value; text.readOnly = value || pending.has(selected); form.querySelector('button').disabled = value; find('[data-chat-close]').disabled = value || pending.has(selected); }
   async function loadList() {
-    if (loadingList || document.hidden) return;
+    if (document.hidden) return;
+    if (loadingList) { listRefreshPending=true; return; }
     loadingList = true;
     const requestedPage = page, requestedFilter = filter.value;
     try {
       const data = await C.request(`${root.dataset.chatInbox}?page=${page}&status=${encodeURIComponent(filter.value)}`);
       if (requestedPage !== page || requestedFilter !== filter.value) return;
       C.error(find('[data-inbox-error]'),''); pages = data.pages; page = data.page;
-      find('[data-waiting-count]').textContent = data.waiting ? `· Ждут ответа: ${data.waiting}` : '';
+      find('[data-waiting-count]').textContent = data.unreadCount ? `Непрочитанных сообщений: ${data.unreadCount}` : '';
       find('[data-page-label]').textContent = `${page} / ${pages}`;
       find('[data-page-prev]').disabled = page <= 1; find('[data-page-next]').disabled = page >= pages;
       const nextSignature=JSON.stringify([requestedFilter,data]);
       if(nextSignature===listSignature)return;
       listSignature=nextSignature;
       list.replaceChildren();
-      if (!data.threads.length) list.append(C.node('p','vchat-notice','В этой категории пока нет диалогов.'));
+      if (!data.threads.length) list.append(C.node('p','vchat-notice',requestedFilter==='UNREAD'?'Все сообщения прочитаны. Остальные диалоги доступны в фильтре «Все диалоги».':'В этой категории пока нет диалогов.'));
       for (const thread of data.threads) {
         const button = C.node('button','vchat-thread-item'); button.type = 'button'; button.dataset.threadId = thread.id;
         button.setAttribute('aria-pressed',String(thread.id === selected));
-        button.append(C.node('b','',thread.name),C.node('small','',C.statusLabels[thread.status] + (thread.unreadCount ? ` · Новых: ${thread.unreadCount}` : '')));
+        button.append(C.node('b','',thread.name),C.node('small','',C.statusLabels[thread.status]));
+        const badges=C.node('div','vchat-thread-badges');
+        if(thread.unreadCount)badges.append(C.node('span','vchat-thread-unread',`Непрочитано: ${thread.unreadCount}`));
+        if(thread.needsReply)badges.append(C.node('span','vchat-thread-pending','Нужен ответ'));
+        if(badges.children.length)button.append(badges);
         const preview = C.node('span');
         if (thread.preview.startsWith(C.prefix)) preview.textContent = 'Ответ помощника'; else preview.textContent = thread.preview;
         button.append(preview); button.addEventListener('click',() => choose(thread.id)); list.append(button);
       }
     } catch (e) { C.error(find('[data-inbox-error]'),e.message); }
-    finally { loadingList = false; }
+    finally { loadingList = false; if(listRefreshPending){listRefreshPending=false;loadList();} }
   }
   function render(prepending = false) {
     if (!state) return;
@@ -72,7 +77,7 @@
     loadThread().finally(() => { if (!state && selected === id) setTimeout(loadThread,100); });
   }
   async function markRead() {
-    if (!state || document.hidden || !root.classList.contains('is-thread-open') || log.scrollHeight-log.scrollTop-log.clientHeight > 60 || state.lastSeq <= readSeq) return;
+    if (!state || document.hidden || !log.getClientRects().length || !root.classList.contains('is-thread-open') || log.scrollHeight-log.scrollTop-log.clientHeight > 60 || state.lastSeq <= readSeq) return;
     const id = selected, seq = state.lastSeq, previous = readSeq; readSeq = seq;
     try { await C.request(threadUrl(id),{operation:'read',seq}); loadList(); }
     catch { if (selected === id) readSeq = previous; }
@@ -113,6 +118,8 @@
   document.addEventListener('visibilitychange',() => { loadList(); loadThread(); });
   window.addEventListener('online',() => { loadList(); loadThread(); });
   window.addEventListener('beforeunload',event => { if ([...drafts.values()].some(s=>s.trim()) || pending.size) { event.preventDefault(); event.returnValue = ''; } });
+  const requestedStatus=new URLSearchParams(location.search).get('status');
+  if(['UNREAD','UNANSWERED','WAITING','ACTIVE','CLOSED'].includes(requestedStatus))filter.value=requestedStatus;
   loadList();
   const requestedThread = new URLSearchParams(location.search).get('thread');
   if (/^[a-f0-9-]{36}$/.test(requestedThread || '')) choose(requestedThread);
