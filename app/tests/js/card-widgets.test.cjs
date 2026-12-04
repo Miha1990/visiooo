@@ -23,7 +23,7 @@ function setup({autoplay=true,reduced=false,radial=false,peek=false}={}){
  return {card,gallery,track,prev,next,pause,status,document,timers,sun,toggle,links,window};
 }
 
-test('external embeds load immediately, preserve an existing player and reject other hosts or hidden blocks',()=>{
+test('external embeds defer offscreen loading, preserve players and reject other hosts or hidden blocks',()=>{
  const card=node(),box=node(),frames=[];let hidden=false;
  box.dataset={embedUrl:'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',embedTitle:'Видео'};
  box.querySelector=selector=>selector==='iframe'?frames[0]||null:null;box.closest=()=>hidden?{}:null;box.append=frame=>frames.push(frame);
@@ -32,7 +32,7 @@ test('external embeds load immediately, preserve an existing player and reject o
  const window={};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/card-widgets.js'),'utf8'),{document,window});
  assert.equal(frames.length,1);const first=frames[0];
- assert.equal(first.src,box.dataset.embedUrl);assert.equal(first.allowFullscreen,true);
+ assert.equal(first.src,box.dataset.embedUrl);assert.equal(first.allowFullscreen,true);assert.equal(first.loading,'lazy');
  window.CardWidgets.refresh();assert.equal(frames[0],first);
  hidden=true;window.CardWidgets.refresh();assert.equal(frames.length,0);
  hidden=false;box.dataset.embedUrl='https://evil.test/embed/anything';window.CardWidgets.refresh();assert.equal(frames.length,0);

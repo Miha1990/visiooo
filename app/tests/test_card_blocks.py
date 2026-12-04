@@ -123,6 +123,7 @@ class CardBlockTests(TestCase):
         response=Client().get(f'/c/{self.card.public_id}')
         self.assertContains(response,'Наше видео');self.assertContains(response,'data-embed-url="https://www.youtube-nocookie.com/embed/')
         self.assertNotContains(response,'data-load-embed');self.assertContains(response,'<iframe',count=2)
+        self.assertContains(response,'loading="lazy"')
         self.assertContains(response,'src="https://www.youtube-nocookie.com/embed/')
         self.assertContains(response,'src="https://yandex.ru/map-widget/v1/')
         content['map']['latitude']=float('nan')

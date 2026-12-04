@@ -292,12 +292,16 @@ def inbox(request):
 def conversations(request):
     workspace = owned(request)
     threads = CardChatThread.objects.filter(workspace=workspace,escalated=True).order_by('-updated_at')
-    from django.db.models import OuterRef, Subquery, Count, Q, Max
+    from django.db.models import OuterRef, Subquery, Count, Q
+    from django.db.models.functions import Coalesce
+    messages=CardChatMessage.objects.filter(thread_id=OuterRef('pk'))
+    # Indexed per-thread lookups avoid grouping the entire historical message table.
+    latest_visitor=messages.filter(role='VISITOR').order_by('-seq').values('seq')[:1]
+    latest_owner=messages.filter(role='OWNER').order_by('-seq').values('seq')[:1]
+    threads=threads.annotate(last_visitor=Coalesce(Subquery(latest_visitor),0),
+        last_owner=Coalesce(Subquery(latest_owner),0))
     # Count conversations once, even when they are both unread and unanswered.
-    attention = threads.exclude(status='CLOSED').annotate(
-        last_visitor=Max('messages__seq',filter=Q(messages__role='VISITOR'),default=0),
-        last_owner=Max('messages__seq',filter=Q(messages__role='OWNER'),default=0)
-    ).filter(Q(status='WAITING') | Q(last_visitor__gt=F('owner_read')) | Q(last_visitor__gt=F('last_owner'))).count()
+    attention = threads.exclude(status='CLOSED').filter(Q(status='WAITING') | Q(last_visitor__gt=F('owner_read')) | Q(last_visitor__gt=F('last_owner'))).count()
     unread_count=CardChatMessage.objects.filter(thread__workspace=workspace,thread__escalated=True,
         role='VISITOR',seq__gt=F('thread__owner_read')).exclude(thread__status='CLOSED').count()
     counts={'waiting':threads.filter(status='WAITING').count(),'attentionCount':attention,'unreadCount':unread_count}
@@ -308,11 +312,9 @@ def conversations(request):
         threads = threads.filter(status=status)
     # Bound list queries and expose only one-page message summaries.
     from django.core.paginator import Paginator
-    latest = CardChatMessage.objects.filter(thread_id=OuterRef('pk')).order_by('-seq').values('text')[:1]
-    threads = threads.annotate(last_text=Subquery(latest),unread=Count('messages',filter=Q(
-        messages__role='VISITOR',messages__seq__gt=F('owner_read'))),
-        last_visitor=Max('messages__seq',filter=Q(messages__role='VISITOR'),default=0),
-        last_owner=Max('messages__seq',filter=Q(messages__role='OWNER'),default=0))
+    latest = messages.order_by('-seq').values('text')[:1]
+    unread=messages.filter(role='VISITOR',seq__gt=OuterRef('owner_read')).order_by().values('thread_id').annotate(total=Count('pk')).values('total')
+    threads = threads.annotate(last_text=Subquery(latest),unread=Coalesce(Subquery(unread),0))
     if status == 'UNREAD':
         threads=threads.exclude(status='CLOSED').filter(unread__gt=0)
     elif status == 'UNANSWERED':

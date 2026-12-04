@@ -45,7 +45,7 @@ class BuyerDraftTests(TestCase):
             photo = self.client.get(f'/app/cards/{card.pk}/assets/{asset.pk}')
             self.assertEqual(photo.status_code, 200)
             self.assertEqual(photo['Content-Type'], 'image/webp')
-            photo.close()
+            self.assertTrue(b''.join(photo.streaming_content))
         card.draft['name'] = 'Изменено владельцем'
         card.save()
         self.create()

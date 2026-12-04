@@ -55,3 +55,4 @@
 .designed-card[data-preset-style=estate]:not([data-custom-geometry=true]):not([data-canvas-enabled=true]) .contact-cover{height:132px;min-height:0;padding:0;border-radius:14px}
 .designed-card[data-preset-style=estate] .contact-save{border-radius:10px}
 @container business-card (max-width:300px){.designed-card[data-preset-style=forma] .design-body{padding:16px!important;column-gap:12px!important}.designed-card[data-preset-style=estate] .design-body{padding:18px!important;column-gap:12px!important}}
+.catalog-pages{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin:24px 0}

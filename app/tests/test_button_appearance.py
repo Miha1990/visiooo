@@ -96,7 +96,9 @@ class TemplateButtonTests(TestCase):
         public=Client()
         response=public.get(f'/c/{card.public_id}/icon-assets/{copied}')
         self.assertEqual(response.status_code,200)
-        response.close()
+        # Exhaust the test client's streaming wrapper so it closes resources
+        # without closing PostgreSQL's surrounding TestCase transaction.
+        self.assertTrue(b''.join(response.streaming_content))
         self.assertEqual(public.get(f'/c/{card.public_id}/icon-assets/{original}').status_code,404)
 
     def test_action_styles_and_icons_are_inherited_as_an_independent_snapshot(self):

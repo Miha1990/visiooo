@@ -17,12 +17,22 @@
  }
  function mount(doc){
   const controls=new WeakMap();
-  function scan(){for(const color of doc.querySelectorAll('input[type="color"]')){
+  function scan(scope=doc){const colors=[...(scope.matches?.('input[type="color"]')?[scope]:[]),...scope.querySelectorAll('input[type="color"]')];for(const color of colors){
    if(!controls.has(color)&&!color.closest('[hidden]'))controls.set(color,bind(color,doc));
    controls.get(color)?.sync();
   }}
-  scan();new MutationObserver(scan).observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden']});
-  doc.addEventListener('input',()=>queueMicrotask(scan));
+  const pending=new Set();let scheduled=false;
+  function schedule(scope){if(!scope?.querySelectorAll)return;pending.add(scope);if(scheduled)return;scheduled=true;queueMicrotask(()=>{
+   scheduled=false;const scopes=[...pending];pending.clear();
+   for(const node of scopes)if(node.isConnected!==false&&!scopes.some(parent=>parent!==node&&parent.contains?.(node)))scan(node);
+  });}
+  scan();new MutationObserver(records=>{for(const record of records){
+   if(record.type==='attributes')schedule(record.target);
+   else for(const node of record.addedNodes)schedule(node);
+  }}).observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open','hidden']});
+  // Color events already synchronize their paired HEX input. Other controls can
+  // change several colors programmatically; sync only their local form/panel.
+  doc.addEventListener('input',event=>{if(event.target.matches?.('input[type="color"],.color-hex-control input'))return;schedule(event.target.closest?.('form,dialog,section'));});
  }
  return {normalize,bind,mount};
 });

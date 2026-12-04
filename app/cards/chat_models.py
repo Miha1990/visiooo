@@ -49,6 +49,7 @@ class CardChatMessage(models.Model):
 
     class Meta:
         ordering = ['seq']
+        indexes = [models.Index(fields=['thread','role','seq'],name='chat_thread_role_seq_idx')]
         constraints = [models.UniqueConstraint(fields=['thread', 'seq'], name='unique_chat_message_seq'),
                        models.UniqueConstraint(fields=['thread', 'role', 'request_id'], name='unique_chat_request')]
 

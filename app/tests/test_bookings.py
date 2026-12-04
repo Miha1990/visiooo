@@ -181,6 +181,20 @@ class BookingTests(TestCase):
         for extra in [{'duration':'0'},{'time_to':'09:00'},{'date_to':(day+timedelta(days=64)).isoformat()},{'weekdays':[]}]:
             with self.assertRaises(ValidationError):create_slots(self.workspace,{**data,**extra})
 
+    def test_500_slots_are_created_in_bounded_batches_without_rewriting_closed_intervals(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        day=timezone.localtime(timezone.now(),ZoneInfo(self.config.timezone)).date()+timedelta(days=3)
+        data={'date_from':day.isoformat(),'date_to':(day+timedelta(days=4)).isoformat(),
+              'time_from':'08:00','time_to':'16:20','duration':'5','label':'Массовое расписание'}
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(create_slots(self.workspace,data),(500,0))
+        self.assertLess(len(queries),15)
+        self.assertLessEqual(sum('INSERT INTO' in q['sql'] for q in queries),4)
+        slot=BookingSlot.objects.filter(label=data['label']).first();slot.closed=True;slot.save()
+        self.assertEqual(create_slots(self.workspace,data),(0,500))
+        slot.refresh_from_db();self.assertTrue(slot.closed)
+
     def test_notice_period_and_closed_slots(self):
         self.config.notice_minutes=1440;self.config.save()
         self.slot.start=timezone.now()+timedelta(hours=1);self.slot.end=self.slot.start+timedelta(hours=1);self.slot.save()

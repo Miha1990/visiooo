@@ -112,13 +112,15 @@ def create_slots(workspace, data):
         day+=timedelta(days=1)
     if len(candidates)>500 or not candidates:
         raise ValidationError('Нужно от 1 до 500 будущих окошек за одно добавление.')
-    existing=list(BookingSlot.objects.filter(workspace=workspace,start__lt=candidates[-1][1],end__gt=candidates[0][0]))
-    created=skipped=0
+    existing=list(BookingSlot.objects.filter(workspace=workspace,start__lt=candidates[-1][1],end__gt=candidates[0][0]).order_by('start').values_list('start','end'))
+    pending=[]; skipped=0; index=0
     for start,end in candidates:
         # Closed intervals can be reopened explicitly, never overwritten by a batch.
-        if any(start<item.end and end>item.start for item in existing): skipped+=1; continue
-        BookingSlot.objects.create(workspace=workspace,start=start,end=end,label=label); created+=1
-    return created,skipped
+        while index<len(existing) and existing[index][1]<=start: index+=1
+        if index<len(existing) and existing[index][0]<end: skipped+=1; continue
+        pending.append(BookingSlot(workspace=workspace,start=start,end=end,label=label))
+    BookingSlot.objects.bulk_create(pending,batch_size=500)
+    return len(pending),skipped
 
 
 def queue_reminders():

@@ -55,3 +55,19 @@ class TemplateCategoryTests(TestCase):
                              self.card.pk if '/cards/' in path else None)
         page = self.client.get('/app/templates')
         self.assertEqual(len(page.context['items']), 3)
+
+    def test_catalog_limits_rendered_previews_and_keeps_category_when_paging(self):
+        for index in range(13):
+            CardTemplate.objects.create(name=f'Образец {index:02}',category='Услуги',status='published',
+                published=deepcopy(DEFAULT),published_version=1,draft={'private':'large draft'})
+        seen=[]
+        for number,expected in [(1,6),(2,6),(3,1)]:
+            response=self.client.get('/app/templates',{'category':'Услуги','page':number})
+            self.assertEqual(len(response.context['items']),expected)
+            self.assertEqual(response.context['catalog_page'].number,number)
+            for entry in response.context['items']:
+                self.assertIn('draft',entry['item'].get_deferred_fields())
+                seen.append(entry['item'].pk)
+            if number<3:
+                self.assertIn(urlencode({'category':'Услуги'}),response.context['next_page_url'])
+        self.assertEqual(len(set(seen)),13)

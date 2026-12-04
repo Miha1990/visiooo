@@ -299,14 +299,20 @@ def catalog(request, pk=None):
         return redirect303(f'/app/cards/{pk}/edit' if card else '/app/templates')
     from .catalog_navigation import category_navigation
     selected_category = request.GET.get('category', '').strip()
-    templates = CardTemplate.objects.filter(status='published')
+    templates = CardTemplate.objects.filter(status='published').defer('draft').order_by('position','name','pk')
     if selected_category:
         templates = templates.filter(category=selected_category)
+    from django.core.paginator import Paginator
+    from urllib.parse import urlencode
+    page=Paginator(templates,6).get_page(request.GET.get('page'))
+    page_url=lambda number: '?'+urlencode({'category':selected_category,'page':number})
     items = [{'item': item, **({'content': item.published_content, 'template_preview': item}
                               if item.published_content else demo(item.published, item.pk))}
-             for item in templates]
+             for item in page]
     from django.urls import reverse
     url = reverse('template_catalog', args=[card.pk]) if card else reverse('template_catalog_create')
-    return render(request, 'studio/catalog.html', {'items': items, 'card': card,
+    return render(request, 'studio/catalog.html', {'items': items, 'card': card,'catalog_page':page,
+                  'previous_page_url':page_url(page.previous_page_number()) if page.has_previous() else '',
+                  'next_page_url':page_url(page.next_page_number()) if page.has_next() else '',
                   'template_categories': category_navigation(url, selected_category),
                   'selected_category': selected_category})

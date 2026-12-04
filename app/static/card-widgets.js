@@ -94,7 +94,7 @@
       if(previous?.getAttribute('src')===url)return;
       previous?.remove();
       const iframe=document.createElement('iframe');iframe.src=url;iframe.title=box.dataset.embedTitle||'Встроенный сервис';
-      iframe.allow='fullscreen; picture-in-picture; encrypted-media';iframe.allowFullscreen=true;iframe.loading='eager';iframe.referrerPolicy='strict-origin-when-cross-origin';
+      iframe.allow='fullscreen; picture-in-picture; encrypted-media';iframe.allowFullscreen=true;iframe.loading='lazy';iframe.referrerPolicy='strict-origin-when-cross-origin';
       const empty=box.querySelector('[data-embed-empty]');if(empty)empty.hidden=true;box.append(iframe);
   }
   function refresh(root=document) {
