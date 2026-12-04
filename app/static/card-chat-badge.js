@@ -7,8 +7,12 @@
     busy = true;
     try {
       const r = await fetch(link.dataset.chatWaiting, {credentials:'same-origin',cache:'no-store'});
-      if (r.ok) { const data = await r.json(); link.querySelector('[data-chat-waiting-count]').textContent = data.waiting ? `(${data.waiting})` : ''; }
-      else if (r.status === 404) link.closest('p').hidden = true;
+      if (r.ok) {
+        const data = await r.json();
+        link.querySelector('[data-chat-waiting-count]').textContent = data.waiting ? `(${data.waiting})` : '';
+        link.setAttribute('aria-label',data.waiting ? `Диалоги аккаунта: ждут ответа ${data.waiting}` : 'Диалоги аккаунта');
+      }
+      else if (r.status === 404) link.hidden = true;
     } catch {} finally { busy = false; }
   }
   load(); setInterval(load,8000); document.addEventListener('visibilitychange',load);
