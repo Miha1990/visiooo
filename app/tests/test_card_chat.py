@@ -178,6 +178,21 @@ class CardChatTests(TestCase):
         self.assertEqual(self.post(url,body).json()['lastSeq'],reply['lastSeq'])
         self.assertEqual(CardChatMessage.objects.filter(role='OWNER').count(),1)
 
+    def test_handoff_notice_once_until_owner_closes_the_dialog(self):
+        record=self.enable()
+        first=self.send('Неизвестный вопрос').json()
+        self.send('Дополнительные детали')
+        self.send('доставка')
+        self.send('Ещё один неизвестный вопрос')
+        # A matched keyword must not rearm the notification about owner handoff.
+        self.assertEqual(CardChatMessage.objects.filter(role='BOT',text=record.config['fallback']).count(),1)
+        self.assertEqual(CardChatMessage.objects.filter(role='VISITOR').count(),4)
+        current=self.visitor.get(self.public).json()
+        self.post(self.base+'/chats/'+first['id'],{'operation':'close','expectedLastSeq':current['lastSeq']})
+        self.send('Новая тема после завершения')
+        self.send('Детали новой темы')
+        self.assertEqual(CardChatMessage.objects.filter(role='BOT',text=record.config['fallback']).count(),2)
+
     def test_visitor_cookie_is_private_csrf_and_workspace_boundaries(self):
         self.enable(); data = self.send('Вопрос').json()
         cookie = self.visitor.cookies['visiooo_chat_visitor']

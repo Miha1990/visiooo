@@ -230,7 +230,10 @@ def public_chat(request, public_id):
                 chat_event(workspace,message)
                 if thread.status != 'ACTIVE':
                     reply = chatbot_reply(bot,text)
-                    append(thread,'BOT',reply['answer'])
+                    if reply['matched'] or not thread.handoff_notified:
+                        append(thread,'BOT',reply['answer'])
+                    if not reply['matched']:
+                        thread.handoff_notified = True
                     thread.status = 'BOT' if reply['matched'] else 'WAITING'
                     thread.escalated |= not reply['matched']
                 thread.save()
@@ -316,6 +319,7 @@ def conversation(request, thread_id):
             if number(body,'expectedLastSeq') != thread.last_seq:
                 raise Conflict('Пришло новое сообщение. Прочитайте его перед завершением.')
             thread.status = 'CLOSED'
+            thread.handoff_notified = False
             thread.owner_read = thread.last_seq
         elif operation == 'read':
             thread.owner_read = max(thread.owner_read,min(number(body,'seq'),thread.last_seq))

@@ -52,7 +52,7 @@
   async function loadThread() {
     if (!selected || loadingThread || busy || document.hidden) return;
     loadingThread = true; const id = selected, epoch = generation;
-    try { const data = await C.request(threadUrl(id)); if (selected === id && generation === epoch && !busy) accept(data); }
+    try { const data = await C.request(threadUrl(id)); if (selected === id && generation === epoch && !busy) { accept(data); C.refreshDates(log); } }
     catch (e) { if (selected === id) C.error(error,e.message); }
     finally { loadingThread = false; }
   }

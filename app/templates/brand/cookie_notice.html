@@ -1,0 +1,7 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'cookie-notice.css' %}">
+<aside class="cookie-notice" data-cookie-notice aria-label="Использование cookie" hidden>
+  <p>Продолжая использовать наш сайт, вы даёте согласие на использование собираемых веб-данных (<a href="{{ service_url }}/legal/cookies" target="_blank" rel="noopener noreferrer">cookie</a>). Если вы не хотите, чтобы ваши данные обрабатывались, измените настройки браузера.</p>
+  <button type="button" data-cookie-dismiss>ОК</button>
+</aside>
+<script src="{% static 'cookie-notice.js' %}" defer></script>

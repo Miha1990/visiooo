@@ -1,0 +1,36 @@
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+function chat(){
+  class Element{
+    constructor(tag){this.tagName=tag;this.children=[];this.dataset={};this.scrollTop=0;this.clientHeight=100;this.className='';}
+    append(...items){for(const item of items)if(item.tagName==='#fragment')this.children.push(...item.children);else this.children.push(item);}
+    replaceChildren(...items){this.children=[];this.append(...items);}
+    addEventListener(){}
+    get scrollHeight(){return this.children.reduce((sum,group)=>sum+group.children.length*40,0);}
+  }
+  const document={createElement:tag=>new Element(tag),createDocumentFragment:()=>new Element('#fragment'),createTextNode:text=>({textContent:text})};
+  const window={};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/card-chat-common.js'),'utf8'),{window,document,Date,URL});
+  return {...window.VisioooChat,target:new Element('div')};
+}
+test('calendar labels handle today, yesterday, year and month boundaries',()=>{
+  const C=chat(),now=new Date(2026,0,1,1);
+  assert.equal(C.dayLabel(new Date(2026,0,1,0),now),'Сегодня');
+  assert.equal(C.dayLabel(new Date(2025,11,31,23),now),'Вчера');
+  assert.match(C.dayLabel(new Date(2025,11,30),now),/2025/);
+  assert.equal(C.dayLabel(new Date(2024,1,29,23),new Date(2024,2,1,1)),'Вчера');
+});
+test('messages group by calendar day and show only HH:mm below the text',()=>{
+  const C=chat(),items=[{seq:1,role:'VISITOR',text:'Первое',at:new Date(2026,10,30,9,5).toISOString()},
+    {seq:2,role:'OWNER',text:'Ответ',at:new Date(2026,10,30,10,6).toISOString()},
+    {seq:3,role:'VISITOR',text:'Следующий день',at:new Date(2026,11,1,11,7).toISOString()}];
+  C.messages(C.target,{messages:items,readThrough:2});
+  assert.equal(C.target.children.length,2);
+  assert.equal(C.target.children[0].children.filter(e=>e.className==='vchat-date').length,1);
+  const bubbles=C.target.children.flatMap(group=>group.children.filter(e=>e.className.includes('vchat-bubble')));
+  assert.equal(bubbles.length,3);assert.ok(bubbles[0].className.includes('is-mine'));assert.ok(!bubbles[1].className.includes('is-mine'));
+  for(const bubble of bubbles){assert.equal(bubble.children.length,2);assert.equal(bubble.children[0].className,'vchat-rich');assert.equal(bubble.children[1].tagName,'time');assert.match(bubble.children[1].textContent,/^\d{2}:\d{2}$/);}
+});
+test('older page has a load button without repeating the synthetic greeting',()=>{
+  const C=chat();C.messages(C.target,{hasOlder:true,messages:[{seq:100,role:'OWNER',text:'История',at:new Date().toISOString()}]}, {welcome:'Приветствие',onOlder(){},mine:'OWNER'});
+  assert.equal(C.target.children[0].tagName,'button');
+  const group=C.target.children[1];assert.equal(group.children.length,2);assert.ok(group.children[1].className.includes('is-mine'));
+});

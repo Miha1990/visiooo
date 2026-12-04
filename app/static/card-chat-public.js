@@ -14,7 +14,7 @@
     const unread = find('[data-chat-unread]'); unread.textContent = state.unreadCount > 99 ? '99+' : state.unreadCount; unread.hidden = expanded || !state.unreadCount;
     launcher.setAttribute('aria-label','Открыть чат: '+state.bot.title+(state.unreadCount ? '. Непрочитанных сообщений: '+state.unreadCount : ''));
     launcher.classList.toggle('has-unread',!expanded && !!state.unreadCount);
-    const notices = {WAITING: 'Вопрос передан владельцу. Если ошиблись в кодовом слове, попробуйте ещё раз — помощник продолжает отвечать до личного ответа.', ACTIVE:'Владелец ответил. Вы можете продолжить переписку.', CLOSED:'Диалог завершён. Если появится вопрос, напишите снова.'};
+    const notices = {CLOSED:'Диалог завершён. Если появится вопрос, напишите снова.'};
     notice.textContent = notices[state.status] || ''; notice.hidden = !notice.textContent;
     find('[data-chat-subtitle]').textContent = C.statusLabels[state.status];
     C.messages(log, {...state, prepending}, {welcome: greeting ? state.bot.welcome : '', welcomePending: !greeting, onOlder: older});
@@ -44,7 +44,7 @@
     polling = true; lastPoll = Date.now();
     try {
       const data = await C.request(endpoint);
-      if (!busy) { root.hidden = false; accept(data); viewport(); if (!pending) C.error(error, ''); }
+      if (!busy) { root.hidden = false; accept(data); C.refreshDates(log); viewport(); if (!pending) C.error(error, ''); }
     } catch (e) {
       if (e.status === 404) root.hidden = true;
       else if (!root.hidden) C.error(error, e.message);
@@ -77,6 +77,7 @@
     launcher.setAttribute('aria-expanded',String(expanded));
     if (expanded) {
       render(); load(); viewport();
+      log.scrollTop = log.scrollHeight; markRead();
       // On phones, only an explicit tap in the composer opens the keyboard.
       if (matchMedia('(pointer:fine)').matches) text.focus({preventScroll:true});
       else heading.focus({preventScroll:true});
@@ -103,18 +104,20 @@
       root.style.setProperty('--chat-launcher-lift','0px');
       const rect=launcher.getBoundingClientRect();
       const obstacles=[];
-      for (const element of document.querySelectorAll('.create-fixed,.card-primary-action,.install-banner')) {
+      for (const element of document.querySelectorAll('.create-fixed,.card-primary-action,.install-banner,.cookie-notice')) {
         if (element.hidden || !element.getClientRects().length || getComputedStyle(element).position!=='fixed') continue;
         obstacles.push(element.getBoundingClientRect());
       }
       for (const other of obstacles.sort((a,b)=>b.top-a.top))
         if (rect.right>other.left && rect.left<other.right && other.bottom>rect.top-lift && other.top<rect.bottom-lift) lift=Math.max(lift,rect.bottom-other.top+12);
+      lift = Math.min(lift,Math.max(0,rect.top-(v?.offsetTop||0)-12));
     }
     root.style.setProperty('--chat-launcher-lift',Math.max(0,lift)+'px');
   }
   window.visualViewport?.addEventListener('resize',viewport); window.visualViewport?.addEventListener('scroll',viewport); viewport();
+  document.addEventListener('cookie-notice:change',viewport);
   window.addEventListener('resize',viewport);window.addEventListener('scroll',viewport,{passive:true});
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(viewport):null;
-  document.querySelectorAll('.create-fixed,.card-primary-action,.install-banner').forEach(element=>observer?.observe(element));
+  document.querySelectorAll('.create-fixed,.card-primary-action,.install-banner,.cookie-notice').forEach(element=>observer?.observe(element));
   load();
 })();

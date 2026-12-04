@@ -69,6 +69,28 @@ class BookingTests(TestCase):
             self.assertEqual(self.post(self.body(**changes)).status_code,422,changes)
         self.assertFalse(Appointment.objects.exists())
 
+    def test_calendar_dates_include_busy_days_without_exposing_contacts(self):
+        zone=ZoneInfo(self.config.timezone)
+        day=lambda value: timezone.localtime(value,zone).date().isoformat()
+        booked=self.reserve()
+        closed=BookingSlot.objects.create(workspace=self.workspace,start=self.slot.start+timedelta(days=2),end=self.slot.end+timedelta(days=2),closed=True)
+        # A day with a booking can still have free times: the calendar must prefer green.
+        free=BookingSlot.objects.create(workspace=self.workspace,start=self.slot.start+timedelta(hours=2),end=self.slot.end+timedelta(hours=2))
+        data=self.visitor.get(self.url+'?format=json').json()
+        self.assertIn(day(self.slot.start),data['busyDates'])
+        self.assertIn(day(closed.start),data['busyDates'])
+        self.assertEqual([slot['id'] for slot in data['slots']],[str(free.pk)])
+        self.assertEqual(data['today'],day(timezone.now()))
+        self.assertEqual(data['lastDate'],day(timezone.now()+timedelta(days=180)))
+        self.assertNotIn(booked.name,json.dumps(data,ensure_ascii=False))
+        self.assertNotIn(booked.phone,json.dumps(data,ensure_ascii=False))
+        cancel(booked)
+        data=self.visitor.get(self.url+'?format=json').json()
+        self.assertNotIn(day(self.slot.start),data['busyDates'])
+        self.config.enabled=False;self.config.save()
+        data=self.visitor.get(self.url+'?format=json').json()
+        self.assertEqual(data['busyDates'],[]);self.assertEqual(data['slots'],[])
+
     def test_published_block_access_subscription_and_toggle(self):
         self.assertContains(self.visitor.get('/c/'+self.card.public_id),'data-booking-open')
         self.config.enabled=False;self.config.save()

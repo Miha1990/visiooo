@@ -77,6 +77,8 @@ def run():
     assert Thread.objects.filter(workspace_id=workspace.pk).count() == 1
     merged = Thread.objects.get(workspace_id=workspace.pk)
     assert merged.status == 'ACTIVE'
+    assert merged.handoff_notified
+    assert not Thread.objects.get(pk=untouched.pk).handoff_notified
     assert merged.visitor_name == 'Latest name'
     assert merged.last_seq == 4
     assert merged.owner_read == 0

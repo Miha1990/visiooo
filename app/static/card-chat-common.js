@@ -58,6 +58,21 @@
     parsed.body.childNodes.forEach(child => copy(child, target));
   }
   const statusLabels = {BOT: 'Отвечает помощник', WAITING: 'Ждёт ответа владельца', ACTIVE: 'Личная переписка', CLOSED: 'Диалог завершён'};
+  function dayKey(date) {
+    return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  }
+  function dayLabel(date, now = new Date()) {
+    if (dayKey(date) === dayKey(now)) return 'Сегодня';
+    const yesterday = new Date(now.getFullYear(),now.getMonth(),now.getDate()-1);
+    if (dayKey(date) === dayKey(yesterday)) return 'Вчера';
+    return date.toLocaleDateString('ru-RU',{day:'numeric',month:'long',...(date.getFullYear()!==now.getFullYear()?{year:'numeric'}:{})});
+  }
+  function refreshDates(target) {
+    const now = new Date();
+    target.querySelectorAll('[data-chat-date]').forEach(label => {
+      label.textContent = dayLabel(new Date(label.dataset.chatDate+'T12:00:00'),now);
+    });
+  }
   function messages(target, data, {mine = 'VISITOR', welcome = '', welcomePending = false, onOlder} = {}) {
     const atBottom = target.scrollHeight - target.scrollTop - target.clientHeight < 60;
     const oldHeight = target.scrollHeight, oldTop = target.scrollTop;
@@ -65,19 +80,31 @@
     if (data.hasOlder && onOlder) {
       const more = node('button', 'vchat-older', 'Предыдущие сообщения'); more.type = 'button'; more.addEventListener('click', onOlder); fragment.append(more);
     }
-    if (welcome || welcomePending) {
-      const greeting = node('div', 'vchat-bubble'); greeting.append(node('small', 'vchat-author', 'Помощник'));
-      greeting.append(node('div', welcomePending ? 'vchat-typing' : 'vchat-rich', welcomePending ? '• • •' : welcome)); fragment.append(greeting);
+    let group, currentDay = '';
+    const groupFor = date => {
+      const key = dayKey(date);
+      if (key !== currentDay) {
+        currentDay = key; group = node('div','vchat-day-group'); group.dataset.chatDay = key;
+        const label = node('div','vchat-date',dayLabel(date)); label.dataset.chatDate = key;
+        group.append(label); fragment.append(group);
+      }
+      return group;
+    };
+    // The synthetic welcome belongs to the beginning of the history, not every page.
+    if ((welcome || welcomePending) && !data.hasOlder) {
+      const greeting = node('div', 'vchat-bubble');
+      greeting.append(node('div', welcomePending ? 'vchat-typing' : 'vchat-rich', welcomePending ? '• • •' : welcome));
+      groupFor(data.messages.length ? new Date(data.messages[0].at) : new Date()).append(greeting);
     }
     for (const message of data.messages) {
       const bubble = node('div', `vchat-bubble${message.role === mine ? ' is-mine' : ''}`);
       bubble.dataset.seq = message.seq;
-      bubble.append(node('small', 'vchat-author', message.role === 'BOT' ? 'Помощник' : message.role === 'OWNER' ? 'Владелец' : mine === 'VISITOR' ? 'Вы' : data.name || 'Посетитель'));
       const text = node('div', 'vchat-rich');
       if (message.role === 'BOT') rich(text, message.text); else plain(text, message.text);
-      const date = new Date(message.at), label = date.toLocaleString('ru-RU', {day:'2-digit', month:'2-digit',hour:'2-digit',minute:'2-digit'});
-      const read = message.role === mine ? (message.seq <= data.readThrough ? ' · Прочитано' : ' · Отправлено') : '';
-      bubble.append(text, node('small', 'vchat-time', label + read)); fragment.append(bubble);
+      const date = new Date(message.at), label = date.toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'});
+      const time = node('time','vchat-time',label); time.dateTime = message.at;
+      time.title = date.toLocaleString('ru-RU') + (message.role === mine ? (message.seq <= data.readThrough ? ' · Прочитано' : ' · Отправлено') : '');
+      bubble.append(text,time); groupFor(date).append(bubble);
     }
     target.replaceChildren(fragment);
     if (atBottom) target.scrollTop = target.scrollHeight;
@@ -89,5 +116,5 @@
     const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
     return [...b].map((v,i) => ([4,6,8,10].includes(i) ? '-' : '') + v.toString(16).padStart(2,'0')).join('');
   }
-  window.VisioooChat = {prefix, node, request, safeUrl, rich, messages, error, uuid, statusLabels};
+  window.VisioooChat = {prefix, node, request, safeUrl, rich, messages, error, uuid, statusLabels, dayKey, dayLabel, refreshDates};
 })();

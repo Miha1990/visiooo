@@ -113,8 +113,16 @@ def public(request, public_id):
 
 
 def availability_data(workspace,config,preview=False):
+    zone=ZoneInfo(config.timezone); now=timezone.now()
     slots=available_slots(workspace,config) if config.enabled else BookingSlot.objects.none()
+    busy=BookingSlot.objects.filter(workspace=workspace,start__gte=now,
+        start__lte=now+timedelta(days=180)).exclude(closed=False).values_list('start',flat=True)
+    booked=BookingSlot.objects.filter(workspace=workspace,start__gte=now,
+        start__lte=now+timedelta(days=180),appointments__status='confirmed').values_list('start',flat=True)
+    busy_dates=sorted({timezone.localtime(start,zone).date().isoformat() for start in [*busy,*booked]}) if config.enabled else []
     return JsonResponse({'enabled':config.enabled,'timezone':config.timezone,'timezoneLabel':config.timezone_label,'location':config.location,'preview':preview,
+        'today':timezone.localtime(now,zone).date().isoformat(),
+        'lastDate':timezone.localtime(now+timedelta(days=180),zone).date().isoformat(),'busyDates':busy_dates,
         'privacyUrl':settings.PUBLIC_BASE_URL+'/legal/privacy',
         'slots':[{'id':str(slot.pk),'date':timezone.localtime(slot.start,ZoneInfo(config.timezone)).date().isoformat(),
                   'start':timezone.localtime(slot.start,ZoneInfo(config.timezone)).strftime('%H:%M'),

@@ -26,6 +26,7 @@ class CardChatThread(models.Model):
     status = models.CharField(max_length=8, default='BOT', choices=[
         ('BOT', 'Помощник'), ('WAITING', 'Ждут ответа'), ('ACTIVE', 'Переписка'), ('CLOSED', 'Завершён')])
     escalated = models.BooleanField(default=False)
+    handoff_notified = models.BooleanField(default=False)
     last_seq = models.PositiveIntegerField(default=0)
     owner_read = models.PositiveIntegerField(default=0)
     visitor_read = models.PositiveIntegerField(default=0)
