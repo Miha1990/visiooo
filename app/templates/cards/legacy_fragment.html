@@ -43,6 +43,6 @@
     {% if preview or content.video.url or content.videos %}<div data-content-block="video" {% if not content.video.url and not content.videos %}hidden{% endif %}>{% include 'cards/media_blocks.html' with block='video' %}</div>{% endif %}
     {% block_visible content 'document' as has_document %}{% if preview or has_document %}<div data-content-block="document" {% if not has_document %}hidden{% endif %}>{% include 'cards/media_blocks.html' with block='document' %}</div>{% endif %}
     {% if preview or content.map.address %}<div data-content-block="map" {% if not content.map.address %}hidden{% endif %}>{% include 'cards/media_blocks.html' with block='map' %}</div>{% endif %}
-    {% include 'cards/daisy.html' %}{% include 'cards/text_blocks.html' %}
+    {% include 'cards/daisy.html' %}{% include 'cards/text_blocks.html' %}{% include 'cards/booking_block.html' %}
   </div>
 {% include 'cards/layout_data.html' %}{% include 'cards/primary_action.html' %}</article>

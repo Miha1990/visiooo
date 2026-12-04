@@ -209,7 +209,7 @@
     if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0&&window.CardTextBlocks&&'текстовый блок'.includes(text))choices.append(button('Текстовый блок',()=>{chooser.close();window.CardTextBlocks.add();},'builder-choice'));
     if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0&&window.CardTextBlocks&&'раскрывающийся список'.includes(text))choices.append(button('Раскрывающийся список',()=>{chooser.close();window.CardTextBlocks.add('disclosure');},'builder-choice'));
     const extras=[['document','Документ PDF'],['carousel','Карусель фотографий'],['video','Видео и видеокарусель'],['map','Адрес на карте'],['business','График работы']].filter(([key,label])=>(media.has(key)||sources.has(key)||key==='business'&&featureFields)&&label.toLowerCase().includes(text));
-    if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0){choices.append(node('h3',{},'Другие блоки'));for(const [key,label]of [...extras,['daisy','Ромашка — контакты по кругу']]){const choice=button('',()=>{chooser.close();form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key}}));if(key==='daisy')daisySettings.showModal();else if(key==='business')features.showModal();else openMedia(key);},'builder-choice builder-example-choice');choice.append(node('strong',{},label));const example=window.CardBlockExamples?.create(key);if(example)choice.append(example);choices.append(choice);}choices.append(button('Кнопка сохранения контакта',()=>{chooser.close();form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:'save'}}));window.CardActionButtons.open('save');},'builder-choice'));choices.append(button('Оформление и настройки',()=>{chooser.close();settings.showModal();},'builder-choice'));}
+    if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0){choices.append(node('h3',{},'Другие блоки'));for(const [key,label]of [...extras,['booking','Запись — свободная дата и время'],['daisy','Ромашка — контакты по кругу']]){const choice=button('',()=>{chooser.close();form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key}}));if(key==='booking'){field('booking_enabled').value='True';field('booking_enabled').dispatchEvent(new Event('input',{bubbles:true}));window.CardBlockTitles?.enhance(booking);booking.showModal();}else if(key==='daisy')daisySettings.showModal();else if(key==='business')features.showModal();else openMedia(key);},'builder-choice builder-example-choice');choice.append(node('strong',{},label));const example=window.CardBlockExamples?.create(key);if(example)choice.append(example);choices.append(choice);}choices.append(button('Кнопка сохранения контакта',()=>{chooser.close();form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:'save'}}));window.CardActionButtons.open('save');},'builder-choice'));choices.append(button('Оформление и настройки',()=>{chooser.close();settings.showModal();},'builder-choice'));}
     if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0&&featureFields)choices.append(button('Главная кнопка и анимация',()=>{chooser.close();featureSettings.showModal();},'builder-choice'));
     if(!editingDaisy&&choiceGroup!=='social'&&choiceIndex<0){
       for(const [slot,label]of [['avatar','Фото профиля'],['header','Обложка'],['logo','Логотип']]){
@@ -300,6 +300,7 @@
   if(errors.length)built.prepend(node('p',{class:'builder-error',role:'alert'},errors.join(' ')));
   setView(editor.dataset.view||'edit');persist();
   function removeBlock(key,index){
+    if(key==='booking'){field('booking_enabled').value='';booking.close();}
     if(key?.startsWith('text-')){window.CardTextBlocks?.remove(key);return;}
     if(['cover','avatar','logo'].includes(key)){
       styling?.querySelector(`[data-image-slot="${key==='cover'?'header':key}"] .avatar-remove`)?.requestSubmit();return;
@@ -325,7 +326,9 @@
   }
   for(const [key,d]of [...sources,...media,['business',features],['daisy',daisySettings]])d.append(button('Удалить блок',()=>removeBlock(key),'builder-remove'));
   for(const [key,d]of [...sources,...media,['business',features],['daisy',daisySettings],['identity bio',profile],['primaryAction',featureSettings]])d.dataset.blockTitleEditor=key;
-  const blockEditors=new Map([['primaryAction',featureSettings]]);
+  const booking=dialog('Запись',form);booking.dataset.blockTitleEditor='booking';
+  booking.append(node('p',{},'Клиент выбирает свободную дату и время прямо на визитке. Откройте расписание, добавьте окошки и включите онлайн-запись. Расписание общее для всех визиток аккаунта.'),node('a',{href:'/app/bookings',target:'_blank',rel:'noopener',class:'button secondary'},'Открыть расписание мастера'),button('Готово',()=>booking.close(),'button'),button('Удалить блок',()=>removeBlock('booking'),'builder-remove'));
+  const blockEditors=new Map([['primaryAction',featureSettings],['booking',booking]]);
   for(const [key,label]of [['cover','Обложка'],['avatar','Фото профиля'],['logo','Логотип']]){
     const upload=cover.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`);if(!upload)continue;
     const d=dialog(label,form);d.dataset.blockTitleEditor=key;d.append(button('Изменить изображение',()=>upload.click(),'button secondary'),button('Готово',()=>d.close(),'button'));blockEditors.set(key,d);

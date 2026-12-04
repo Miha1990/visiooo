@@ -23,6 +23,18 @@ test('notification opens a private account route and rejects outside navigation'
 test('push worker does not intercept requests or cache private HTML',()=>{
   const w=worker();assert.equal(w.handlers.fetch,undefined);assert.equal(typeof w.handlers.install,'function');
 });
+test('appointment reminders expire before display and respect the reminder preference',async()=>{
+  const w=worker({workspace:'account',preferences:{booking:true,reminder:true}});
+  const data={workspace:'account',kind:'reminder',title:'Appointment'};
+  await w.push({...data,expiresAt:new Date(Date.now()-60000).toISOString()});
+  await w.push({...data,expiresAt:'invalid'});
+  assert.equal(w.shown.length,0);
+  await w.push({...data,expiresAt:new Date(Date.now()+60000).toISOString()});
+  assert.equal(w.shown.length,1);
+  const off=worker({workspace:'account',preferences:{reminder:false}});
+  await off.push({...data,expiresAt:new Date(Date.now()+60000).toISOString()});
+  assert.equal(off.shown.length,0);
+});
 test('explicit logout disconnects only this subscription and still logs out after failure',async()=>{
   const code=fs.readFileSync(path.join(__dirname,'../../static/push-session.js'),'utf8');
   for(const fails of [false,true]) {

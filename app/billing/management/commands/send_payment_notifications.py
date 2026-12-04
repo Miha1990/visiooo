@@ -20,6 +20,8 @@ class Command(BaseCommand):
                 cleanup_push()
                 last_cleanup = time.monotonic()
             sent, failed = send_pending()
+            from workspaces.booking import queue_reminders
+            queue_reminders()
             push_sent, push_failed = send_push()
             if push_sent or push_failed:
                 self.stdout.write(f'Push: отправлено {push_sent}; отложено/отклонено {push_failed}.')

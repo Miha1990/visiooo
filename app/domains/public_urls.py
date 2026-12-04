@@ -12,7 +12,12 @@ def root(request):
     return views.public(request, request.domain_binding.root_card.public_id)
 
 
+from workspaces import booking_views as booking
+
 urlpatterns = [
+    path('c/<str:public_id>/booking', booking.public, name='booking_public'),
+    path('booking/<str:token>', booking.manage, name='booking_manage'),
+    path('booking/<str:token>/calendar.ics', booking.calendar, name='booking_calendar'),
     path('c/<str:public_id>/chat', chat.public_chat, name='card_chat_public'),
     path('c/<str:public_id>/chat/read', chat.public_read, name='card_chat_read'),
     path('chat-images/<uuid:image_id>.webp', chat.image, name='card_chat_image'),

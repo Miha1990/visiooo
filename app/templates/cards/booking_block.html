@@ -1,0 +1,3 @@
+{% load card_tags %}{% if preview or content.bookingEnabled %}<section class="card-booking" data-layout-block="booking" {% if not content.bookingEnabled %}hidden{% endif %}>
+{% block_title content 'booking' 'Запись' %}<p>Выберите удобную дату и свободное время.</p><a class="contact-link card-booking-open" href="{% if card %}{% if preview %}{% url 'booking_preview' card.pk %}{% else %}{% url 'booking_public' card.public_id %}{% endif %}{% else %}#{% endif %}" data-booking-open>Выбрать время <span aria-hidden="true">↗</span></a>
+</section>{% endif %}

@@ -5,6 +5,7 @@ self.addEventListener('push',event => {
   event.waitUntil((async () => {
     let data; try { data = event.data?.json(); } catch { return; }
     if (!data || typeof data.workspace !== 'string') return;
+    if (data.expiresAt && (!Number.isFinite(Date.parse(data.expiresAt)) || Date.parse(data.expiresAt) <= Date.now())) return;
     // A shared phone must not show the previous account's notifications.
     let current;
     try { const r = await fetch('/app/push/config',{credentials:'include',cache:'no-store'}); if (!r.ok) return; current = await r.json(); } catch { return; }

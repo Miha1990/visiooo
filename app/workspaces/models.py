@@ -15,6 +15,8 @@ class Workspace(models.Model):
     push_visits = models.BooleanField('Push: посещения визиток', default=False)
     push_unique = models.BooleanField('Push: уникальные посетители', default=False)
     push_chat = models.BooleanField('Push: сообщения в чат', default=False)
+    push_booking = models.BooleanField('Push: новые записи и отмены', default=False)
+    push_reminder = models.BooleanField('Push: напоминания о записи', default=False)
     push_version = models.PositiveIntegerField(default=1, editable=False)
 
     @property
@@ -41,3 +43,4 @@ class Membership(models.Model):
 
 
 from .push_models import PushDevice, PushDelivery  # noqa: E402,F401
+from .booking_models import BookingSettings, BookingSlot, Appointment  # noqa: E402,F401

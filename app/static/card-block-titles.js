@@ -1,6 +1,6 @@
 /* One optional heading per block. Empty overrides hide template headings. */
 ((root,factory)=>{const api=factory();if(typeof module==='object')module.exports=api;else{root.CardBlockTitles=api;api.mount();}})(typeof window==='object'?window:globalThis,()=>{
- const labels={cover:'Обложка',avatar:'Фото',logo:'Логотип',identity:'Информация о себе',bio:'О себе',save:'Сохранение контакта',contacts:'Контакты',socials:'Соцсети',carousel:'Карусель фотографий',video:'Видео',document:'PDF-файл',map:'Адрес',business:'График работы',daisy:'Контакты по кругу',primaryAction:'Главная кнопка'};
+ const labels={cover:'Обложка',avatar:'Фото',logo:'Логотип',identity:'Информация о себе',bio:'О себе',save:'Сохранение контакта',contacts:'Контакты',socials:'Соцсети',carousel:'Карусель фотографий',video:'Видео',document:'PDF-файл',map:'Адрес',booking:'Запись',business:'График работы',daisy:'Контакты по кругу',primaryAction:'Главная кнопка'};
  const valid=key=>Object.hasOwn(labels,key)||/^text-[a-f0-9]{8}$/.test(key);
  const resolve=(titles,key,fallback='')=>Object.hasOwn(titles,key)?titles[key]:fallback;
  const update=(titles,key,text)=>valid(key)?{...titles,[key]:Array.from(String(text).replace(/[\x00-\x1f\x7f]/g,'').trim()).slice(0,120).join('')}:titles;

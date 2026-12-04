@@ -60,13 +60,15 @@ def wanted(workspace, kind):
     return workspace.owner.is_active and (kind == 'test' or getattr(workspace,'push_'+('visits' if kind=='visit' else kind),False)) and (kind != 'chat' or workspace.chat_available)
 
 
-def enqueue(workspace, kind, event_key, title, body, url):
+def enqueue(workspace, kind, event_key, title, body, url, *, expires_at=None):
     # Do not query devices for owners who have not selected this event.
     if kind != 'test' and not getattr(workspace,'push_'+('visits' if kind=='visit' else kind),False):
         return
     if kind == 'chat' and not workspace.chat_available:
         return
     payload = {'title':title,'body':body,'url':url,'workspace':str(workspace.pk),'tag':event_key,'kind':kind}
+    if expires_at is not None:
+        payload['expiresAt'] = expires_at.isoformat()
     for device_id in PushDevice.objects.filter(workspace=workspace,active=True).values_list('pk',flat=True)[:20]:
         PushDelivery.objects.get_or_create(device_id=device_id,event_key=event_key,
             defaults={'workspace':workspace,'kind':kind,'payload':payload})
@@ -104,16 +106,30 @@ def send_pending(limit=50):
         device = PushDevice.objects.select_related('workspace__owner').filter(pk=delivery.device_id).first()
         if device is None:
             continue
+        if delivery.kind in ('booking','reminder') and not delivery.event_key.startswith('cancel:'):
+            from .models import Appointment
+            item = Appointment.objects.select_related('slot').filter(pk=delivery.event_key.split(':')[-1],workspace_id=delivery.workspace_id).first()
+            if item is None or item.status != 'confirmed' or item.slot.start <= now:
+                PushDelivery.objects.filter(pk=delivery.pk).update(status='canceled',finished_at=now,lease_until=None)
+                continue
         if delivery.attempts > 5:
             PushDelivery.objects.filter(pk=delivery.pk).update(status='failed',finished_at=now,lease_until=None,error='Delivery retry limit reached')
             continue
         if not device.active or device.workspace_id != delivery.workspace_id or not wanted(device.workspace,delivery.kind) or delivery.created_at < now-timedelta(days=1):
             PushDelivery.objects.filter(pk=delivery.pk).update(status='canceled',finished_at=now,lease_until=None)
             continue
+        ttl = 3600
+        if delivery.payload.get('expiresAt'):
+            from django.utils.dateparse import parse_datetime
+            expiry = parse_datetime(delivery.payload['expiresAt'])
+            if expiry is None or expiry <= timezone.now():
+                PushDelivery.objects.filter(pk=delivery.pk).update(status='canceled',finished_at=now,lease_until=None)
+                continue
+            ttl = min(ttl,max(1,int((expiry-timezone.now()).total_seconds())))
         try:
             webpush(subscription_info={'endpoint':device.endpoint,'keys':{'p256dh':device.p256dh,'auth':device.auth}},
                     data=json.dumps(delivery.payload,ensure_ascii=False),vapid_private_key=str(key_file()),
-                    vapid_claims={'sub':settings.PUSH_VAPID_SUBJECT},timeout=10,ttl=3600)
+                    vapid_claims={'sub':settings.PUSH_VAPID_SUBJECT},timeout=10,ttl=ttl)
             PushDelivery.objects.filter(pk=delivery.pk).update(status='sent',finished_at=timezone.now(),lease_until=None,error='')
             sent += 1
         except Exception as error:

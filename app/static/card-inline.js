@@ -3,7 +3,7 @@
   const editor=document.querySelector('.card-builder-active'),form=document.getElementById('editor-form'),api=window.CardBuilder,layout=window.CardLayout;
   if(!editor||!form||!api||!layout)return;
   const preview=editor.querySelector('.phone-preview'),card=preview?.querySelector('.contact-card');if(!card)return;
-  const labels={cover:'Обложка',avatar:'Фото',identity:'Информация о себе',bio:'О себе',save:'Сохранение контакта',business:'График и статус',contacts:'Контакты',socials:'Соцсети',carousel:'Карусель',video:'Видео',document:'Файл',map:'Адрес',daisy:'Ромашка'};
+  const labels={cover:'Обложка',avatar:'Фото',identity:'Информация о себе',bio:'О себе',save:'Сохранение контакта',booking:'Запись',business:'График и статус',contacts:'Контакты',socials:'Соцсети',carousel:'Карусель',video:'Видео',document:'Файл',map:'Адрес',daisy:'Ромашка'};
   const node=(tag,attrs={},text)=>{const el=document.createElement(tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);if(text!==undefined)el.textContent=text;return el;};
   const host=node('section',{class:'inline-card-host','aria-label':'Редактирование блоков визитки'}),actions=node('div',{class:'inline-media-actions'}),status=node('p',{class:'inline-order-status',role:'status','aria-live':'polite'});
   const upload=slot=>editor.querySelector(`[data-image-slot="${slot}"] input[type=file],.builder-image-${slot} input[type=file]`);
@@ -44,7 +44,7 @@
   const insertion=node('div',{class:'inline-insert-toolbar'}),insertionButton=node('button',{type:'button'},'+ Добавить блок');
   insertion.append(insertionButton);host.prepend(insertion);insertionButton.addEventListener('click',()=>api.choose());
   const input=name=>form.elements.namedItem(name),value=name=>input(name)?.value.trim()||'';
-  function hasContent(key){if(api.isRemoved(key))return false;if(key==='carousel')return Boolean(card.querySelector('.carousel-slide'));if(key==='video')return Boolean(window.CardVideos?.fromForm(form).length);if(key==='business')return Boolean(value('work_status')||Array.from({length:7},(_,day)=>value(`work_${day}_open`)&&value(`work_${day}_close`)).some(Boolean));if(key==='map')return Boolean(value('map_address'));if(key==='daisy'){try{return (JSON.parse(input('daisy_data').value||'{}').items||[]).length>0;}catch{return false;}}return true;}
+  function hasContent(key){if(key==='booking')return /^(true|1|on)$/i.test(value('booking_enabled'));if(api.isRemoved(key))return false;if(key==='carousel')return Boolean(card.querySelector('.carousel-slide'));if(key==='video')return Boolean(window.CardVideos?.fromForm(form).length);if(key==='business')return Boolean(value('work_status')||Array.from({length:7},(_,day)=>value(`work_${day}_open`)&&value(`work_${day}_close`)).some(Boolean));if(key==='map')return Boolean(value('map_address'));if(key==='daisy'){try{return (JSON.parse(input('daisy_data').value||'{}').items||[]).length>0;}catch{return false;}}return true;}
   function persist(){const source=input('layout_data');source.value=JSON.stringify(layout.get(card));source.dispatchEvent(new Event('input',{bubbles:true}));}
   function insert(key){
     const config=layout.get(card),visible=[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].filter(el=>!el.hasAttribute('data-layout-button')&&!el.hidden&&!el.closest('[hidden]')).map(keyFor);
@@ -55,7 +55,8 @@
   }
   function insertionControls(editing){insertion.hidden=!editing;}
   function placeholders(){
-    for(const key of ['carousel','video','map','daisy','business','document']){
+    const booking=card.querySelector('[data-layout-block="booking"]');if(booking)booking.hidden=!hasContent('booking');
+    for(const key of ['carousel','video','map','daisy','business','document','booking']){
       const block=card.querySelector(`[data-layout-block="${key}"]`);
       if(block&&!hasContent(key))block.hidden=true;
     }
@@ -91,7 +92,7 @@
   },true);
   form.addEventListener('input',event=>{if(event.target.name!=='button_items'||!pendingContact)return;let items;try{items=JSON.parse(event.target.value);}catch{return;}if(items.length>pendingContact.count){const config=layout.get(card);config.buttons??={};for(let i=pendingContact.count;i<items.length;i++)config.buttons[i]={...pendingContact.config,...config.buttons[i]};input('layout_data').value=JSON.stringify(config);layout.set(card,config);pendingContact=null;}},true);
   editor.addEventListener('close',()=>{setTimeout(()=>{if(!editor.querySelector('dialog[open]'))pendingContact=null;},0);},true);
-  function edit(key,index){rememberSelection(card.querySelector(index!==undefined?`[data-layout-button="${index}"]`:`[data-layout-block="${key}"]`));if(editor.dataset.adminEditor==='true'&&window.CardInspector){window.CardInspector.select(key,index);return;}if(index!==undefined)api.choose('all',Number(index));else if(key?.startsWith('text-'))window.CardTextBlocks?.open(key);else if(['identity','bio'].includes(key))api.profile();else if(['cover','avatar','logo','contacts','socials','primaryAction'].includes(key)&&api.editBlock)api.editBlock(key);else if(['cover','avatar','logo'].includes(key))editor.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`)?.click();else if(key==='save')window.CardActionButtons?.open('save');else if(key==='daisy')api.daisy();else if(['carousel','video','map','document'].includes(key))api.openMedia(key);else if(key==='business')api.features();else api.choose();}
+  function edit(key,index){rememberSelection(card.querySelector(index!==undefined?`[data-layout-button="${index}"]`:`[data-layout-block="${key}"]`));if(editor.dataset.adminEditor==='true'&&window.CardInspector){window.CardInspector.select(key,index);return;}if(index!==undefined)api.choose('all',Number(index));else if(key?.startsWith('text-'))window.CardTextBlocks?.open(key);else if(['identity','bio'].includes(key))api.profile();else if(['cover','avatar','logo','contacts','socials','primaryAction','booking'].includes(key)&&api.editBlock)api.editBlock(key);else if(['cover','avatar','logo'].includes(key))editor.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`)?.click();else if(key==='save')window.CardActionButtons?.open('save');else if(key==='daisy')api.daisy();else if(['carousel','video','map','document'].includes(key))api.openMedia(key);else if(key==='business')api.features();else api.choose();}
   card.addEventListener('card:edit-block',event=>edit(event.detail.key,event.detail.index));
   function keyFor(el){return el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;}
   function peers(el){return (el.hasAttribute('data-layout-button')?[...el.parentElement.querySelectorAll(':scope>[data-layout-button]')]:[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')]).filter(item=>!item.hidden&&!item.closest('[hidden]'));}
@@ -202,7 +203,7 @@
         if(key!=='logo'&&peers(el).includes(el))moveKeys(el);
       }
       if(!(advanced()&&(el.hasAttribute('data-layout-button')||['cover','avatar'].includes(key)))&&!el.querySelector(':scope>.inline-edit-block')){const button=node('button',{type:'button',class:'inline-edit-block','data-inline-edit':key,'aria-label':'Изменить '+(labels[key]||'контакт')},'Изменить');button.addEventListener('click',event=>{event.stopPropagation();edit(el.dataset.layoutBlock,el.dataset.layoutButton);});el.append(button);}
-      if(el.hasAttribute('data-layout-button')||key.startsWith('text-')||['bio','business','carousel','video','map','document','daisy'].includes(key)){
+      if(el.hasAttribute('data-layout-button')||key.startsWith('text-')||['bio','business','carousel','video','map','document','daisy','booking'].includes(key)){
         addRemove(el,key);
       }
       if(peers(el).includes(el))moveKeys(el);

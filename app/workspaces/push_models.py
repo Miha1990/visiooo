@@ -18,7 +18,7 @@ class PushDevice(models.Model):
 class PushDelivery(models.Model):
     workspace = models.ForeignKey('workspaces.Workspace',on_delete=models.CASCADE)
     device = models.ForeignKey(PushDevice,on_delete=models.CASCADE,related_name='deliveries')
-    kind = models.CharField(max_length=8,choices=[('visit','Посещение'),('unique','Уникальный посетитель'),('chat','Сообщение'),('test','Проверка')])
+    kind = models.CharField(max_length=8,choices=[('visit','Посещение'),('unique','Уникальный посетитель'),('chat','Сообщение'),('test','Проверка'),('booking','Запись'),('reminder','Напоминание')])
     event_key = models.CharField(max_length=180)
     payload = models.JSONField()
     status = models.CharField(max_length=8,default='pending',choices=[('pending','Ожидает'),('sending','Отправляется'),('sent','Отправлено'),('failed','Ошибка'),('canceled','Отменено')])

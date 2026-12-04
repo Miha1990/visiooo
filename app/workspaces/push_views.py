@@ -29,7 +29,7 @@ def config(request):
     if not request.user.is_authenticated:
         return JsonResponse({'error':'Войдите в аккаунт.'},status=401)
     workspace = workspace_for(request.user)
-    options = {'visits':workspace.push_visits,'unique':workspace.push_unique}
+    options = {'visits':workspace.push_visits,'unique':workspace.push_unique,'booking':workspace.push_booking,'reminder':workspace.push_reminder}
     if workspace.chat_available:
         options['chat'] = workspace.push_chat
     return JsonResponse({'workspace':str(workspace.pk),'publicKey':public_key(),'preferences':options,
@@ -50,7 +50,7 @@ def preferences(request):
         workspace = Workspace.objects.select_for_update().get(pk=workspace.pk)
         if number(body,'version') != workspace.push_version:
             raise Conflict('Настройки изменились в другой вкладке. Обновите страницу.')
-        for kind in ('visits','unique','chat'):
+        for kind in ('visits','unique','chat','booking','reminder'):
             if kind not in raw:
                 continue
             if type(raw[kind]) is not bool:
@@ -59,7 +59,7 @@ def preferences(request):
                 raise ValidationError('Эта опция пока недоступна аккаунту.')
             setattr(workspace,'push_'+kind,raw[kind])
         workspace.push_version += 1
-        workspace.save(update_fields=['push_visits','push_unique','push_chat','push_version'])
+        workspace.save(update_fields=['push_visits','push_unique','push_chat','push_booking','push_reminder','push_version'])
     return JsonResponse({'version':workspace.push_version})
 
 

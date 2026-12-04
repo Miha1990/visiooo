@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Запись — {{ card.published_revision.content.name }}{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}<section class="shell booking-public-page"><h1>Запись к {{ card.published_revision.content.name }}</h1><div data-booking-app data-url="{{ booking_url }}">{% csrf_token %}<p role="status">Загружаем свободное время…</p></div><noscript>Для выбора свободного времени включите JavaScript в браузере.</noscript></section>{% endblock %}

@@ -7,6 +7,9 @@
 <label><input type="checkbox" data-push-option="visits"> Посетили визитки</label>
 <label><input type="checkbox" data-push-option="unique"> Уникальные посетители</label>
 {% if workspace.chat_available %}<label><input type="checkbox" data-push-option="chat"> Написали в чат</label>{% endif %}
+<label><input type="checkbox" data-push-option="booking"> Новые записи и отмены</label>
+<label><input type="checkbox" data-push-option="reminder"> Приближающаяся запись</label>
+<p class="micro">Время напоминания задаётся в разделе <a href="{% url 'bookings' %}">Записи</a>.</p>
 <p class="muted micro">Уникальный посетитель — первое посещение за сутки по статистике визиток. Если включены обе галочки посещений, первое посещение может дать два уведомления.</p>
 <button class="button" data-push-save>Сохранить выбор</button><p data-push-save-status role="status"></p></form>
 <div class="panel stack"><h2>Это устройство</h2><p data-push-device-state role="status">Проверяем поддержку уведомлений…</p>

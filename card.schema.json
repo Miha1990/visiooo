@@ -11,7 +11,7 @@
     "accent",
     "links"
   ],
-  "properties": {
+  "properties": {"bookingEnabled":{"type":"boolean"},
     "textBlocks":{"type":"array","maxItems":20,"items":{"type":"object","additionalProperties":false,"required":["id","text"],"properties":{"id":{"type":"string","pattern":"^text-[a-f0-9]{8}$"},"text":{"type":"string","maxLength":1000},"type":{"const":"disclosure"},"title":{"type":"string","minLength":1,"maxLength":120,"pattern":"\\S"}},"dependentRequired":{"title":["type"],"type":["title"]}}},
     "typography":{"type":"object","additionalProperties":false,"properties":{
       "font":{"enum":["default","golos","montserrat","lora","oswald"]},
@@ -30,15 +30,15 @@
       "avatarOverlap":{"type":"integer","minimum":0,"maximum":100},
       "avatarX":{"type":"integer","minimum":0,"maximum":100},
       "avatarWidth":{"type":"integer","minimum":44,"maximum":720},
-      "order":{"type":"array","maxItems":33,"uniqueItems":true,"items":{"anyOf":[{"enum":["cover","avatar","identity","bio","save","business","contacts","socials","carousel","video","document","map","daisy"]},{"type":"string","pattern":"^text-[a-f0-9]{8}$"}]}},
+      "order":{"type":"array","maxItems":34,"uniqueItems":true,"items":{"anyOf":[{"enum":["cover","avatar","identity","bio","save","business","contacts","socials","carousel","video","document","map","daisy","booking"]},{"type":"string","pattern":"^text-[a-f0-9]{8}$"}]}},
       "buttonOrder":{"type":"array","maxItems":30,"uniqueItems":true,"items":{"type":"integer","minimum":0,"maximum":29}},
-      "blocks":{"type":"object","additionalProperties":false,"patternProperties":{"^text-[a-f0-9]{8}$":{"$ref":"#/$defs/size"}},"properties":{"cover":{"$ref":"#/$defs/size"},"logo":{"$ref":"#/$defs/size"},"avatar":{"$ref":"#/$defs/size"},"identity":{"$ref":"#/$defs/size"},"bio":{"$ref":"#/$defs/size"},"save":{"$ref":"#/$defs/size"},"business":{"$ref":"#/$defs/size"},"contacts":{"$ref":"#/$defs/size"},"socials":{"$ref":"#/$defs/size"},"carousel":{"$ref":"#/$defs/size"},"video":{"$ref":"#/$defs/size"},"document":{"$ref":"#/$defs/size"},"map":{"$ref":"#/$defs/size"},"daisy":{"$ref":"#/$defs/size"}}},
+      "blocks":{"type":"object","additionalProperties":false,"patternProperties":{"^text-[a-f0-9]{8}$":{"$ref":"#/$defs/size"}},"properties":{"cover":{"$ref":"#/$defs/size"},"logo":{"$ref":"#/$defs/size"},"avatar":{"$ref":"#/$defs/size"},"identity":{"$ref":"#/$defs/size"},"bio":{"$ref":"#/$defs/size"},"save":{"$ref":"#/$defs/size"},"business":{"$ref":"#/$defs/size"},"contacts":{"$ref":"#/$defs/size"},"socials":{"$ref":"#/$defs/size"},"carousel":{"$ref":"#/$defs/size"},"video":{"$ref":"#/$defs/size"},"document":{"$ref":"#/$defs/size"},"map":{"$ref":"#/$defs/size"},"daisy":{"$ref":"#/$defs/size"},"booking":{"$ref":"#/$defs/size"}}},
       "buttons":{"type":"object","maxProperties":30,"additionalProperties":false,"patternProperties":{"^(?:[0-9]|[12][0-9])$":{"$ref":"#/$defs/size"}}},
       "carousel":{"type":"object","additionalProperties":false,"properties":{"visible":{"enum":[1,1.5,2,2.5,3,4]},"height":{"type":"integer","minimum":80,"maximum":640},"fit":{"enum":["cover","contain"]},"aspect":{"enum":["custom","landscape","square","portrait"]}}}
     }},
     "daisy":{"type":"object","additionalProperties":false,"required":["label","items"],"properties":{"label":{"type":"string","maxLength":40},"items":{"type":"array","maxItems":8,"items":{"$ref":"#/properties/buttons/items"}}}},
     "motion": {"type":"boolean"},
-    "blockTitles":{"type":"object","additionalProperties":false,"maxProperties":40,"patternProperties":{"^(cover|avatar|logo|identity|bio|save|contacts|socials|carousel|video|document|map|business|daisy|primaryAction|text-[a-f0-9]{8})$":{"type":"string","maxLength":120,"pattern":"^[^\\u0000-\\u001f\\u007f]*$"}}},
+    "blockTitles":{"type":"object","additionalProperties":false,"maxProperties":40,"patternProperties":{"^(cover|avatar|logo|identity|bio|save|contacts|socials|carousel|video|document|map|business|daisy|booking|primaryAction|text-[a-f0-9]{8})$":{"type":"string","maxLength":120,"pattern":"^[^\\u0000-\\u001f\\u007f]*$"}}},
     "business": {"type":"object","additionalProperties":false,"required":["status","timezone","hours"],"properties":{
       "status":{"type":"string","maxLength":120},
       "background":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},

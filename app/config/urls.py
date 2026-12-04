@@ -23,7 +23,14 @@ from . import legal_views
 from . import webapp
 from . import seo
 
+from workspaces import booking_views as booking
+
 urlpatterns = [
+    path('app/bookings', booking.index, name='bookings'),
+    path('app/cards/<uuid:pk>/booking-preview', booking.preview, name='booking_preview'),
+    path('c/<str:public_id>/booking', booking.public, name='booking_public'),
+    path('booking/<str:token>', booking.manage, name='booking_manage'),
+    path('booking/<str:token>/calendar.ics', booking.calendar, name='booking_calendar'),
     path('app/push',push.settings_page,name='push_settings'),
     path('app/push/config',push.config,name='push_config'),
     path('app/push/preferences',push.preferences,name='push_preferences'),
