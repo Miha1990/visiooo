@@ -228,14 +228,17 @@ def public_chat(request, public_id):
                 message = append(thread,'VISITOR',text,key)
                 from workspaces.push import chat_event
                 chat_event(workspace,message)
-                if thread.status != 'ACTIVE':
+                if thread.status != 'ACTIVE' and not thread.handoff_notified:
                     reply = chatbot_reply(bot,text)
-                    if reply['matched'] or not thread.handoff_notified:
-                        append(thread,'BOT',reply['answer'])
+                    append(thread,'BOT',reply['answer'])
                     if not reply['matched']:
                         thread.handoff_notified = True
                     thread.status = 'BOT' if reply['matched'] else 'WAITING'
                     thread.escalated |= not reply['matched']
+                elif thread.status != 'ACTIVE':
+                    # Once handed off, leave every follow-up for the owner,
+                    # including keywords that would normally trigger a bot answer.
+                    thread.status = 'WAITING'
                 thread.save()
             data = thread_data(thread)
     data['bot'] = {key:bot[key] for key in ('title','welcome')}
@@ -268,17 +271,26 @@ def inbox(request):
 
 
 @login_required
+@never_cache
 @require_GET
 @api
 def conversations(request):
     workspace = owned(request)
     threads = CardChatThread.objects.filter(workspace=workspace,escalated=True).order_by('-updated_at')
+    from django.db.models import OuterRef, Subquery, Count, Q, Max
+    # Count conversations once, even when they are both unread and unanswered.
+    attention = threads.exclude(status='CLOSED').annotate(
+        last_visitor=Max('messages__seq',filter=Q(messages__role='VISITOR'),default=0),
+        last_owner=Max('messages__seq',filter=Q(messages__role='OWNER'),default=0)
+    ).filter(Q(status='WAITING') | Q(last_visitor__gt=F('owner_read')) | Q(last_visitor__gt=F('last_owner'))).count()
+    counts={'waiting':threads.filter(status='WAITING').count(),'attentionCount':attention}
+    if request.GET.get('summary') == '1':
+        return JsonResponse(counts)
     status = request.GET.get('status')
     if status in ('WAITING','ACTIVE','CLOSED'):
         threads = threads.filter(status=status)
     # Bound list queries and expose only one-page message summaries.
     from django.core.paginator import Paginator
-    from django.db.models import OuterRef, Subquery, Count, Q
     latest = CardChatMessage.objects.filter(thread_id=OuterRef('pk')).order_by('-seq').values('text')[:1]
     threads = threads.annotate(last_text=Subquery(latest),unread=Count('messages',filter=Q(
         messages__role='VISITOR',messages__seq__gt=F('owner_read'))))
@@ -287,7 +299,7 @@ def conversations(request):
                                     'unreadCount':t.unread,'preview':(t.last_text or '')[:160],
                                     'at':t.updated_at.isoformat()} for t in page],
                          'page':page.number,'pages':page.paginator.num_pages,
-                         'waiting':CardChatThread.objects.filter(workspace=workspace,status='WAITING').count()})
+                         **counts})
 
 
 @login_required

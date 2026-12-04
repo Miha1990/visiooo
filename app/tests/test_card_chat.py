@@ -149,7 +149,7 @@ class CardChatTests(TestCase):
         url = self.base+'/chats/'+waiting['id']
         self.post(url,{'operation':'read','seq':waiting['lastSeq']})
         self.assertEqual(self.client.get(self.base+'/chats/data').json()['waiting'],1)
-        self.assertEqual(self.send().json()['status'],'BOT')
+        self.assertEqual(self.send().json()['status'],'WAITING')
         waiting = self.send('Другой вопрос').json()
         reply = self.post(url,{'operation':'reply','message':'Здравствуйте, помогу!','requestId':str(uuid.uuid4())})
         self.assertEqual(reply.json()['status'],'ACTIVE')
@@ -166,6 +166,27 @@ class CardChatTests(TestCase):
         self.assertEqual(closed['status'],'CLOSED')
         self.assertEqual(self.send().json()['status'],'BOT')
         self.assertEqual(self.send('Нужна помощь').json()['status'],'WAITING')
+
+    def test_tile_counts_unread_or_unanswered_conversations_once(self):
+        self.enable()
+        def count(expected):
+            response=self.client.get('/app/chats/data?summary=1')
+            self.assertEqual(response.json()['attentionCount'],expected)
+            self.assertNotIn('threads',response.json())
+            self.assertIn('no-store',response['Cache-Control'])
+            self.assertEqual(self.client.get('/app/chats/data?status=CLOSED').json()['attentionCount'],expected)
+        self.send('доставка');count(0)  # Bot-only conversations do not need the owner.
+        first=self.send('Нужен человек').json();url='/app/chats/'+first['id'];count(1)
+        self.send('Ещё вопрос');count(1)  # Several messages still mean one conversation.
+        thread=CardChatThread.objects.get(pk=first['id'])
+        self.post(url,{'operation':'read','seq':thread.last_seq});count(1)
+        self.post(url,{'operation':'reply','message':'Помогу','requestId':str(uuid.uuid4())});count(0)
+        new=self.send('Спасибо, ещё один вопрос').json();count(1)
+        self.post(url,{'operation':'read','seq':new['lastSeq']});count(1)  # Read but unanswered ACTIVE thread.
+        other=Client(enforce_csrf_checks=True)
+        self.send('Второй посетитель',client=other);count(2)
+        self.post(url,{'operation':'close','expectedLastSeq':new['lastSeq']});count(1)
+        self.assertContains(self.client.get('/app/cards'),'class="client-chat-badge"')
 
     def test_retry_deduplicates_both_sides_and_rejects_reuse(self):
         self.enable(); key = str(uuid.uuid4())
@@ -184,8 +205,10 @@ class CardChatTests(TestCase):
         self.send('Дополнительные детали')
         self.send('доставка')
         self.send('Ещё один неизвестный вопрос')
-        # A matched keyword must not rearm the notification about owner handoff.
+        # All follow-ups, including keywords, stay with the owner without bot replies.
         self.assertEqual(CardChatMessage.objects.filter(role='BOT',text=record.config['fallback']).count(),1)
+        self.assertEqual(CardChatMessage.objects.filter(role='BOT').count(),1)
+        self.assertEqual(CardChatThread.objects.get(pk=first['id']).status,'WAITING')
         self.assertEqual(CardChatMessage.objects.filter(role='VISITOR').count(),4)
         current=self.visitor.get(self.public).json()
         self.post(self.base+'/chats/'+first['id'],{'operation':'close','expectedLastSeq':current['lastSeq']})
@@ -230,7 +253,7 @@ class CardChatTests(TestCase):
         other_card = create_card(self.owner)
         publish_card(self.owner,other_card.pk,other_card.draft_version)
         other_chat = f'/c/{other_card.public_id}/chat'
-        data = self.send('Подскажите размер').json()
+        data = self.send('доставка').json()
         same = self.visitor.get(other_chat).json()
         self.assertEqual(same['id'],data['id'])
         self.assertEqual(same['messages'],data['messages'])

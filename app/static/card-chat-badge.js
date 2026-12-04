@@ -9,11 +9,14 @@
       const r = await fetch(link.dataset.chatWaiting, {credentials:'same-origin',cache:'no-store'});
       if (r.ok) {
         const data = await r.json();
-        link.querySelector('[data-chat-waiting-count]').textContent = data.waiting ? `(${data.waiting})` : '';
-        link.setAttribute('aria-label',data.waiting ? `Диалоги аккаунта: ждут ответа ${data.waiting}` : 'Диалоги аккаунта');
+        const count = Math.max(0,Number(data.attentionCount)||0), badge = link.querySelector('[data-chat-waiting-count]');
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.hidden = !count;
+        link.setAttribute('aria-label',count ? `Диалоги аккаунта: требуют внимания ${count}` : 'Диалоги аккаунта');
       }
       else if (r.status === 404) link.hidden = true;
     } catch {} finally { busy = false; }
   }
   load(); setInterval(load,8000); document.addEventListener('visibilitychange',load);
+  window.addEventListener('pageshow',load); window.addEventListener('online',load);
 })();
