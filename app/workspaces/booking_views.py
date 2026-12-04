@@ -19,7 +19,7 @@ from cards.card_features import ZONES, DAYS
 from cards.chat_views import api, payload
 from cards.services import workspace_for, public_card, own_card, Conflict
 from .models import Workspace, BookingSlot, BookingSettings, Appointment
-from .booking import settings_for, create_slots, reserve, cancel, available_slots, cancel_deliveries
+from .booking import settings_for, create_slots, reserve, cancel, cancel_deliveries
 
 
 @login_required
@@ -113,20 +113,26 @@ def public(request, public_id):
 
 
 def availability_data(workspace,config,preview=False):
+    from django.db.models import Exists, OuterRef
     zone=ZoneInfo(config.timezone); now=timezone.now()
-    slots=available_slots(workspace,config) if config.enabled else BookingSlot.objects.none()
-    busy=BookingSlot.objects.filter(workspace=workspace,start__gte=now,
-        start__lte=now+timedelta(days=180)).exclude(closed=False).values_list('start',flat=True)
-    booked=BookingSlot.objects.filter(workspace=workspace,start__gte=now,
-        start__lte=now+timedelta(days=180),appointments__status='confirmed').values_list('start',flat=True)
-    busy_dates=sorted({timezone.localtime(start,zone).date().isoformat() for start in [*busy,*booked]}) if config.enabled else []
+    slots=[]; busy_dates=set(); earliest=now+timedelta(minutes=config.notice_minutes)
+    if config.enabled:
+        confirmed=Appointment.objects.filter(slot_id=OuterRef('pk'),status='confirmed')
+        schedule=BookingSlot.objects.filter(workspace=workspace,start__gte=now,
+            start__lte=now+timedelta(days=180)).annotate(reserved=Exists(confirmed)).values_list('pk','start','end','label','closed','reserved')
+        # One bounded-range query, no appointment data or model instances to load.
+        for pk,start,end,label,closed,reserved in schedule.iterator(chunk_size=1000):
+            local_start=timezone.localtime(start,zone); day=local_start.date().isoformat()
+            if closed or reserved:
+                busy_dates.add(day)
+            elif start>=earliest and len(slots)<5000:
+                slots.append({'id':str(pk),'date':day,'start':local_start.strftime('%H:%M'),
+                    'end':timezone.localtime(end,zone).strftime('%H:%M'),'label':label})
     return JsonResponse({'enabled':config.enabled,'timezone':config.timezone,'timezoneLabel':config.timezone_label,'location':config.location,'preview':preview,
         'today':timezone.localtime(now,zone).date().isoformat(),
-        'lastDate':timezone.localtime(now+timedelta(days=180),zone).date().isoformat(),'busyDates':busy_dates,
+        'lastDate':timezone.localtime(now+timedelta(days=180),zone).date().isoformat(),'busyDates':sorted(busy_dates),
         'privacyUrl':settings.PUBLIC_BASE_URL+'/legal/privacy',
-        'slots':[{'id':str(slot.pk),'date':timezone.localtime(slot.start,ZoneInfo(config.timezone)).date().isoformat(),
-                  'start':timezone.localtime(slot.start,ZoneInfo(config.timezone)).strftime('%H:%M'),
-                  'end':timezone.localtime(slot.end,ZoneInfo(config.timezone)).strftime('%H:%M'),'label':slot.label} for slot in slots[:5000]]})
+        'slots':slots})
 
 
 @login_required

@@ -188,6 +188,41 @@ class CardChatTests(TestCase):
         self.post(url,{'operation':'close','expectedLastSeq':new['lastSeq']});count(1)
         self.assertContains(self.client.get('/app/cards'),'class="client-chat-badge"')
 
+    def test_unchanged_poll_skips_history_queries_and_invalidates_on_changes(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        record=self.enable(); first=self.send('Вопрос').json()
+        thread=CardChatThread.objects.get(pk=first['id'])
+        CardChatMessage.objects.bulk_create([CardChatMessage(thread=thread,seq=seq,role='VISITOR',text='Детали вопроса '*60) for seq in range(3,103)])
+        thread.last_seq=102;thread.save()
+        with CaptureQueriesContext(connection) as full_queries:
+            full=self.visitor.get(self.public)
+        token=full.json()['pollToken']
+        with CaptureQueriesContext(connection) as light_queries:
+            light=self.visitor.get(self.public+'?pollToken='+token)
+        self.assertTrue(light.json()['unchanged'])
+        self.assertNotIn('messages',light.json())
+        self.assertNotIn('bot',light.json())
+        self.assertLess(len(light.content),len(full.content)//20)
+        self.assertEqual(len(full_queries)-len(light_queries),2)
+        # Older history is always returned, even with a matching token.
+        older=self.visitor.get(self.public+'?before=10&pollToken='+token).json()
+        self.assertIn('messages',older);self.assertNotIn('unchanged',older)
+        url='/app/chats/'+str(thread.pk)
+        owner=self.client.get(url).json()
+        self.assertTrue(self.client.get(url+'?pollToken='+owner['pollToken']).json()['unchanged'])
+        self.post(url,{'operation':'read','seq':102})
+        self.assertNotIn('unchanged',self.visitor.get(self.public+'?pollToken='+token).json())
+        owner=self.client.get(url).json()
+        self.post(url,{'operation':'reply','message':'Отвечаю','requestId':str(uuid.uuid4())})
+        self.assertNotIn('unchanged',self.client.get(url+'?pollToken='+owner['pollToken']).json())
+        current=self.visitor.get(self.public).json(); token=current['pollToken']
+        record.config['title']='Новый помощник';record.save()
+        self.assertEqual(self.visitor.get(self.public+'?pollToken='+token).json()['bot']['title'],'Новый помощник')
+        # A token never bypasses current access checks.
+        self.workspace.chat_enabled=False;self.workspace.save()
+        self.assertEqual(self.visitor.get(self.public+'?pollToken='+token).status_code,404)
+
     def test_retry_deduplicates_both_sides_and_rejects_reuse(self):
         self.enable(); key = str(uuid.uuid4())
         first = self.send('Вопрос',key).json()

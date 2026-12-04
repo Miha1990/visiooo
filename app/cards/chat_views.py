@@ -1,5 +1,6 @@
 """Account chat endpoints; the separate add-on entitlement is checked on every request."""
 import json
+import hashlib
 import secrets
 import uuid
 from functools import wraps
@@ -148,6 +149,19 @@ def thread_data(thread, *, owner=False, before=None):
             'messages':[{'id':str(m.pk),'seq':m.seq,'role':m.role,'text':m.text,'at':m.created_at.isoformat()} for m in messages]}
 
 
+def polled_thread_data(request, thread, *, owner=False, before=None, bot=None):
+    # Permission, publication and add-on checks happen before this comparison.
+    # Include read positions and bot greeting, so receipts/settings never go stale.
+    state = [owner, str(thread.pk) if thread else None,
+             [thread.last_seq, thread.owner_read, thread.visitor_read, thread.status,
+              thread.visitor_name, thread.updated_at.isoformat()] if thread else None,
+             [bot['title'], bot['welcome']] if bot else None]
+    token = hashlib.sha256(json.dumps(state,ensure_ascii=False).encode()).hexdigest()
+    if before is None and request.GET.get('pollToken') == token:
+        return {'unchanged':True,'pollToken':token}
+    return {**thread_data(thread,owner=owner,before=before),'pollToken':token}
+
+
 @login_required
 @never_cache
 @require_GET
@@ -198,7 +212,7 @@ def public_chat(request, public_id):
         before = request.GET.get('before')
         if before is not None and (len(before) > 10 or not before.isdecimal() or not 0 < int(before) < 2**31):
             raise ValidationError('Проверьте номер сообщения.')
-        data = thread_data(thread,before=int(before) if before else None)
+        data = polled_thread_data(request,thread,before=int(before) if before else None,bot=bot)
     else:
         if request.COOKIES.get(COOKIE) != token:
             raise ValidationError('Разрешите cookie и откройте чат ещё раз.')
@@ -241,7 +255,8 @@ def public_chat(request, public_id):
                     thread.status = 'WAITING'
                 thread.save()
             data = thread_data(thread)
-    data['bot'] = {key:bot[key] for key in ('title','welcome')}
+    if not data.get('unchanged'):
+        data['bot'] = {key:bot[key] for key in ('title','welcome')}
     return visitor_response(request,data,token)
 
 
@@ -312,7 +327,7 @@ def conversation(request, thread_id):
         before = request.GET.get('before')
         if before is not None and (len(before) > 10 or not before.isdecimal() or not 0 < int(before) < 2**31):
             raise ValidationError('Проверьте номер сообщения.')
-        return JsonResponse(thread_data(thread,owner=True,before=int(before) if before else None))
+        return JsonResponse(polled_thread_data(request,thread,owner=True,before=int(before) if before else None))
     body = payload(request)
     with transaction.atomic():
         locked_workspace(workspace)

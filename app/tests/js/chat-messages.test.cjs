@@ -18,6 +18,13 @@ test('calendar labels handle today, yesterday, year and month boundaries',()=>{
   assert.match(C.dayLabel(new Date(2025,11,30),now),/2025/);
   assert.equal(C.dayLabel(new Date(2024,1,29,23),new Date(2024,2,1,1)),'Вчера');
 });
+
+test('polling URLs keep history requests independent and encode the state token',()=>{
+  const C=chat();
+  assert.equal(C.pollUrl('/chat',null),'/chat');
+  assert.equal(C.pollUrl('/chat',{pollToken:'abc'}),'/chat?pollToken=abc');
+  assert.equal(C.pollUrl('/chat?mode=owner',{pollToken:'a&b'}),'/chat?mode=owner&pollToken=a%26b');
+});
 test('messages group by calendar day and show only HH:mm below the text',()=>{
   const C=chat(),items=[{seq:1,role:'VISITOR',text:'Первое',at:new Date(2026,10,30,9,5).toISOString()},
     {seq:2,role:'OWNER',text:'Ответ',at:new Date(2026,10,30,10,6).toISOString()},

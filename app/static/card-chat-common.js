@@ -20,6 +20,10 @@
     }
     return data;
   }
+  function pollUrl(url,state) {
+    if (!state?.pollToken) return url;
+    return url + (url.includes('?') ? '&' : '?') + 'pollToken=' + encodeURIComponent(state.pollToken);
+  }
   function safeUrl(value) {
     try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) && !/[\s\\]/.test(value); } catch { return false; }
   }
@@ -116,5 +120,5 @@
     const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
     return [...b].map((v,i) => ([4,6,8,10].includes(i) ? '-' : '') + v.toString(16).padStart(2,'0')).join('');
   }
-  window.VisioooChat = {prefix, node, request, safeUrl, rich, messages, error, uuid, statusLabels, dayKey, dayLabel, refreshDates};
+  window.VisioooChat = {prefix, node, request, pollUrl, safeUrl, rich, messages, error, uuid, statusLabels, dayKey, dayLabel, refreshDates};
 })();

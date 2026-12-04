@@ -43,8 +43,8 @@
     if (polling || busy || document.hidden || (!expanded && Date.now()-lastPoll < 8000)) return;
     polling = true; lastPoll = Date.now();
     try {
-      const data = await C.request(endpoint);
-      if (!busy) { root.hidden = false; accept(data); C.refreshDates(log); viewport(); if (!pending) C.error(error, ''); }
+      const data = await C.request(C.pollUrl(endpoint,state));
+      if (!busy) { root.hidden = false; if (!data.unchanged) accept(data); C.refreshDates(log); scheduleViewport(); if (!pending) C.error(error, ''); }
     } catch (e) {
       if (e.status === 404) root.hidden = true;
       else if (!root.hidden) C.error(error, e.message);
@@ -114,10 +114,12 @@
     }
     root.style.setProperty('--chat-launcher-lift',Math.max(0,lift)+'px');
   }
-  window.visualViewport?.addEventListener('resize',viewport); window.visualViewport?.addEventListener('scroll',viewport); viewport();
-  document.addEventListener('cookie-notice:change',viewport);
-  window.addEventListener('resize',viewport);window.addEventListener('scroll',viewport,{passive:true});
-  const observer=typeof ResizeObserver==='function'?new ResizeObserver(viewport):null;
+  let viewportFrame=0;
+  function scheduleViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(()=>{viewportFrame=0;viewport();});}
+  window.visualViewport?.addEventListener('resize',scheduleViewport); window.visualViewport?.addEventListener('scroll',scheduleViewport); viewport();
+  document.addEventListener('cookie-notice:change',scheduleViewport);
+  window.addEventListener('resize',scheduleViewport);window.addEventListener('scroll',scheduleViewport,{passive:true});
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(scheduleViewport):null;
   document.querySelectorAll('.create-fixed,.card-primary-action,.install-banner,.cookie-notice').forEach(element=>observer?.observe(element));
   load();
 })();

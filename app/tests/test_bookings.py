@@ -91,6 +91,15 @@ class BookingTests(TestCase):
         data=self.visitor.get(self.url+'?format=json').json()
         self.assertEqual(data['busyDates'],[]);self.assertEqual(data['slots'],[])
 
+    def test_availability_uses_one_schedule_query(self):
+        from workspaces.booking_views import availability_data
+        self.reserve()
+        BookingSlot.objects.create(workspace=self.workspace,start=self.slot.start+timedelta(days=2),end=self.slot.end+timedelta(days=2),closed=True)
+        with self.assertNumQueries(1):
+            data=json.loads(availability_data(self.workspace,self.config).content)
+        self.assertEqual(data['slots'],[])
+        self.assertEqual(len(data['busyDates']),2)
+
     def test_published_block_access_subscription_and_toggle(self):
         self.assertContains(self.visitor.get('/c/'+self.card.public_id),'data-booking-open')
         self.config.enabled=False;self.config.save()

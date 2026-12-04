@@ -6,6 +6,7 @@
   const log = find('[data-owner-messages]'), error = find('[data-reply-error]'), list = find('[data-chat-threads]');
   const active = find('[data-active-thread]'), filter = find('[data-chat-filter]');
   const drafts = new Map(), pending = new Map();
+  let listSignature='';
   let selected = '', state = null, page = 1, pages = 1, loadingList = false, loadingThread = false, olderLoading = false, busy = false, generation = 0, readSeq = 0, signature = '';
   const threadUrl = id => root.dataset.threadBase + encodeURIComponent(id);
   function lock(value) { busy = value; text.readOnly = value || pending.has(selected); form.querySelector('button').disabled = value; find('[data-chat-close]').disabled = value || pending.has(selected); }
@@ -20,6 +21,9 @@
       find('[data-waiting-count]').textContent = data.waiting ? `· Ждут ответа: ${data.waiting}` : '';
       find('[data-page-label]').textContent = `${page} / ${pages}`;
       find('[data-page-prev]').disabled = page <= 1; find('[data-page-next]').disabled = page >= pages;
+      const nextSignature=JSON.stringify([requestedFilter,data]);
+      if(nextSignature===listSignature)return;
+      listSignature=nextSignature;
       list.replaceChildren();
       if (!data.threads.length) list.append(C.node('p','vchat-notice','В этой категории пока нет диалогов.'));
       for (const thread of data.threads) {
@@ -52,7 +56,7 @@
   async function loadThread() {
     if (!selected || loadingThread || busy || document.hidden) return;
     loadingThread = true; const id = selected, epoch = generation;
-    try { const data = await C.request(threadUrl(id)); if (selected === id && generation === epoch && !busy) { accept(data); C.refreshDates(log); } }
+    try { const data = await C.request(C.pollUrl(threadUrl(id),state)); if (selected === id && generation === epoch && !busy) { if (!data.unchanged) accept(data); C.refreshDates(log); } }
     catch (e) { if (selected === id) C.error(error,e.message); }
     finally { loadingThread = false; }
   }
