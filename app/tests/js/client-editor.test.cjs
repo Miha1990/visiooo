@@ -14,10 +14,16 @@ function setup(reply){
  class FormData{constructor(){this.entries=[['name',name.value],['draft_version',version.value]];}[Symbol.iterator](){return this.entries[Symbol.iterator]();}}
  const document={getElementById:()=>form,createElement:()=>({dataset:{},setAttribute(){},scrollIntoView(){}})};
  const window={addEventListener:(key,fn)=>windowEvents[key]=fn};
- vm.runInNewContext(source,{document,window,FormData,WeakSet,Event,location:{href:'/edit'},fetch:async()=>{calls++;return reply();}});
+ vm.runInNewContext(source,{document,window,FormData,WeakSet,Event,queueMicrotask,location:{href:'/edit'},fetch:async()=>{calls++;return reply();}});
  const submit=()=>{let prevented=false;const promise=upload.submit({submitter:button,preventDefault(){prevented=true;}});return {promise,get prevented(){return prevented;}};};
- return {form,name,version,upload,uploadVersion,button,group,submit,windowEvents,get calls(){return calls;},get submissions(){return submissions;},get notice(){return notice;}};
+ return {form,name,version,upload,uploadVersion,button,group,submit,events,windowEvents,get calls(){return calls;},get submissions(){return submissions;},get notice(){return notice;}};
 }
+
+test('a later submit cancellation keeps the unsaved-changes guard active',async()=>{
+ const f=setup(()=>{});f.name.value='Несохранённое имя';
+ const event={defaultPrevented:false};f.events.submit(event);event.defaultPrevented=true;await Promise.resolve();
+ let blocked=false;f.windowEvents.beforeunload({preventDefault(){blocked=true;}});assert.equal(blocked,true);
+});
 test('publication saves a newly activated builder layout even without other field edits',async()=>{
  const f=setup(()=>({ok:true,json:async()=>({version:2})}));f.form.dataset={pendingBuilder:'true'};f.upload.action='/publish';
  const action=f.submit();assert.equal(action.prevented,true);await action.promise;

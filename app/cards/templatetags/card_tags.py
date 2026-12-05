@@ -134,9 +134,12 @@ def contact_label(content, kind):
     return content.get(kind+'Label', content.get('design', {}).get(kind+'Label', {'phone':'Позвонить','email':'Написать'}[kind]))
 
 
-@register.simple_tag
-def block_visible(content, key):
+@register.simple_tag(takes_context=True)
+def block_visible(context, content, key):
     from cards.client_content import block_has_content
+    # Demo PDFs use a public example URL rather than a customer's private asset.
+    if key=='document' and context.get('example_pdf_url'):
+        return True
     return block_has_content(content, key)
 
 @register.filter

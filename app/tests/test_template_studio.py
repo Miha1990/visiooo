@@ -173,12 +173,16 @@ class StudioTests(TestCase):
         self.assertContains(response,'Название кнопки 1')
         self.assertContains(response,f'value="{url}"')
 
-    def test_named_link_buttons_validate_missing_label_and_unsafe_address(self):
-        for label,url in [('', 'https://example.test'),('Кнопка','javascript:alert(1)')]:
+    def test_named_link_buttons_allow_empty_label_and_reject_unsafe_address(self):
+        response=self.client.post(f'/app/cards/{self.card.pk}/edit',{'name':'Тест','template':'classic','accent':'#2457DB',
+            'draft_version':1,'links_label':[''],'links_url':['https://example.test']})
+        self.assertEqual(response.status_code,303)
+        self.card.refresh_from_db();self.assertEqual(self.card.draft['links'],[{'label':'','url':'https://example.test'}])
+        for label,url in [('Кнопка','javascript:alert(1)'),('','data:text/html,test')]:
             response=self.client.post(f'/app/cards/{self.card.pk}/edit',{'name':'Тест','template':'classic','accent':'#2457DB',
-                'draft_version':1,'links_label':[label],'links_url':[url]})
+                'draft_version':2,'links_label':[label],'links_url':[url]})
             self.assertEqual(response.status_code,422)
-        self.card.refresh_from_db();self.assertEqual(self.card.draft_version,1)
+        self.card.refresh_from_db();self.assertEqual(self.card.draft_version,2)
 
     @override_settings(ROOT_URLCONF='domains.public_urls')
     def test_public_icon_available_on_custom_domain_urlconf(self):

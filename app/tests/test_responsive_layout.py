@@ -50,7 +50,10 @@ class ResponsiveLayoutTests(TestCase):
         self.assertEqual(json.loads(CardForm.for_card(self.card)['layout_data'].value()),layout)
         publish_card(self.user,self.card.pk,self.card.draft_version)
         page=Client().get(f'/c/{self.card.public_id}')
-        self.assertContains(page,'"cells": {"width": 2, "height": 1, "column": 0, "row": 0}')
+        import re
+        rendered=re.search(r'data-card-layout>\s*<script[^>]*>(.*?)</script>',page.content.decode(),re.S)
+        self.assertIsNotNone(rendered)
+        self.assertEqual(json.loads(rendered.group(1)),layout)
         self.assertNotContains(page,'size-handle')
         for key,value in [('width',0),('width',1.5),('height',0),('height',9),('column',-1),('row','2')]:
             invalid=deepcopy(layout);invalid['buttons']['0']['cells'][key]=value

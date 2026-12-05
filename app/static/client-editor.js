@@ -9,8 +9,10 @@
     let notice=form.querySelector('[data-save-error]');if(!notice){notice=document.createElement('p');notice.dataset.saveError='';notice.className='editor-form-error';notice.setAttribute('role','alert');form.prepend(notice);}
     notice.textContent=text;reveal(input);notice.scrollIntoView({block:'center',behavior:'smooth'});
   };
-  form.addEventListener('submit',event=>{if(!event.defaultPrevented)leaving=true;});
-  form.addEventListener('input',event=>event.target.setCustomValidity?.(''));
+  // Later handlers can cancel submission (for example an address confirmation).
+  // Only release the unsaved-changes guard after the whole event is dispatched.
+  form.addEventListener('submit',event=>{queueMicrotask(()=>{leaving=!event.defaultPrevented;});});
+  form.addEventListener('input',event=>{leaving=false;event.target.setCustomValidity?.('');});
   const editor=form.closest('.editor');
   async function saveDraft(force=false){
     if(busy)return false;

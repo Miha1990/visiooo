@@ -4,7 +4,7 @@ const store=(key,values)=>{try{localStorage.setItem('visiooo-icons-'+key,JSON.st
 
 export async function open(options){
   const original=options.icon?structuredClone(options.icon):null;
-  let icon={...ButtonIcon.defaults,...options.icon},page=0,tab='catalog',generation=0,timer,controller,closed=false,activeName='',more=false;
+  let icon={...ButtonIcon.defaults,...options.icon},page=0,tab='catalog',generation=0,timer,controller,closed=false,activeName='',more=false,uploading=false;
   const dialog=node('dialog',{class:'icon-picker','aria-label':'Иконка кнопки'}),header=node('div',{class:'icon-picker-header'}),body=node('div',{class:'icon-picker-body'}),catalog=node('section',{class:'icon-picker-catalog'}),settings=node('section',{class:'icon-picker-settings','aria-label':'Настройки иконки'});
   const search=node('input',{type:'search',placeholder:'Поиск: телефон, торт, магазин…','aria-label':'Поиск иконок'}),collections=node('select',{'aria-label':'Коллекция'}),categories=node('select',{'aria-label':'Категория'}),tabs=node('div',{class:'icon-picker-tabs',role:'group','aria-label':'Разделы библиотеки'}),grid=node('div',{class:'icon-picker-grid','aria-label':'Иконки'}),status=node('p',{class:'helptext',role:'status'}),loadMore=node('button',{type:'button',class:'button secondary'},'Показать ещё');
   collections.append(node('option',{value:''},'Все коллекции'));categories.append(node('option',{value:''},'Все категории'));
@@ -58,10 +58,10 @@ export async function open(options){
   source.addEventListener('change',()=>{if(icon.source==='auto')auto();if(icon.source==='none')icon.enabled=false;emit();});
   upload.addEventListener('change',async()=>{
     const file=upload.files[0];if(!file)return;if(file.size>512*1024){status.textContent='Размер файла — не больше 512 КБ.';return;}
-    const data=new FormData();data.append('file',file);data.append('csrfmiddlewaretoken',options.csrf);upload.disabled=true;
+    const data=new FormData();data.append('file',file);data.append('csrfmiddlewaretoken',options.csrf);uploading=true;upload.disabled=true;done.disabled=true;status.textContent='Загружаем иконку…';
     try{const response=await fetch(options.uploadUrl,{method:'POST',body:data});const meta=await response.json();if(!response.ok)throw new Error(meta.error||'Не удалось загрузить иконку.');
       if(closed)return;ButtonIcon.metadata.set(meta.id,meta);icon.customAssetId=meta.id;icon.source='custom';if(!meta.monochrome)icon.colorMode='brand';emit();status.textContent='Иконка загружена.';
-    }catch(error){if(!closed)status.textContent=error.message;}finally{upload.disabled=false;upload.value='';}
+    }catch(error){if(!closed)status.textContent=error.message;}finally{uploading=false;upload.disabled=false;done.disabled=false;upload.value='';}
   });
   async function choose(name){
     try{await ButtonIcon.resolve(name);if(closed)return;icon.source='library';icon.name=name;icon.customAssetId=null;store('recent',[name,...stored('recent')]);emit();}
@@ -91,6 +91,7 @@ export async function open(options){
   grid.addEventListener('keydown',event=>{const buttons=[...grid.querySelectorAll('button')],index=buttons.indexOf(document.activeElement);if(index<0)return;const columns=Math.max(1,Math.round(grid.clientWidth/(buttons[0]?.getBoundingClientRect().width||64)));const step={ArrowRight:1,ArrowLeft:-1,ArrowDown:columns,ArrowUp:-columns}[event.key];if(step){event.preventDefault();buttons[Math.max(0,Math.min(buttons.length-1,index+step))]?.focus();}if(event.key==='Home'){event.preventDefault();buttons[0]?.focus();}if(event.key==='End'){event.preventDefault();buttons.at(-1)?.focus();}});
   return new Promise(resolve=>{
     function finish(commit){
+      if(commit&&uploading){status.textContent='Дождитесь завершения загрузки иконки.';return;}
       if(commit){const invalid=dialog.querySelector(':invalid');if(invalid){invalid.reportValidity();return;}if(icon.source==='library'&&!icon.name){status.textContent='Выберите иконку из каталога.';return;}if(icon.source==='custom'&&!icon.customAssetId){status.textContent='Загрузите собственную иконку.';return;}}
       closed=true;controller?.abort();clearTimeout(timer);dialog.close();dialog.remove();options.onChange?.(commit?structuredClone(icon):original);resolve(commit?icon:original);
     }
