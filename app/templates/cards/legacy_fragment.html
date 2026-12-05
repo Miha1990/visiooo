@@ -3,13 +3,13 @@
   {% if preview or content.headerAssetId or content.logoAssetId %}<div class="contact-cover" data-content-block="cover" {% if not content.headerAssetId and not content.logoAssetId %}hidden{% endif %}>
     {% block_title content 'cover' %}{% include 'cards/logo.html' %}
     {% if content.headerAssetId %}
-      <img class="cover-photo" alt="" aria-hidden="true" src="{% if example_assets %}{% static example_assets.header %}{% elif preview %}{% url 'preview_asset' card.pk content.headerAssetId %}{% else %}{% url 'public_asset' card.public_id content.headerAssetId %}{% endif %}">
+      <img class="cover-photo" alt="" aria-hidden="true" {% card_image 'header' as photo_url %}src="{{ photo_url|image_preview }}" data-photo-full="{{ photo_url }}" decoding="async">
     {% endif %}
   </div>
   {% endif %}{% if preview or content.avatarAssetId %}{% if preview %}<button type="button" class="contact-avatar avatar-toggle" data-content-block="avatar" {% if not content.avatarAssetId %}hidden{% endif %} data-avatar-toggle aria-pressed="false" aria-label="Показать QR-код визитки" title="Нажмите, чтобы показать QR">{% else %}<div class="contact-avatar avatar-static" data-content-block="avatar">{% endif %}
     {% block_title content 'avatar' %}<span class="avatar-photo-face">
       {% if content.avatarAssetId %}
-        <img class="contact-avatar avatar-photo" width="88" height="88" alt="Фото {{ content.name }}" src="{% if example_assets %}{% static example_assets.avatar %}{% elif preview %}{% url 'preview_asset' card.pk content.avatarAssetId %}{% else %}{% url 'public_asset' card.public_id content.avatarAssetId %}{% endif %}">
+        <img class="contact-avatar avatar-photo" width="88" height="88" alt="Фото {{ content.name }}" {% card_image 'avatar' as photo_url %}src="{{ photo_url|image_preview }}" data-photo-full="{{ photo_url }}" decoding="async">
       {% else %}<span data-preview="initial">{{ content.name|first }}</span>{% endif %}
 </span>
     {% if preview %}<span class="avatar-qr-face" hidden><img width="180" height="180" alt="QR со ссылкой на визитку" data-avatar-qr="{% url 'qr' card.pk %}"></span>

@@ -8,12 +8,12 @@
 {% if block == 'cover' %}{% block_title content 'cover' %}
   <div class="contact-cover">
 {% include 'cards/logo.html' %}
-{% card_image 'header' as header_url %}<img class="cover-photo" data-image-slot="header" alt="" aria-hidden="true" {% if header_url %}src="{{ header_url }}"{% else %}hidden{% endif %}>
+{% card_image 'header' as header_url %}<img class="cover-photo" data-image-slot="header" alt="" aria-hidden="true" {% if header_url %}src="{{ header_url|image_preview }}" data-photo-full="{{ header_url }}" decoding="async"{% else %}hidden{% endif %}>
   </div>
 {% elif block == 'avatar' %}{% block_title content 'avatar' %}
   {% if preview or visual_editor %}<button type="button" class="contact-avatar avatar-toggle" data-avatar-toggle aria-pressed="false" aria-label="Показать QR-код визитки" title="Нажмите, чтобы показать QR">{% else %}<div class="contact-avatar avatar-static">{% endif %}
     <span class="avatar-photo-face">
-{% card_image 'avatar' as avatar_url %}<img class="contact-avatar avatar-photo" data-image-slot="avatar" alt="Фото {{ content.name }}" {% if avatar_url %}src="{{ avatar_url }}"{% else %}hidden{% endif %}><span data-preview="initial" {% if avatar_url %}hidden{% endif %}>{{ content.name|first }}</span>
+{% card_image 'avatar' as avatar_url %}<img class="contact-avatar avatar-photo" data-image-slot="avatar" alt="Фото {{ content.name }}" {% if avatar_url %}src="{{ avatar_url|image_preview }}" data-photo-full="{{ avatar_url }}" decoding="async"{% else %}hidden{% endif %}><span data-preview="initial" {% if avatar_url %}hidden{% endif %}>{{ content.name|first }}</span>
 </span>
     {% if preview or visual_editor %}<span class="avatar-qr-face" hidden><img width="180" height="180" alt="QR со ссылкой на визитку" data-avatar-qr="{% if example_assets %}{{ example_qr_url }}{% else %}{% url 'qr' card.pk %}{% endif %}"></span>
 </button>

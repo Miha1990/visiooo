@@ -4,6 +4,7 @@ test('photos open only outside editing, retain their source and intrinsic size, 
   constructor(tag='img'){this.tagName=tag;this.children=[];this.attrs={};this.dataset={};this.events={};this.style={setProperty:(key,value)=>this.attrs[key]=value};}
   setAttribute(key,value){this.attrs[key]=value;}
   getAttribute(key){return this.attrs[key];}
+  removeAttribute(key){delete this.attrs[key];}
   append(...children){this.children.push(...children);}
   addEventListener(type,fn){this.events[type]=fn;}
   matches(){return this.tagName==='img';}
@@ -24,6 +25,11 @@ test('photos open only outside editing, retain their source and intrinsic size, 
  assert.equal(head.children[0].textContent,'4000 × 3000 px');assert.equal(dialog.attrs['--photo-width'],'4000px');
  head.children[1].events.click();assert.equal(dialog.dataset.fit,'true');assert.equal(head.children[1].attrs['aria-pressed'],'true');
  head.children[2].events.click();assert.equal(dialog.open,false);
+ image.dataset.photoFull='/private/original.webp';image.src='/private/preview.webp';window.PhotoViewer.open(image);
+ assert.equal(picture.src,'/private/original.webp');assert.equal(dialog.dataset.loading,'true');assert.equal(picture.hidden,true);
+ picture.events.error();assert.equal(dialog.dataset.loading,'false');assert.equal(head.children[3].hidden,false);assert.equal(picture.hidden,true);
+ head.children[3].events.click();assert.equal(picture.src,'/private/original.webp');assert.equal(dialog.dataset.loading,'true');
+ picture.events.load();assert.equal(picture.hidden,false);assert.equal(head.children[3].hidden,true);dialog.close();
  listeners.pointerdown({clientX:0,clientY:0});let intercepted=false;
  listeners.click({target:image,detail:1,clientX:90,clientY:0,preventDefault:()=>intercepted=true});
  assert.equal(intercepted,false);assert.equal(dialog.open,false);

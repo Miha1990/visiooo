@@ -169,8 +169,17 @@ def media(request, pk=None):
 
 @require_safe
 def photo(request, pk):
-    item = get_object_or_404(TemplatePhoto,pk=pk)
-    response = FileResponse(BytesIO(bytes(item.image)),content_type='image/webp')
+    preview=request.GET.get('size')=='preview'
+    item = get_object_or_404(TemplatePhoto.objects.defer('image') if preview else TemplatePhoto,pk=pk)
+    stream=None
+    if preview:
+        from .photo_previews import cached_preview,preview_key
+        try:
+            key=cached_preview(preview_key(f'template-previews/{item.pk}'),lambda:BytesIO(bytes(item.image)))
+            stream=private_storage().open(key,'rb')
+        except (OSError,ValueError):pass
+    if stream is None:stream=BytesIO(bytes(item.image))
+    response = FileResponse(stream,content_type='image/webp')
     response['Cache-Control']='public, max-age=86400, immutable'
     response['X-Content-Type-Options']='nosniff'
     return response

@@ -14,9 +14,14 @@ from .image_slots import IMAGE_FIELDS, content_asset_ids
 from .services import own_card, public_card, Conflict
 
 
-def image_response(asset):
+def image_response(asset, *, preview=False):
     try:
-        photo = private_storage().open(asset.object_key, 'rb')
+        key=asset.object_key
+        if preview and asset.kind=='image':
+            from .photo_previews import asset_preview
+            try:key=asset_preview(asset)
+            except (OSError,ValueError):pass  # A preview failure must not hide the full image.
+        photo = private_storage().open(key, 'rb')
     except FileNotFoundError:
         raise Http404
     response = FileResponse(photo, content_type='application/pdf' if asset.kind == 'pdf' else 'image/webp')
@@ -38,7 +43,7 @@ def document_response(request, asset):
         from django.shortcuts import redirect
         viewer = static('vendor/pdfjs-6.5.438/web/viewer.html')
         return redirect(viewer + '?' + urlencode({'file': request.path + '?raw=1'}))
-    response = image_response(asset)
+    response = image_response(asset,preview=request.GET.get('size')=='preview')
     if asset.kind == 'pdf' and request.GET.get('download') == '1':
         response['Content-Disposition'] = 'attachment; filename="document.pdf"'
     return response

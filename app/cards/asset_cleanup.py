@@ -40,7 +40,8 @@ def cleanup_unused_assets(workspace_id, dry_run=False):
     for asset in assets.iterator():
         if not dry_run:
             try:
-                storage.delete(asset.object_key)
+                from .photo_previews import delete_photo_files
+                delete_photo_files(storage,asset.object_key)
             except OSError:
                 # Keep the database row so the command or the next edit can retry.
                 logger.warning('Unused image deletion failed: %s', asset.pk, exc_info=True)

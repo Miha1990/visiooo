@@ -193,8 +193,18 @@ def card_image(context, slot):
     return static(examples[slot]) if examples and examples.get(slot) else ''
 
 
+@register.filter
+def image_preview(url):
+    url=str(url or '')
+    return url+('&' if '?' in url else '?')+'size=preview' if url.startswith(('/c/','/app/cards/','/app/templates/','/template-photos/')) else url
+
+
 @register.simple_tag(takes_context=True)
 def gallery_images(context):
+    return [{**slide,'preview_url':image_preview(slide['url'])} for slide in _gallery_images(context)]
+
+
+def _gallery_images(context):
     from django.urls import reverse
     content=context['content']; card=context.get('card')
     if context.get('template_preview') and 'galleryAssetIds' in content:

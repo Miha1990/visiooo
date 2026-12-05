@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% load static %}
+{% extends 'base.html' %}{% load static card_tags %}
 {% block title %}Редактор — Визитка{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'card-builder.css' %}"><link rel="stylesheet" href="{% static 'card-inline.css' %}"><script src="{% static 'card-block-examples.js' %}" defer></script><script src="{% static 'card-embeds.js' %}" defer></script><link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}"><link rel="stylesheet" href="{% static 'card-map-editor.css' %}"><script src="{% static 'vendor/leaflet/leaflet.js' %}" defer></script><script src="{% static 'card-map-editor.js' %}" defer></script><script src="{% static 'card-color-picker.js' %}" defer></script><script src="{% static 'icon-settings.js' %}" data-picker-url="{% static 'icon-picker.js' %}" data-picker-css="{% static 'icon-picker.css' %}" defer></script><script src="{% static 'card-text-blocks.js' %}" defer></script><script src="{% static 'card-work-editor.js' %}" defer></script><script src="{% static 'card-builder.js' %}" defer></script><script src="{% static 'card-videos.js' %}" defer></script><script src="{% static 'client-preview.js' %}" defer></script><script src="{% static 'client-editor.js' %}" defer></script><script src="{% static 'editor-history.js' %}" defer></script><script src="{% static 'publication-checkout.js' %}" defer></script><script src="{% static 'client-gallery.js' %}" defer></script><script src="{% static 'card-editor-drag.js' %}" defer></script><script src="{% static 'card-action-buttons.js' %}" defer></script><script src="{% static 'card-inline.js' %}" defer></script>{% if admin_editor %}<link rel="stylesheet" href="{% static 'admin-card-inspector.css' %}"><script src="{% static 'admin-card-inspector.js' %}" defer></script>{% endif %}<script src="{% static 'card-block-titles.js' %}" defer></script>{% endblock %}
 {% block content %}
@@ -58,7 +58,7 @@
           <div class="panel-heading"><h2>{{ panel.label }}</h2><span class="muted micro">0{{ forloop.counter }} / ОФОРМЛЕНИЕ</span></div>
           <p class="muted micro">{{ panel.description }}</p>
           {% if panel.image_url %}
-            <img class="styling-thumbnail styling-{{ panel.target }}" src="{{ panel.image_url }}" alt="{{ panel.label }} — текущее изображение" loading="lazy">
+            <img class="styling-thumbnail styling-{{ panel.target }}" src="{{ panel.image_url|image_preview }}" decoding="async" alt="{{ panel.label }} — текущее изображение" loading="lazy">
           {% endif %}
           <form method="post" action="{% url 'upload_asset' %}" enctype="multipart/form-data" class="stack">
             {% csrf_token %}{{ panel.form.as_div }}<button class="button">{% if panel.image_url %}Заменить изображение{% else %}Загрузить изображение{% endif %}</button>
