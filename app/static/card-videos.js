@@ -70,5 +70,6 @@
     });add.disabled=extra.length>=19;
   }
   add.onclick=()=>{if(!first.value.trim()&&!extra.length){first.focus();return;}if(extra.length>=19)return;extra.push({url:'',title:'',embedUrl:''});draw();persist();rows.lastElementChild?.querySelector('input')?.focus();};
+  form.addEventListener('card:restore',()=>{extra=JSON.parse(source.value||'[]');draw();});
   draw();
 })();

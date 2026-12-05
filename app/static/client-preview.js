@@ -30,7 +30,7 @@
     visibility('bio',Boolean(value('bio')));
     visibility('contacts',Boolean(card.querySelector('.contact-actions a')));
     visibility('socials',card.dataset.buttonLayout!=='tiles'&&Boolean(card.querySelector('.social-links')?.childElementCount));
-    visibility('carousel',Boolean(card.querySelector('.carousel-slide')));
+    visibility('carousel',!window.CardBuilder?.isRemoved('carousel')&&Boolean(card.querySelector('.carousel-slide')));
     if(field('video_url')){
       const videos=window.CardVideos?.fromForm(form),url=window.WebLinks.normalize(value('video_url')),player=window.CardEmbeds.video(url,window.WebLinks.normalize(value('video_player')));
       visibility('video',videos?Boolean(videos.length):Boolean(player));
@@ -46,7 +46,7 @@
       if(section){const title=section.querySelector('[data-map-title]');title.textContent=value('map_title');title.hidden=!title.textContent;section.querySelector('[data-map-address]').textContent=address;embed(section.querySelector('[data-external-embed]'),window.CardEmbeds.map(location));}
     }
     const pdf=card.querySelector('[data-document-link]');
-    visibility('document',Boolean(pdf?.getAttribute('href'))&&(card.dataset.buttonLayout!=='tiles'||window.CardLayout?.get(card).order?.includes('document')));
+    visibility('document',!window.CardBuilder?.isRemoved('document')&&Boolean(pdf?.getAttribute('href'))&&(card.dataset.buttonLayout!=='tiles'||window.CardLayout?.get(card).order?.includes('document')));
     if(pdf&&field('pdf_label'))pdf.textContent=value('pdf_label')||'Скачать прайс-лист (PDF)';
     window.CardWidgets?.refresh(card);
   }

@@ -290,6 +290,9 @@
   saveDraft.addEventListener('click',()=>saveChoices.close());
   const topbar=node('nav',{class:'builder-topbar','aria-label':'Редактирование визитки'}),back=node('a',{href:templateMode?'/control/templates':'/app/cards','aria-label':templateMode?'К шаблонам':'На главную'},'← На главную'),save=button('Сохранить и закрыть',()=>saveChoices.showModal());
   topbar.append(back,save);editor.prepend(topbar);
+  const saveTools=node('div',{class:'editor-save-tools'});
+  saveTools.append(node('button',{type:'button','data-editor-undo':'',disabled:'','aria-label':'Отменить последнее действие',title:'Отменить (Ctrl+Z)'},'↶'),node('button',{type:'button','data-editor-redo':'',disabled:'','aria-label':'Повторить действие',title:'Повторить (Ctrl+Shift+Z)'},'↷'),node('span',{'data-save-status':'',role:'status','aria-live':'polite'},'Черновик сохранён'),node('button',{type:'button','data-save-draft':''},'Сохранить'));
+  topbar.append(saveTools);
   const toolbar=node('div',{class:'builder-toolbar'}),addField=button('+ Добавить блок',()=>choose(),'builder-add-row'),preview=button('Предпросмотр',()=>setView(editor.dataset.view==='preview'?'edit':'preview'));
   toolbar.append(preview);editor.append(toolbar);form.append(addField);
   function setView(view){editor.dataset.view=view;preview.textContent=view==='preview'?'Редактировать':'Предпросмотр';form.dispatchEvent(new CustomEvent('card:editor-view',{detail:{view}}));}
@@ -311,9 +314,8 @@
     }else if(key==='daisy'){daisy.items=[];lastStyled.daisy=null;daisySettings.close();}
     else if(key==='carousel'||key==='document'){
       removed.add(key);if(removedSource)removedSource.value=JSON.stringify([...removed]);
-      const card=editor.querySelector('.contact-card');
-      if(key==='carousel'){card?.querySelectorAll('.carousel-slide').forEach(el=>el.remove());media.get(key)?.querySelectorAll('figure').forEach(el=>el.remove());}
-      else{card?.querySelector('[data-document-link]')?.removeAttribute('href');for(let i=items.length-1;i>=0;i--)if(items[i].kind==='file'&&!items[i].value){window.CardLayout?.removeButton(form,i);items.splice(i,1);lastStyled.button=null;}}
+      // Keep media nodes until the draft is saved so removal can be undone.
+      if(key==='document'){for(let i=items.length-1;i>=0;i--)if(items[i].kind==='file'&&!items[i].value){window.CardLayout?.removeButton(form,i);items.splice(i,1);lastStyled.button=null;}}
     }else{
       const names=key==='video'?['video_url','video_title','video_player']:key==='map'?['map_title','map_address','map_latitude','map_longitude','map_point_address']:key==='bio'?['bio']:key==='primaryAction'?['action_kind','action_label','action_target']:key==='business'?['work_status',...Array.from({length:7},(_,day)=>[`work_${day}_open`,`work_${day}_close`]).flat()]:[];
       for(const name of names){const input=field(name);if(input)input.value='';}
@@ -337,6 +339,14 @@
     const d=dialog(label,form);d.dataset.blockTitleEditor=key;d.append(button('Добавить контакт или ссылку',()=>{d.close();choose(key==='socials'?'social':'all');},'button secondary'),button('Готово',()=>d.close(),'button'));blockEditors.set(key,d);
   }
   featureSettings.append(button('Удалить главную кнопку',()=>removeBlock('primaryAction'),'builder-remove'));
-  form.addEventListener('card:saved',()=>{removed.clear();if(removedSource)removedSource.value='[]';});
+  form.addEventListener('card:restore',()=>{
+    items=JSON.parse(source.value||'[]');const data=JSON.parse(daisySource?.value||'{}');daisy={label:data.label??'Контакты',items:data.items||[]};
+    removed=new Set(JSON.parse(removedSource?.value||'[]'));lastStyled.button=null;lastStyled.daisy=null;editing=-1;draw();
+  });
+  form.addEventListener('card:saved',()=>{
+    if(removed.has('carousel')){editor.querySelectorAll('.carousel-slide').forEach(el=>el.remove());media.get('carousel')?.querySelectorAll('figure').forEach(el=>el.remove());}
+    if(removed.has('document'))editor.querySelector('[data-document-link]')?.removeAttribute('href');
+    removed.clear();if(removedSource)removedSource.value='[]';
+  });
   window.CardBuilder={addAt(){choose();},getButton:index=>structuredClone(items[index]),updateButton(index,patch){if(!items[index])return;items[index]={...items[index],...patch};lastStyled.button=index;persist();},choose,openMedia,editBlock:key=>{const d=blockEditors.get(key);if(d){window.CardBlockTitles?.enhance(d);d.showModal();}},setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
 })();

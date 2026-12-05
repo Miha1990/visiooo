@@ -7,22 +7,39 @@ function setup(reply){
  const name={value:'Анна',type:'text',parentElement:group,setCustomValidity(v){this.validityMessage=v;},focus(){this.focused=true;}};
  const version={value:'1'},uploadVersion={value:'1'},events={},windowEvents={};let calls=0,submissions=0,notice=null;
  const form={action:'/edit',elements:{namedItem:key=>({name,draft_version:version})[key]},addEventListener:(key,fn)=>events[key]=fn,
-  querySelector:()=>notice,prepend:node=>notice=node,checkValidity:()=>true,inert:false};
+  querySelector:()=>notice,prepend:node=>notice=node,dispatchEvent:event=>{events[event.type]?.(event);},checkValidity:()=>true,inert:false};
  const button={disabled:false};
  const upload={hasAttribute:key=>key==='data-ajax-media'&&Boolean(upload.ajaxMedia),dispatchEvent:event=>{upload.lastEvent=event;},addEventListener:(key,fn)=>upload[key]=fn,requestSubmit(submitter){submissions++;upload.submit({submitter,preventDefault(){throw Error('Approved native submission must proceed');}});}};
- const editor={querySelectorAll:selector=>selector.startsWith('input')?[version,uploadVersion]:[upload]};form.closest=()=>editor;
+ const status={dataset:{}},saveButton={addEventListener:(key,fn)=>saveButton[key]=fn};
+ const editor={querySelector:selector=>selector==='[data-save-status]'?status:saveButton,querySelectorAll:selector=>selector.startsWith('input')?[version,uploadVersion]:[upload]};form.closest=()=>editor;
  class FormData{constructor(){this.entries=[['name',name.value],['draft_version',version.value]];}[Symbol.iterator](){return this.entries[Symbol.iterator]();}}
  const document={getElementById:()=>form,createElement:()=>({dataset:{},setAttribute(){},scrollIntoView(){}})};
  const window={addEventListener:(key,fn)=>windowEvents[key]=fn};
- vm.runInNewContext(source,{document,window,FormData,WeakSet,Event,queueMicrotask,location:{href:'/edit'},fetch:async()=>{calls++;return reply();}});
+ class CustomEvent extends Event{constructor(type,options){super(type);this.detail=options?.detail;}}
+ vm.runInNewContext(source,{document,window,FormData,WeakSet,Event,CustomEvent,queueMicrotask,location:{href:'/edit'},fetch:async()=>{calls++;return reply();}});
  const submit=()=>{let prevented=false;const promise=upload.submit({submitter:button,preventDefault(){prevented=true;}});return {promise,get prevented(){return prevented;}};};
- return {form,name,version,upload,uploadVersion,button,group,submit,events,windowEvents,get calls(){return calls;},get submissions(){return submissions;},get notice(){return notice;}};
+ return {form,name,version,upload,uploadVersion,button,group,submit,events,windowEvents,status,saveButton,get calls(){return calls;},get submissions(){return submissions;},get notice(){return notice;}};
 }
 
 test('a later submit cancellation keeps the unsaved-changes guard active',async()=>{
  const f=setup(()=>{});f.name.value='Несохранённое имя';
  const event={defaultPrevented:false};f.events.submit(event);event.defaultPrevented=true;await Promise.resolve();
  let blocked=false;f.windowEvents.beforeunload({preventDefault(){blocked=true;}});assert.equal(blocked,true);
+});
+test('save without leaving reports pending, saving and saved states',async()=>{
+ let resolve;const f=setup(()=>new Promise(r=>resolve=r));
+ assert.equal(f.status.dataset.state,'saved');assert.equal(f.saveButton.disabled,true);
+ f.name.value='Новое имя';f.events.input({target:f.name});await Promise.resolve();
+ assert.equal(f.status.dataset.state,'dirty');assert.equal(f.saveButton.disabled,false);
+ const saving=f.saveButton.click();assert.equal(f.status.dataset.state,'saving');assert.equal(f.saveButton.disabled,true);
+ resolve({ok:true,json:async()=>({version:2})});await saving;
+ assert.equal(f.status.dataset.state,'saved');assert.equal(f.version.value,2);assert.equal(f.submissions,0);
+});
+test('failed save keeps edits and allows retry without leaving',async()=>{
+ let fails=true;const f=setup(()=>{if(fails)throw Error('offline');return {ok:true,json:async()=>({version:2})};});
+ f.name.value='Правки';await f.saveButton.click();assert.equal(f.status.dataset.state,'error');assert.equal(f.name.value,'Правки');assert.equal(f.saveButton.disabled,false);
+ // The actual DOM notice can be removed after the successful retry.
+ f.notice.remove=()=>{};fails=false;await f.saveButton.click();assert.equal(f.status.dataset.state,'saved');
 });
 test('publication saves a newly activated builder layout even without other field edits',async()=>{
  const f=setup(()=>({ok:true,json:async()=>({version:2})}));f.form.dataset={pendingBuilder:'true'};f.upload.action='/publish';

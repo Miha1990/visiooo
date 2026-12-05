@@ -78,6 +78,7 @@
     grid.append(add);
   }
   let buttonCount=JSON.parse(input('button_items')?.value||'[]').length;
+  form.addEventListener('card:restore',()=>{buttonCount=JSON.parse(input('button_items')?.value||'[]').length;pendingContact=null;insertionAnchor=null;selection=null;});
   form.addEventListener('input',event=>{
     if(event.target.name!=='button_items')return;let items;try{items=JSON.parse(event.target.value);}catch{return;}
     const before=buttonCount,added=items.length>before,anchor=insertionAnchor||selection;buttonCount=items.length;
