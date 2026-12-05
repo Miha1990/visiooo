@@ -289,6 +289,7 @@ def live(request):
 
 
 @require_GET
+@never_cache
 def ready(request):
     try:
         with connection.cursor() as cursor:
@@ -301,4 +302,4 @@ def ready(request):
                 raise RuntimeError('Cache is not writable')
     except Exception:
         return JsonResponse({'status': 'unavailable'}, status=503)
-    return JsonResponse({'status': 'ok'})
+    return JsonResponse({'status': 'ok', 'revision': settings.APP_BUILD_REVISION})

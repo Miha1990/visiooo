@@ -23,6 +23,11 @@ mkdir -p backups
 backup="backups/database-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"
 "${dc[@]}" exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$backup"
 test -s "$backup"
+"${dc[@]}" exec -T db pg_restore --list < "$backup" > /dev/null
+"${dc[@]}" exec -T db pg_restore --file=/dev/null < "$backup"
+sha256sum "$backup" > "$backup.sha256"
+git rev-parse HEAD > "$backup.revision"
+echo "Резервная копия базы проверена: $backup"
 "${dc[@]}" run --rm --no-deps web python manage.py check --deploy --fail-level WARNING
 "${dc[@]}" run --rm --no-deps web python manage.py migrate --noinput
 "${dc[@]}" run --rm --no-deps web python manage.py init_push
@@ -30,6 +35,7 @@ test -s "$backup"
 "${dc[@]}" up -d --wait --wait-timeout 120 web notifications
 # Reload the bind-mounted configuration even if only the file contents changed.
 "${dc[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 120 gateway
+"${dc[@]}" exec -T web python - --base-url http://gateway:8080 --host visiooo.ru --revision "$(git rev-parse HEAD)" < ops/release_smoke.py
 "${dc[@]}" exec -T web python manage.py cleanup_unused_assets
 "${dc[@]}" exec -T web python manage.py cleanup_analytics_consents
 "${dc[@]}" exec -T web python manage.py cleanup_card_analytics

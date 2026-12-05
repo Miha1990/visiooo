@@ -102,6 +102,13 @@ class PublicCapacityTests(TestCase):
         self.assertEqual(response.status_code,503)
         self.assertNotIn(b'secret',response.content)
 
+    @override_settings(APP_BUILD_REVISION='release-test')
+    def test_readiness_identifies_running_release_and_cannot_be_cached(self):
+        response = self.visitor.get('/health/ready')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'status': 'ok', 'revision': 'release-test'})
+        self.assertIn('no-store', response['Cache-Control'])
+
 
 class CapacityConfigTests(SimpleTestCase):
     def test_load_fixtures_refuse_a_production_database(self):
