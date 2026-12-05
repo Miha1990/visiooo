@@ -7,7 +7,7 @@
  const csrf=()=>form.elements.namedItem('csrfmiddlewaretoken').value;
  let working=false,awaiting=false,checkUrl='',retryToken='',chosen=null,widget=null,timer=null,attempts=0,sdk;
  const notice=text=>{message.textContent=text;};
- const lock=()=>{submit.disabled=working||awaiting;check.disabled=working;if(plans)plans.disabled=awaiting||form.dataset.paymentRequired==='false';};
+ const lock=()=>{submit.disabled=working||awaiting;check.disabled=working;if(plans)plans.disabled=working||awaiting||form.dataset.paymentRequired==='false';};
  async function request(url,body){
   const response=await fetch(url,{method:'POST',body,headers:{Accept:'application/json','X-CSRFToken':csrf()}}),text=await response.text();
   let data;try{data=JSON.parse(text);}catch{data={error:text};}
@@ -16,7 +16,7 @@
  }
  function loadWidget(){
   if(window.YooMoneyCheckoutWidget)return Promise.resolve(window.YooMoneyCheckoutWidget);
-  if(!sdk)sdk=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://yookassa.ru/checkout-widget/v1/checkout-widget.js';script.onload=()=>window.YooMoneyCheckoutWidget?resolve(window.YooMoneyCheckoutWidget):reject(Error('Не удалось загрузить форму оплаты.'));script.onerror=()=>{script.remove();sdk=null;reject(Error('Не удалось загрузить форму оплаты. Проверьте соединение и повторите.'));};document.head.append(script);});
+  if(!sdk)sdk=new Promise((resolve,reject)=>{const script=document.createElement('script'),fail=text=>{script.remove();reject(Error(text));};script.src='https://yookassa.ru/checkout-widget/v1/checkout-widget.js';script.onload=()=>window.YooMoneyCheckoutWidget?resolve(window.YooMoneyCheckoutWidget):fail('Не удалось загрузить форму оплаты.');script.onerror=()=>fail('Не удалось загрузить форму оплаты. Проверьте соединение и повторите.');document.head.append(script);}).catch(error=>{sdk=null;throw error;});
   return sdk;
  }
  function destroy(){if(widget){widget.destroy();widget=null;}container.hidden=true;}
@@ -29,7 +29,9 @@
   const status=document.querySelector('.editor .status');if(status)status.textContent='Опубликовано';
   submit.textContent='Опубликовать изменения';
  }
- function schedule(){clearTimeout(timer);if(awaiting&&attempts<40)timer=setTimeout(()=>verify(),3000);}
+ const dialog=form.closest('dialog');
+ const visible=()=>!document.hidden&&(!dialog||dialog.open);
+ function schedule(){clearTimeout(timer);if(awaiting&&visible()){if(attempts<40)timer=setTimeout(()=>verify(),3000);else notice('Подтверждение оплаты ещё не получено. Нажмите «Проверить оплату». Повторная оплата не нужна.');}}
  async function paid(){
   awaiting=false;clearTimeout(timer);destroy();form.dataset.paymentRequired='false';
   if(plans){plans.hidden=true;plans.disabled=true;}check.hidden=true;submit.textContent='Опубликовать визитку';
@@ -38,7 +40,7 @@
  }
  async function verify(){
   if(working||!checkUrl)return;
-  const dialog=form.closest('dialog');if(dialog&&!dialog.open)return;
+  if(!visible())return;
   working=true;lock();attempts++;
   try{
    const result=await request(checkUrl,new FormData());
@@ -51,17 +53,22 @@
   finally{working=false;lock();}
  }
  check.addEventListener('click',()=>{attempts=0;return verify();});
- form.closest('dialog')?.addEventListener('close',()=>clearTimeout(timer));
+ const resume=()=>{clearTimeout(timer);if(awaiting&&visible()){attempts=0;void verify();}};
+ dialog?.addEventListener('close',()=>clearTimeout(timer));
+ if(dialog)new MutationObserver(resume).observe(dialog,{attributes:true,attributeFilter:['open']});
+ document.addEventListener('visibilitychange',resume);
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(working||awaiting)return;
   if(!form.checkValidity()){form.reportValidity();return;}
+  // Capture the selected tariff and consents before disabling the fieldset.
+  const checkoutBody=new FormData(form);chosen=form.querySelector('input[name="token"]:checked');
   working=true;lock();
   try{
    if(form.dataset.paymentRequired==='false'){await publish();return;}
    notice('Сохраняем визитку…');
    if(!await editorForm.saveForPublication()){notice('Исправьте поля визитки перед оплатой.');return;}
-   const Widget=await loadWidget();chosen=form.querySelector('input[name="token"]:checked');
-   const result=await request(form.dataset.checkoutUrl,new FormData(form));
+   const Widget=await loadWidget();
+   const result=await request(form.dataset.checkoutUrl,checkoutBody);
    checkUrl=result.check_url;retryToken=result.retry_token;attempts=0;
    if(result.status==='succeeded'){await paid();return;}
    if(result.status==='canceled'){if(chosen)chosen.value=retryToken;notice('Платёж отменён. Повторите оплату.');return;}
@@ -70,7 +77,7 @@
    widget=new Widget({confirmation_token:result.confirmation_token,error_callback:()=>{notice('Форма оплаты недоступна. Нажмите «Проверить оплату», прежде чем повторять платёж.');}});
    widget.on('success',()=>verify());widget.on('fail',()=>verify());
    await widget.render(container.id);notice('Завершите оплату в форме ниже.');schedule();
-  }catch(error){notice(error.message);}
+  }catch(error){notice(error.message);if(awaiting)schedule();}
   finally{working=false;lock();}
  });
 })();

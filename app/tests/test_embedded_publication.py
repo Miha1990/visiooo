@@ -78,3 +78,29 @@ class EmbeddedPublicationTests(TestCase):
         failed = self.checkout(token)
         self.assertEqual(failed.status_code, 502);self.assertNotIn('Location', failed)
         self.sub.refresh_from_db();self.assertFalse(self.sub.is_active)
+
+    def test_lost_checkout_response_can_resume_the_same_payment(self):
+        from billing.gateway import GatewayError
+        card, token = self.card_and_token()
+        keys = []
+
+        def provider(method, path, payload=None, key=None):
+            if method == 'POST':
+                keys.append(key)
+                if len(keys) == 1:
+                    # The provider may have accepted the order before a timeout.
+                    raise GatewayError('Ответ платёжного сервиса не получен')
+            return self.provider(method, path, payload, key)
+
+        self.api.side_effect = provider
+        failed = self.checkout(token)
+        self.assertEqual(failed.status_code, 502)
+        resumed = self.checkout(token)
+        self.assertEqual(resumed.status_code, 200, resumed.content)
+        self.assertEqual(resumed.json()['status'], 'pending')
+        self.assertEqual(len(keys), 2)
+        self.assertEqual(keys[0], keys[1])
+        self.assertEqual(Payment.objects.count(), 1)
+        self.assertEqual(LegalAcceptance.objects.count(), 2)
+        self.sub.refresh_from_db(); self.assertFalse(self.sub.is_active)
+        card.refresh_from_db(); self.assertEqual(card.status, 'draft')
