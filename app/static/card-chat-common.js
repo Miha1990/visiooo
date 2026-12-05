@@ -77,6 +77,11 @@
       label.textContent = dayLabel(new Date(label.dataset.chatDate+'T12:00:00'),now);
     });
   }
+  function receipt(message,data,mine){return message.role===mine?(message.seq<=data.readThrough?'read':'sent'):null;}
+  function sendStatus(form){
+    const status=node('p','vchat-send-status');status.hidden=true;status.setAttribute('role','status');status.setAttribute('aria-live','polite');form.insertAdjacentElement('afterend',status);
+    return state=>{status.dataset.state=state;status.textContent=({sending:'Отправляем…',sent:'Отправлено',pending:'Отправка не подтверждена. Повторите — сообщение не продублируется.'})[state]||'';status.hidden=!status.textContent;};
+  }
   function messages(target, data, {mine = 'VISITOR', welcome = '', welcomePending = false, onOlder} = {}) {
     const atBottom = target.scrollHeight - target.scrollTop - target.clientHeight < 60;
     const oldHeight = target.scrollHeight, oldTop = target.scrollTop;
@@ -108,6 +113,8 @@
       const date = new Date(message.at), label = date.toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'});
       const time = node('time','vchat-time',label); time.dateTime = message.at;
       time.title = date.toLocaleString('ru-RU') + (message.role === mine ? (message.seq <= data.readThrough ? ' · Прочитано' : ' · Отправлено') : '');
+      const delivery=receipt(message,data,mine);
+      if(delivery){const mark=node('span','vchat-receipt',delivery==='read'?'✓✓':'✓');mark.dataset.state=delivery;mark.setAttribute('aria-label',delivery==='read'?'Прочитано':'Отправлено');mark.title=delivery==='read'?'Прочитано':'Отправлено';time.append(mark);}
       bubble.append(text,time); groupFor(date).append(bubble);
     }
     target.replaceChildren(fragment);
@@ -120,5 +127,5 @@
     const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
     return [...b].map((v,i) => ([4,6,8,10].includes(i) ? '-' : '') + v.toString(16).padStart(2,'0')).join('');
   }
-  window.VisioooChat = {prefix, node, request, pollUrl, safeUrl, rich, messages, error, uuid, statusLabels, dayKey, dayLabel, refreshDates};
+  window.VisioooChat = {prefix, node, request, pollUrl, safeUrl, rich, messages, error, uuid, statusLabels, dayKey, dayLabel, refreshDates,receipt,sendStatus};
 })();

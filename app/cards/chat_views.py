@@ -134,7 +134,7 @@ def append(thread, role, text, key=None):
 
 def thread_data(thread, *, owner=False, before=None):
     if not thread:
-        return {'id':None,'status':'BOT','lastSeq':0,'messages':[],'hasOlder':False,'readThrough':0,'unreadCount':0}
+        return {'id':None,'status':'BOT','lastSeq':0,'messages':[],'hasOlder':False,'readThrough':0,'unreadCount':0,'needsReply':False}
     query = thread.messages.all()
     if before:
         query = query.filter(seq__lt=before)
@@ -143,8 +143,12 @@ def thread_data(thread, *, owner=False, before=None):
     messages = list(reversed(messages[:100]))
     unread = thread.messages.filter(role='VISITOR' if owner else 'OWNER',
                                    seq__gt=thread.owner_read if owner else thread.visitor_read).count()
+    last_role=next((m.role for m in reversed(messages) if m.role!='BOT'),None)
+    if thread.escalated and thread.status!='CLOSED' and (before or last_role is None):
+        last_role=thread.messages.exclude(role='BOT').order_by('-seq').values_list('role',flat=True).first()
     return {'id':str(thread.pk), 'name':thread.visitor_name or 'Посетитель', 'status':thread.status,
             'lastSeq':thread.last_seq,'readThrough':thread.visitor_read if owner else thread.owner_read,
+            'needsReply':thread.escalated and thread.status!='CLOSED' and (thread.status=='WAITING' or last_role=='VISITOR'),
             'unreadCount':unread, 'hasOlder':older,
             'messages':[{'id':str(m.pk),'seq':m.seq,'role':m.role,'text':m.text,'at':m.created_at.isoformat()} for m in messages]}
 
@@ -304,7 +308,8 @@ def conversations(request):
     attention = threads.exclude(status='CLOSED').filter(Q(status='WAITING') | Q(last_visitor__gt=F('owner_read')) | Q(last_visitor__gt=F('last_owner'))).count()
     unread_count=CardChatMessage.objects.filter(thread__workspace=workspace,thread__escalated=True,
         role='VISITOR',seq__gt=F('thread__owner_read')).exclude(thread__status='CLOSED').count()
-    counts={'waiting':threads.filter(status='WAITING').count(),'attentionCount':attention,'unreadCount':unread_count}
+    unanswered=threads.exclude(status='CLOSED').filter(Q(status='WAITING') | Q(last_visitor__gt=F('last_owner')))
+    counts={'waiting':threads.filter(status='WAITING').count(),'attentionCount':attention,'unreadCount':unread_count,'unansweredCount':unanswered.count()}
     if request.GET.get('summary') == '1':
         return JsonResponse(counts)
     status = request.GET.get('status')

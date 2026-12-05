@@ -167,6 +167,20 @@ class CardChatTests(TestCase):
         self.assertEqual(self.send().json()['status'],'BOT')
         self.assertEqual(self.send('Нужна помощь').json()['status'],'WAITING')
 
+    def test_reply_needed_is_independent_of_read_state_including_active_followups(self):
+        self.enable();waiting=self.send('Нужна помощь').json();url=self.base+'/chats/'+waiting['id']
+        self.assertTrue(waiting['needsReply']);summary=lambda:self.client.get('/app/chats/data?summary=1').json()
+        self.assertEqual(summary()['unansweredCount'],1)
+        self.post(url,{'operation':'read','seq':waiting['lastSeq']})
+        self.assertEqual(summary()['unreadCount'],0);self.assertEqual(summary()['unansweredCount'],1)
+        reply=self.post(url,{'operation':'reply','message':'Помогу','requestId':str(uuid.uuid4())}).json()
+        self.assertFalse(reply['needsReply']);self.assertEqual(summary()['unansweredCount'],0)
+        followup=self.send('Уточняю вопрос').json();self.assertEqual(followup['status'],'ACTIVE');self.assertTrue(followup['needsReply'])
+        self.assertEqual(summary()['waiting'],0);self.assertEqual(summary()['unansweredCount'],1)
+        self.assertTrue(self.client.get(url+'?before='+str(followup['lastSeq'])).json()['needsReply'])
+        closed=self.post(url,{'operation':'close','expectedLastSeq':followup['lastSeq']}).json()
+        self.assertFalse(closed['needsReply']);self.assertEqual(summary()['unansweredCount'],0)
+
     def test_attention_counts_unread_or_unanswered_conversations_once(self):
         self.enable()
         def count(expected):

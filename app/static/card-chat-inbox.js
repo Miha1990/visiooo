@@ -6,10 +6,11 @@
   const log = find('[data-owner-messages]'), error = find('[data-reply-error]'), list = find('[data-chat-threads]');
   const active = find('[data-active-thread]'), filter = find('[data-chat-filter]');
   const drafts = new Map(), pending = new Map();
+  const sendStatus=C.sendStatus(form);
   let listSignature='',listRefreshPending=false;
   let selected = '', state = null, page = 1, pages = 1, loadingList = false, loadingThread = false, olderLoading = false, busy = false, generation = 0, readSeq = 0, signature = '';
   const threadUrl = id => root.dataset.threadBase + encodeURIComponent(id);
-  function lock(value) { busy = value; text.readOnly = value || pending.has(selected); form.querySelector('button').disabled = value; find('[data-chat-close]').disabled = value || pending.has(selected); }
+  function lock(value,sending=false) { busy = value; text.readOnly = value || pending.has(selected); form.querySelector('button').disabled = value;form.querySelector('button').textContent=value&&sending?'Отправляем…':pending.has(selected)?'Повторить':'Отправить'; find('[data-chat-close]').disabled = value || pending.has(selected); }
   async function loadList() {
     if (document.hidden) return;
     if (loadingList) { listRefreshPending=true; return; }
@@ -19,7 +20,7 @@
       const data = await C.request(`${root.dataset.chatInbox}?page=${page}&status=${encodeURIComponent(filter.value)}`);
       if (requestedPage !== page || requestedFilter !== filter.value) return;
       C.error(find('[data-inbox-error]'),''); pages = data.pages; page = data.page;
-      find('[data-waiting-count]').textContent = data.unreadCount ? `Непрочитанных сообщений: ${data.unreadCount}` : '';
+      find('[data-waiting-count]').textContent = `Непрочитанных сообщений: ${data.unreadCount} · Нужен ответ: ${data.unansweredCount||0}`;
       find('[data-page-label]').textContent = `${page} / ${pages}`;
       find('[data-page-prev]').disabled = page <= 1; find('[data-page-next]').disabled = page >= pages;
       const nextSignature=JSON.stringify([requestedFilter,data]);
@@ -46,7 +47,7 @@
     if (!state) return;
     active.hidden = false; find('[data-inbox-placeholder]').hidden = true;
     find('[data-thread-name]').textContent = state.name;
-    find('[data-thread-status]').textContent = C.statusLabels[state.status];
+    find('[data-thread-status]').textContent = state.status==='CLOSED'?C.statusLabels.CLOSED:state.needsReply?'Нужен ваш ответ':C.statusLabels[state.status];
     C.messages(log,{...state,prepending},{mine:'OWNER',onOlder:older}); markRead();
   }
   function accept(data) {
@@ -61,7 +62,7 @@
   async function loadThread() {
     if (!selected || loadingThread || busy || document.hidden) return;
     loadingThread = true; const id = selected, epoch = generation;
-    try { const data = await C.request(C.pollUrl(threadUrl(id),state)); if (selected === id && generation === epoch && !busy) { if (!data.unchanged) accept(data); C.refreshDates(log); } }
+    try { const data = await C.request(C.pollUrl(threadUrl(id),state)); if (selected === id && generation === epoch && !busy) { if (!data.unchanged) accept(data); C.refreshDates(log);markRead();if(!pending.has(id))C.error(error,''); } }
     catch (e) { if (selected === id) C.error(error,e.message); }
     finally { loadingThread = false; }
   }
@@ -70,6 +71,7 @@
     if (selected) drafts.set(selected,text.value);
     selected = id; state = null; readSeq = 0; signature = ''; generation++;
     text.value = drafts.get(id) || ''; C.error(error,''); lock(false);
+    sendStatus(pending.has(id)?'pending':'');
     active.hidden = true; find('[data-inbox-placeholder]').hidden = false; find('[data-inbox-placeholder]').textContent = 'Загружаем переписку…';
     log.replaceChildren(); root.classList.add('is-thread-open');
     list.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.threadId === id)));
@@ -79,7 +81,7 @@
   async function markRead() {
     if (!state || document.hidden || !log.getClientRects().length || !root.classList.contains('is-thread-open') || log.scrollHeight-log.scrollTop-log.clientHeight > 60 || state.lastSeq <= readSeq) return;
     const id = selected, seq = state.lastSeq, previous = readSeq; readSeq = seq;
-    try { await C.request(threadUrl(id),{operation:'read',seq}); loadList(); }
+    try { const data=await C.request(threadUrl(id),{operation:'read',seq});if(selected===id&&state?.lastSeq===seq){state.unreadCount=data.unreadCount;}loadList(); }
     catch { if (selected === id) readSeq = previous; }
   }
   async function older() {
@@ -96,12 +98,13 @@
     event.preventDefault(); if (!state || busy || (!pending.has(selected) && !text.value.trim())) return;
     const id = selected;
     if (!pending.has(id)) pending.set(id,{operation:'reply',message:text.value.trim(),requestId:C.uuid()});
-    generation++; lock(true); C.error(error,'');
-    try { const data = await C.request(threadUrl(id),pending.get(id)); pending.delete(id); drafts.delete(id); text.value = ''; accept(data); log.scrollTop = log.scrollHeight; loadList(); }
-    catch (e) { if (e.status && e.status < 500 && e.status !== 429) pending.delete(id); C.error(error,e.message + (pending.has(id) ? ' Нажмите отправить для повтора.' : '')); }
+    generation++; lock(true,true); C.error(error,'');
+    sendStatus('sending');
+    try { const data = await C.request(threadUrl(id),pending.get(id)); pending.delete(id); drafts.delete(id); text.value = ''; accept(data); log.scrollTop = log.scrollHeight;sendStatus('sent'); loadList(); }
+    catch (e) { if (e.status && e.status < 500 && e.status !== 429) pending.delete(id);sendStatus(pending.has(id)?'pending':''); C.error(error,e.message); }
     finally { lock(false); form.querySelector('button').textContent = pending.has(id) ? 'Повторить' : 'Отправить'; }
   });
-  text.addEventListener('input',() => { if (selected) drafts.set(selected,text.value); });
+  text.addEventListener('input',() => { if (selected) drafts.set(selected,text.value);if(!pending.has(selected))sendStatus(''); });
   find('[data-chat-close]').addEventListener('click',async () => {
     if (!state || busy) return;
     const id = selected; generation++; lock(true);

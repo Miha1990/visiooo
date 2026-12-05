@@ -5,6 +5,7 @@ function chat(){
     append(...items){for(const item of items)if(item.tagName==='#fragment')this.children.push(...item.children);else this.children.push(item);}
     replaceChildren(...items){this.children=[];this.append(...items);}
     addEventListener(){}
+    setAttribute(key,value){this[key]=value;}
     get scrollHeight(){return this.children.reduce((sum,group)=>sum+group.children.length*40,0);}
   }
   const document={createElement:tag=>new Element(tag),createDocumentFragment:()=>new Element('#fragment'),createTextNode:text=>({textContent:text})};
@@ -40,4 +41,16 @@ test('older page has a load button without repeating the synthetic greeting',()=
   const C=chat();C.messages(C.target,{hasOlder:true,messages:[{seq:100,role:'OWNER',text:'История',at:new Date().toISOString()}]}, {welcome:'Приветствие',onOlder(){},mine:'OWNER'});
   assert.equal(C.target.children[0].tagName,'button');
   const group=C.target.children[1];assert.equal(group.children.length,2);assert.ok(group.children[1].className.includes('is-mine'));
+});
+test('only outgoing messages show receipts and the peer read position controls the double check',()=>{
+ const C=chat(),mine={seq:2,role:'OWNER',text:'Ответ',at:new Date().toISOString()};
+ assert.equal(C.receipt(mine,{readThrough:1},'OWNER'),'sent');assert.equal(C.receipt(mine,{readThrough:2},'OWNER'),'read');assert.equal(C.receipt(mine,{readThrough:20},'VISITOR'),null);
+ C.messages(C.target,{messages:[mine],readThrough:2},{mine:'OWNER'});
+ const mark=C.target.children[0].children[1].children[1].children[0];assert.equal(mark.dataset.state,'read');assert.equal(mark['aria-label'],'Прочитано');
+});
+test('composer distinguishes sending, unconfirmed retry and confirmed send states',()=>{
+ const C=chat();let status;const update=C.sendStatus({insertAdjacentElement(position,node){assert.equal(position,'afterend');status=node;}});
+ assert.equal(status.hidden,true);update('sending');assert.equal(status.dataset.state,'sending');assert.equal(status.hidden,false);
+ update('pending');assert.match(status.textContent,/не подтверждена/);assert.match(status.textContent,/не продублируется/);
+ update('sent');assert.equal(status.textContent,'Отправлено');update('');assert.equal(status.hidden,true);
 });
