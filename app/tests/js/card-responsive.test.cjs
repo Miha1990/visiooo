@@ -1,5 +1,12 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const responsive=require('../../static/card-responsive.js');
+test('contact add control fills an existing empty cell without adding a row',()=>{
+ const positions=[{column:0,row:0,width:1,height:1},{column:1,row:0,width:2,height:1},{column:0,row:1,width:4,height:1}];
+ assert.deepEqual(responsive.emptyCell(positions,4),{column:3,row:0});
+ assert.equal(responsive.emptyCell([{column:0,row:0,width:3,height:2}],3),null);
+ assert.equal(responsive.emptyCell([],4),null);
+ assert.deepEqual(responsive.emptyCell([{column:0,row:0,width:2,height:2}],3),{column:2,row:0});
+});
 test('three columns keep their count and grow proportionally at different screen widths',()=>{
  const settings={mode:'grid',columns:3,gap:8};
  const widths=[320,390,480,768].map(width=>responsive.cellWidth(width,settings));

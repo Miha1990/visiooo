@@ -21,3 +21,16 @@ test('resizing to desktop clears mobile geometry and handles missing viewport AP
  const ui=setup({typing:true,visualHeight:440});ui.window.innerWidth=1280;ui.events['window-resize']();ui.events['window-resize']();assert.equal(ui.frames.length,1);ui.frames.pop()();assert.deepEqual(ui.values,{});assert(!ui.classes.has('keyboard-open'));
  const fallback=setup({api:false});assert.equal(fallback.values['--mobile-viewport-height'],'844px');assert(!fallback.classes.has('keyboard-open'));
 });
+test('keyboard scrolls a focused dialog field above a sticky footer',()=>{
+ const ui=setup({visualHeight:440,typing:true});
+ const dialog={scrollTop:0,getBoundingClientRect:()=>({top:12,bottom:428}),querySelector:selector=>selector.includes('footer')?{getBoundingClientRect:()=>({top:360})}:{getBoundingClientRect:()=>({bottom:80})}};
+ ui.document.activeElement.closest=()=>dialog;ui.document.activeElement.getBoundingClientRect=()=>({top:350,bottom:398,height:48});
+ ui.events['visual-resize']();ui.frames.pop()();assert.equal(dialog.scrollTop,50);
+});
+test('panned viewport reveals a field hidden behind a sticky header',()=>{
+ const ui=setup({visualHeight:400,top:60,typing:true});
+ const dialog={scrollTop:100,getBoundingClientRect:()=>({top:72,bottom:448}),querySelector:selector=>selector.includes('footer')?null:{getBoundingClientRect:()=>({bottom:140})}};
+ ui.document.activeElement.closest=()=>dialog;ui.document.activeElement.getBoundingClientRect=()=>({top:120,bottom:168,height:48});
+ ui.events.focusin();ui.frames.pop()();assert.equal(dialog.scrollTop,68);
+ ui.viewport.scale=2;ui.events['visual-resize']();ui.frames.pop()();assert.equal(dialog.scrollTop,68);
+});

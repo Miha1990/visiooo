@@ -85,3 +85,8 @@
 .inline-builder .contact-card .contact-insert-placeholder:before{content:'';display:block;width:10px;height:10px;border-radius:50%;background:var(--accent,#2457db);opacity:.5}
 
 .inline-builder>.builder-toolbar{gap:8px}.inline-builder>.builder-toolbar>button{flex:1;max-width:246px}
+/* A full touch target stays inside the tile, including circles and edge tiles. */
+.inline-builder .contact-card.size-editing .builder-contact-button[data-layout-button]>.size-handle[data-resize=se]{width:44px!important;height:44px!important;right:0!important;bottom:0!important}
+.inline-builder .contact-card.size-editing .builder-contact-button[data-layout-button]>.size-handle[data-resize=se]:after{right:5px!important;bottom:5px!important}
+.inline-builder[data-edit-mode=simple] .contact-card.size-editing .builder-contact-button[data-layout-button]>.size-handle[data-resize=se]{visibility:visible!important;pointer-events:auto!important;opacity:1!important}
+.inline-builder .contact-card .builder-contact-buttons[data-cell-grid=true]>.inline-add-contact{grid-column:var(--add-cell-column)!important;grid-row:var(--add-cell-row)!important}

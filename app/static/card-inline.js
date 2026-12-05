@@ -76,6 +76,7 @@
     if(independent){add.style.setProperty('--add-width',(last.offsetWidth||last.getBoundingClientRect().width)+'px');add.style.setProperty('--add-height',(last.offsetHeight||last.getBoundingClientRect().height)+'px');}
     add.addEventListener('click',()=>{let count=0;try{count=JSON.parse(value('button_items')||'[]').length;}catch{}const widths=[25,33,50,66,75,100],width=widths.reduce((a,b)=>Math.abs(a-span/columns*100)<=Math.abs(b-span/columns*100)?a:b);pendingContact={count,config:grid.dataset.cellGrid==='true'?{cells:{width:1,height:1},shape:last.dataset.sizeShape||'auto'}:independent?{widthMode:'fixed',widthPx:Math.round(last.offsetWidth||last.getBoundingClientRect().width),height:Math.round(last.offsetHeight||last.getBoundingClientRect().height),shape:last.dataset.sizeShape||'auto'}:tiled?{span:1,rowSpan:1,shape:'icon'}:{width,shape:last.dataset.sizeShape||'square'}};api.choose();});
     grid.append(add);
+    window.CardResponsive.refreshCells(grid,layout.get(card));
   }
   let buttonCount=JSON.parse(input('button_items')?.value||'[]').length;
   form.addEventListener('card:restore',()=>{buttonCount=JSON.parse(input('button_items')?.value||'[]').length;pendingContact=null;insertionAnchor=null;selection=null;});

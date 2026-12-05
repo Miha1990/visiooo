@@ -1,6 +1,9 @@
 /* Mobile covers reach the card edges in both the editor and public view. */
 @media(max-width:600px){
  :is(.public-page main,.inline-card-host) .contact-card,.contact-card.example-full-card{border:0!important;border-radius:0!important;box-shadow:none!important}
+}
+/* A narrow phone preview on desktop has the same cover as a narrow screen. */
+@container business-card (max-width:600px){
  :is(.public-page,.inline-card-host,.example-full-card) .contact-card:not([data-canvas-enabled=true]) .contact-body:has(>[data-layout-block=cover]:not([hidden]),>[data-design-block=cover]:not([hidden])){padding:0 16px 22px!important;margin:0!important;border-radius:0!important}
  :is(.public-page,.inline-card-host,.example-full-card) .contact-card:not([data-canvas-enabled=true]) .contact-body>:is([data-layout-block=cover],[data-design-block=cover]):not([hidden]){order:-1!important;grid-column:1/-1!important;grid-row:1!important;align-self:stretch!important;justify-self:stretch!important;margin:0 -16px!important;padding:0!important;width:calc(100% + 32px)!important;max-width:none!important;flex-basis:calc(100% + 32px)!important;border:0!important;border-radius:0!important;translate:none!important}
  :is(.public-page,.inline-card-host,.example-full-card) .contact-card .contact-cover{border-radius:0!important;margin-top:0!important;overflow:hidden}
