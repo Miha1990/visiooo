@@ -19,7 +19,7 @@ from cards.card_features import ZONES, DAYS
 from cards.chat_views import api, payload
 from cards.services import workspace_for, public_card, own_card, Conflict
 from .models import Workspace, BookingSlot, BookingSettings, Appointment
-from .booking import settings_for, create_slots, reserve, cancel, cancel_deliveries
+from .booking import settings_for, create_slots, reserve, cancel, cancel_deliveries, reschedule
 
 
 @login_required
@@ -31,8 +31,22 @@ def index(request):
         try:
             operation=request.POST.get('operation')
             if operation=='slots':
-                created,skipped=create_slots(workspace,request.POST)
+                created,skipped=create_slots(workspace,request.POST,remember=request.POST.get('remember_pattern')=='on')
                 messages.success(request,f'Добавлено окошек: {created}. Пропущено пересечений: {skipped}.')
+            elif operation=='repeat':
+                with transaction.atomic():
+                    Workspace.objects.select_for_update().get(pk=workspace.pk)
+                    pattern=settings_for(workspace).weekly_pattern
+                    if not pattern: raise ValidationError('Сначала добавьте окошки с галочкой «Запомнить недельное расписание».')
+                    first=timezone.localtime(timezone.now(),ZoneInfo(config.timezone)).date()
+                    created,skipped=create_slots(workspace,{**pattern,'date_from':first.isoformat(),'date_to':(first+timedelta(days=27)).isoformat()})
+                messages.success(request,f'Расписание на 4 недели: добавлено {created}, существующих окошек пропущено {skipped}.')
+            elif operation=='reschedule':
+                appointment_id,version=request.POST.get('appointment','').rsplit(':',1)
+                item=get_object_or_404(Appointment,workspace=workspace,pk=appointment_id)
+                moved=reschedule(item,request.POST.get('slot'),version)
+                messages.success(request,'Запись перенесена. Прежнее окошко снова свободно. Согласуйте новое время с клиентом.')
+                return redirect(reverse('bookings')+'?date='+timezone.localtime(moved.slot.start,ZoneInfo(config.timezone)).date().isoformat())
             elif operation=='settings':
                 zone=request.POST.get('timezone')
                 if zone not in dict(ZONES): raise ValidationError('Выберите часовой пояс.')
@@ -69,16 +83,32 @@ def index(request):
     zone=ZoneInfo(config.timezone); today=timezone.localtime(timezone.now(),zone).date()
     try: selected=datetime.strptime(request.GET.get('date',''),'%Y-%m-%d').date()
     except ValueError: selected=today
+    if abs((selected-today).days)>3660: selected=today
     start=datetime.combine(selected,datetime.min.time(),zone); end=start+timedelta(days=1)
     slots=list(BookingSlot.objects.filter(workspace=workspace,start__gte=start,start__lt=end).prefetch_related('appointments'))
     for slot in slots:
         slot.active_booking=next((item for item in slot.appointments.all() if item.status=='confirmed'),None)
         slot.past=slot.end<=timezone.now()
+        slot.future=slot.start>timezone.now()
         slot.request_id=uuid.uuid4()
-    upcoming=Appointment.objects.filter(workspace=workspace,status='confirmed',slot__end__gt=timezone.now()).select_related('slot').order_by('slot__start')[:20]
+    now=timezone.now()
+    upcoming=list(Appointment.objects.filter(workspace=workspace,status='confirmed',slot__end__gt=now).select_related('slot').order_by('slot__start')[:500])
+    transfer_slots=BookingSlot.objects.filter(workspace=workspace,closed=False,start__gt=now).exclude(appointments__status='confirmed')[:500]
+    monday=selected-timedelta(days=selected.weekday());week_start=datetime.combine(monday,datetime.min.time(),zone)
+    week=[{'date':monday+timedelta(days=i),'label':DAYS[i],'free':0,'booked':0,'closed':0,'total':0} for i in range(7)]
+    from django.db.models import Exists, OuterRef
+    confirmed=Appointment.objects.filter(slot_id=OuterRef('pk'),status='confirmed')
+    for when,closed,booked in BookingSlot.objects.filter(workspace=workspace,start__gte=week_start,start__lt=week_start+timedelta(days=7)).annotate(booked=Exists(confirmed)).values_list('start','closed','booked'):
+        day=week[(timezone.localtime(when,zone).date()-monday).days];day['total']+=1
+        if booked: day['booked']+=1
+        elif closed: day['closed']+=1
+        elif when>now: day['free']+=1
     canceled=Appointment.objects.filter(workspace=workspace,slot__start__gte=start,slot__start__lt=end).exclude(status='confirmed').select_related('slot').order_by('slot__start')
-    return render(request,'bookings/index.html',{'config':config,'zone':config.timezone,'zones':ZONES,'days':enumerate(DAYS),
-        'slots':slots,'upcoming':upcoming,'history':canceled,'selected':selected,'today':today,
+    return render(request,'bookings/index.html',{'config':config,'zone':config.timezone,'zones':ZONES,'days':list(enumerate(DAYS)),
+        'slots':slots,'upcoming':upcoming[:20],'history':canceled,'selected':selected,'today':today,
+        'transfer_appointments':[item for item in upcoming if item.slot.start>now],'transfer_slots':transfer_slots,
+        'week':week,'week_previous':selected-timedelta(days=7),'week_next':selected+timedelta(days=7),
+        'pattern':config.weekly_pattern or {'time_from':'09:00','time_to':'18:00','duration':60,'pause':0,'weekdays':list(range(7)),'label':'Приём'},
         'previous':selected-timedelta(days=1),'next':selected+timedelta(days=1),
         'reminders':[(15,'За 15 минут'),(30,'За 30 минут'),(60,'За час'),(120,'За 2 часа'),(1440,'За сутки')],
         'notices':[(0,'В любое время до начала'),(30,'За 30 минут'),(60,'За час'),(120,'За 2 часа'),(1440,'За сутки')]})
@@ -165,7 +195,7 @@ def calendar(request,token):
     def escape(value): return value.replace('\\','\\\\').replace('\r','').replace('\n','\\n').replace(';','\\;').replace(',','\\,')
     def stamp(value): return value.astimezone(ZoneInfo('UTC')).strftime('%Y%m%dT%H%M%SZ')
     lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Visiooo//Bookings//RU','BEGIN:VEVENT','UID:'+str(item.pk)+'@visiooo',
-        'DTSTAMP:'+stamp(timezone.now()),'DTSTART:'+stamp(item.slot.start),'DTEND:'+stamp(item.slot.end),
+        'DTSTAMP:'+stamp(timezone.now()),'SEQUENCE:'+str(item.schedule_version-1),'DTSTART:'+stamp(item.slot.start),'DTEND:'+stamp(item.slot.end),
         'SUMMARY:'+escape(item.slot.label),'LOCATION:'+escape(config.location),
         'STATUS:'+('CANCELLED' if item.status=='canceled' else 'CONFIRMED'),
         'BEGIN:VALARM','TRIGGER:-PT30M','ACTION:DISPLAY','DESCRIPTION:Скоро приём','END:VALARM','END:VEVENT','END:VCALENDAR','']

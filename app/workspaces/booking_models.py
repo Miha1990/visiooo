@@ -16,6 +16,7 @@ class BookingSettings(models.Model):
     reminder_minutes = models.PositiveIntegerField(default=60)
     notice_minutes = models.PositiveIntegerField(default=60)
     location = models.CharField(max_length=300, blank=True)
+    weekly_pattern = models.JSONField(default=dict, blank=True)
 
     @property
     def timezone_label(self):
@@ -51,6 +52,7 @@ class Appointment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     canceled_at = models.DateTimeField(null=True, blank=True)
     reminder_queued_at = models.DateTimeField(null=True, blank=True)
+    schedule_version = models.PositiveIntegerField(default=1)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['slot'], condition=Q(status='confirmed'), name='booking_one_confirmed_slot'),

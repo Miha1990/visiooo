@@ -14,7 +14,7 @@ from cards.forms import CardForm
 from cards.models import Card, CardRevision
 from cards.services import create_card, publish_card, save_card, Conflict
 from workspaces.models import Workspace, Membership, BookingSlot, BookingSettings, Appointment, PushDevice, PushDelivery
-from workspaces.booking import reserve, cancel, create_slots, available_slots, queue_reminders
+from workspaces.booking import reserve, cancel, create_slots, available_slots, queue_reminders, reschedule
 from tests.test_push_notifications import browser_subscription
 from workspaces.push import clean_subscription, send_pending
 
@@ -287,3 +287,113 @@ class BookingTests(TestCase):
             self.assertEqual(self.post(self.body(slot=str(uuid.uuid4()))).status_code,409)
         self.assertEqual(self.post(self.body()).status_code,429)
         self.assertFalse(Appointment.objects.exists())
+
+    def test_week_overview_counts_booked_free_closed_in_account_timezone(self):
+        self.config.timezone='Asia/Vladivostok';self.config.save()
+        zone=ZoneInfo(self.config.timezone);day=timezone.localtime(timezone.now(),zone).date()+timedelta(days=14)
+        start=datetime.combine(day,datetime.min.time(),zone)+timedelta(hours=10)
+        free=BookingSlot.objects.create(workspace=self.workspace,start=start,end=start+timedelta(hours=1))
+        busy=BookingSlot.objects.create(workspace=self.workspace,start=start+timedelta(hours=2),end=start+timedelta(hours=3))
+        BookingSlot.objects.create(workspace=self.workspace,start=start+timedelta(hours=4),end=start+timedelta(hours=5),closed=True)
+        reserve(self.workspace,busy.pk,'Клиент','+79991234567','',uuid.uuid4(),public=False)
+        response=self.client.get('/app/bookings?date='+day.isoformat());self.assertEqual(response.status_code,200)
+        summary=next(item for item in response.context['week'] if item['date']==day)
+        self.assertEqual((summary['free'],summary['booked'],summary['closed'],summary['total']),(1,1,1,3))
+        self.assertEqual(len(response.context['week']),7);self.assertContains(response,'Обзор недели')
+
+    def test_weekly_pattern_can_be_reused_without_reopening_or_overwriting_slots(self):
+        day=timezone.localtime(timezone.now(),ZoneInfo(self.config.timezone)).date()+timedelta(days=2)
+        body={'operation':'slots','date_from':day.isoformat(),'date_to':day.isoformat(),'time_from':'10:00','time_to':'12:00','duration':'60','pause':'0','weekdays':[str(day.weekday())],'label':'По расписанию','remember_pattern':'on'}
+        self.assertEqual(self.client.post('/app/bookings',body).status_code,302)
+        self.config.refresh_from_db();self.assertEqual(self.config.weekly_pattern['weekdays'],[day.weekday()])
+        self.assertEqual(self.config.weekly_pattern['duration'],60)
+        closed=BookingSlot.objects.filter(label='По расписанию').first();closed.closed=True;closed.save()
+        item=reserve(self.workspace,BookingSlot.objects.filter(label='По расписанию',closed=False).get().pk,'Анна','+79991234567','',uuid.uuid4(),public=False)
+        self.client.post('/app/bookings',{'operation':'repeat'});self.assertEqual(BookingSlot.objects.filter(label='По расписанию').count(),8)
+        self.client.post('/app/bookings',{'operation':'repeat'});self.assertEqual(BookingSlot.objects.filter(label='По расписанию').count(),8)
+        closed.refresh_from_db();item.refresh_from_db();self.assertTrue(closed.closed);self.assertEqual(item.status,'confirmed')
+        self.assertContains(self.client.get('/app/bookings'),'Заполнить ближайшие 4 недели')
+
+    def test_invalid_pattern_rolls_back_slots_and_saved_template(self):
+        day=timezone.localdate()+timedelta(days=2)
+        data={'date_from':day.isoformat(),'time_from':'09:00','time_to':'12:00','duration':60,'weekdays':[7]}
+        with self.assertRaises(ValidationError):create_slots(self.workspace,data,remember=True)
+        self.config.refresh_from_db();self.assertEqual(self.config.weekly_pattern,{})
+        self.assertEqual(BookingSlot.objects.count(),1)
+
+    def test_reschedule_releases_old_slot_and_preserves_receipt_with_new_calendar(self):
+        item=self.reserve();token=item.token;old_slot=item.slot_id
+        target=BookingSlot.objects.create(workspace=self.workspace,start=self.slot.start+timedelta(days=1),end=self.slot.end+timedelta(days=1))
+        result=self.client.post('/app/bookings',{'operation':'reschedule','appointment':f'{item.pk}:1','slot':str(target.pk)})
+        self.assertEqual(result.status_code,302);item.refresh_from_db()
+        self.assertEqual(item.slot_id,target.pk);self.assertEqual(item.token,token);self.assertEqual(item.schedule_version,2)
+        self.assertTrue(available_slots(self.workspace,self.config).filter(pk=old_slot).exists())
+        self.assertFalse(available_slots(self.workspace,self.config).filter(pk=target.pk).exists())
+        self.assertContains(self.visitor.get('/booking/'+token),target.start.astimezone(ZoneInfo(self.config.timezone)).strftime('%H:%M'))
+        calendar=self.visitor.get('/booking/'+token+'/calendar.ics').content.decode()
+        self.assertIn('SEQUENCE:1',calendar);self.assertIn(target.start.astimezone(ZoneInfo('UTC')).strftime('%Y%m%dT%H%M%SZ'),calendar)
+        reschedule(item,target.pk,1);self.assertEqual(PushDelivery.objects.filter(event_key__startswith='reschedule:').count(),1)
+
+    def test_reschedule_invalid_occupied_closed_foreign_and_stale_targets_preserve_booking(self):
+        item=self.reserve();other=Workspace.objects.create(owner=User.objects.create_user('foreign-slot@example.test','password'))
+        targets=[]
+        for index in range(3):
+            targets.append(BookingSlot.objects.create(workspace=other if index==2 else self.workspace,start=self.slot.start+timedelta(hours=(index+1)*2),end=self.slot.end+timedelta(hours=(index+1)*2),closed=index==1))
+        reserve(self.workspace,targets[0].pk,'Другой','+79990001122','',uuid.uuid4(),public=False)
+        for target in targets:
+            with self.assertRaises(Conflict):reschedule(item,target.pk,1)
+        with self.assertRaises(ValidationError):reschedule(item,'invalid',1)
+        free=BookingSlot.objects.create(workspace=self.workspace,start=self.slot.start+timedelta(days=2),end=self.slot.end+timedelta(days=2))
+        with self.assertRaises(Conflict):reschedule(item,free.pk,0)
+        item.refresh_from_db();self.assertEqual(item.slot_id,self.slot.pk);self.assertEqual(item.schedule_version,1)
+        self.assertEqual(PushDelivery.objects.get(event_key='booking:'+str(item.pk)).status,'pending')
+
+    def test_reschedule_resets_reminders_even_when_moved_back_to_original_time(self):
+        self.slot.start=timezone.now()+timedelta(minutes=30);self.slot.end=self.slot.start+timedelta(hours=1);self.slot.save()
+        item=self.reserve();self.assertEqual(queue_reminders(),1)
+        target=BookingSlot.objects.create(workspace=self.workspace,start=timezone.now()+timedelta(hours=3),end=timezone.now()+timedelta(hours=4))
+        item=reschedule(item,target.pk,1);self.assertIsNone(item.reminder_queued_at);self.assertEqual(queue_reminders(),0)
+        self.assertEqual(PushDelivery.objects.get(event_key='reminder:'+str(item.pk)).status,'canceled')
+        with patch('workspaces.booking.timezone.now',return_value=target.start-timedelta(minutes=30)):
+            self.assertEqual(queue_reminders(),1)
+        item=reschedule(item,self.slot.pk,2);self.assertEqual(queue_reminders(),1);self.assertEqual(queue_reminders(),0)
+        self.assertEqual(PushDelivery.objects.get(event_key=f'reminder:{item.pk}:2').status,'canceled')
+        self.assertEqual(PushDelivery.objects.get(event_key=f'reminder:{item.pk}:3').status,'pending')
+        payload=PushDelivery.objects.get(event_key=f'reschedule:{item.pk}:3').payload
+        self.assertNotIn(item.phone,json.dumps(payload));self.assertNotIn(item.name,json.dumps(payload,ensure_ascii=False))
+        cancel(item);self.assertFalse(PushDelivery.objects.filter(status='pending').exists())
+
+    def test_reschedule_is_account_scoped_and_atomic_with_notifications(self):
+        item=self.reserve();target=BookingSlot.objects.create(workspace=self.workspace,start=self.slot.start+timedelta(days=1),end=self.slot.end+timedelta(days=1))
+        other=User.objects.create_user('move-other@example.test','password');other_workspace=Workspace.objects.create(owner=other);Membership.objects.create(user=other,workspace=other_workspace)
+        client=Client();client.force_login(other)
+        self.assertEqual(client.post('/app/bookings',{'operation':'reschedule','appointment':f'{item.pk}:1','slot':str(target.pk)}).status_code,404)
+        with patch('workspaces.booking.enqueue',side_effect=RuntimeError('outbox unavailable')):
+            with self.assertRaises(RuntimeError):reschedule(item,target.pk,1)
+        item.refresh_from_db();self.assertEqual(item.slot_id,self.slot.pk);self.assertEqual(item.schedule_version,1)
+        self.assertEqual(PushDelivery.objects.get(event_key='booking:'+str(item.pk)).status,'pending')
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+@skipUnlessDBFeature('has_select_for_update')
+class BookingMoveConcurrencyTests(TransactionTestCase):
+    def test_two_clients_cannot_be_moved_to_the_same_slot(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+        owner=User.objects.create_user('move-race@example.test','password');workspace=Workspace.objects.create(owner=owner)
+        BookingSettings.objects.create(workspace=workspace)
+        start=timezone.now()+timedelta(days=2)
+        slots=[BookingSlot.objects.create(workspace=workspace,start=start+timedelta(hours=i*2),end=start+timedelta(hours=i*2+1)) for i in range(3)]
+        items=[reserve(workspace,slot.pk,'Клиент','+79991234567','',uuid.uuid4(),public=False) for slot in slots[:2]]
+        barrier=Barrier(2)
+        def move(item):
+            try:
+                barrier.wait(timeout=10)
+                try:reschedule(item,slots[2].pk,1);return 'moved'
+                except Conflict:return 'busy'
+            finally:connections['default'].close()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures=[pool.submit(move,item) for item in items];results=[future.result(timeout=15) for future in futures]
+        self.assertCountEqual(results,['moved','busy'])
+        self.assertEqual(Appointment.objects.filter(slot=slots[2],status='confirmed').count(),1)
+        self.assertEqual(Appointment.objects.filter(status='confirmed').count(),2)

@@ -5,7 +5,7 @@ import uuid
 from zoneinfo import ZoneInfo
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import DateTimeField, DurationField, ExpressionWrapper, F, Value, IntegerField, Exists, OuterRef
+from django.db.models import DateTimeField, DurationField, ExpressionWrapper, F, Value, IntegerField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 from django.utils import timezone
 from cards.services import Conflict
@@ -35,8 +35,47 @@ def contact(name, phone, comment=''):
 
 
 def cancel_deliveries(appointment):
-    PushDelivery.objects.filter(workspace=appointment.workspace, event_key__in=[
-        'booking:'+str(appointment.pk), 'reminder:'+str(appointment.pk)], status__in=['pending','sending']).update(status='canceled', finished_at=timezone.now(), lease_until=None)
+    key=str(appointment.pk)
+    PushDelivery.objects.filter(Q(event_key='booking:'+key)|Q(event_key='reminder:'+key)|Q(event_key__startswith='reminder:'+key+':')|Q(event_key__startswith='reschedule:'+key+':'),
+        workspace=appointment.workspace,status__in=['pending','sending']).update(status='canceled', finished_at=timezone.now(), lease_until=None)
+
+
+@transaction.atomic
+def reschedule(appointment, slot_id, expected_version):
+    workspace=Workspace.objects.select_for_update().get(pk=appointment.workspace_id)
+    item=Appointment.objects.select_for_update().select_related('slot').get(pk=appointment.pk,workspace=workspace)
+    try:
+        slot_id=uuid.UUID(str(slot_id)); expected_version=int(expected_version)
+    except (ValueError,TypeError,AttributeError):
+        raise ValidationError('Выберите запись и новое свободное время.')
+    if item.status!='confirmed' or item.slot.start<=timezone.now():
+        raise Conflict('Перенести можно только будущую действующую запись.')
+    if item.slot_id==slot_id: return item
+    if item.schedule_version!=expected_version:
+        raise Conflict('Запись уже изменена. Обновите расписание и выберите время заново.')
+    target=BookingSlot.objects.filter(workspace=workspace,pk=slot_id,closed=False,start__gt=timezone.now()).exclude(appointments__status='confirmed').first()
+    if target is None:
+        raise Conflict('Это время уже занято или недоступно. Выберите другое окошко.')
+    cancel_deliveries(item)
+    item.slot=target;item.schedule_version+=1;item.reminder_queued_at=None
+    item.save(update_fields=['slot','schedule_version','reminder_queued_at'])
+    config=settings_for(workspace);local=timezone.localtime(target.start,ZoneInfo(config.timezone))
+    enqueue(workspace,'booking',f'reschedule:{item.pk}:{item.schedule_version}','Запись перенесена',
+        'Новое время: '+local.strftime('%d.%m в %H:%M')+'.','/app/bookings?date='+local.date().isoformat(),expires_at=target.start)
+    return item
+
+
+def slot_pattern(data):
+    try:
+        opening=datetime.strptime(data['time_from'],'%H:%M').time();closing=datetime.strptime(data['time_to'],'%H:%M').time()
+        duration,pause=int(data['duration']),int(data.get('pause') or 0)
+        weekdays={int(day) for day in (data.getlist('weekdays') if hasattr(data,'getlist') else data.get('weekdays',range(7)))}
+        label=(data.get('label') or 'Приём').strip()
+    except (KeyError,ValueError,TypeError,AttributeError):
+        raise ValidationError('Проверьте время, дни недели и длительность.')
+    if closing<=opening or not 5<=duration<=720 or not 0<=pause<=180 or not weekdays or not weekdays<=set(range(7)) or len(label)>100:
+        raise ValidationError('Выберите дни недели и длительность от 5 до 720 минут. Конец дня должен быть позже начала.')
+    return {'time_from':opening.strftime('%H:%M'),'time_to':closing.strftime('%H:%M'),'duration':duration,'pause':pause,'weekdays':sorted(weekdays),'label':label}
 
 
 @transaction.atomic
@@ -85,21 +124,18 @@ def cancel(appointment, *, reopen=True, notify=False):
 
 
 @transaction.atomic
-def create_slots(workspace, data):
+def create_slots(workspace, data, *, remember=False):
     Workspace.objects.select_for_update().get(pk=workspace.pk)
     config = settings_for(workspace)
     try:
         first = datetime.strptime(data['date_from'],'%Y-%m-%d').date()
         last = datetime.strptime(data.get('date_to') or data['date_from'],'%Y-%m-%d').date()
-        opening = datetime.strptime(data['time_from'],'%H:%M').time()
-        closing = datetime.strptime(data['time_to'],'%H:%M').time()
-        duration, pause = int(data['duration']), int(data.get('pause') or 0)
-        weekdays = {int(day) for day in data.getlist('weekdays')} if hasattr(data,'getlist') else set(data.get('weekdays',range(7)))
     except (KeyError,ValueError,TypeError):
         raise ValidationError('Проверьте даты, время и длительность.')
     now = timezone.now(); zone=ZoneInfo(config.timezone); today=timezone.localtime(now,zone).date()
-    label = (data.get('label') or 'Приём').strip()
-    if first<today or last<first or last>today+timedelta(days=180) or (last-first).days>62 or closing<=opening or not 5<=duration<=720 or not 0<=pause<=180 or not weekdays or len(label)>100:
+    pattern=slot_pattern(data);opening=datetime.strptime(pattern['time_from'],'%H:%M').time();closing=datetime.strptime(pattern['time_to'],'%H:%M').time()
+    duration,pause,weekdays,label=pattern['duration'],pattern['pause'],pattern['weekdays'],pattern['label']
+    if first<today or last<first or last>today+timedelta(days=180) or (last-first).days>62:
         raise ValidationError('Выберите период до 63 дней в ближайшие полгода, дни недели и длительность от 5 до 720 минут. Конец дня должен быть позже начала.')
     candidates=[]; day=first
     while day<=last:
@@ -120,6 +156,8 @@ def create_slots(workspace, data):
         if index<len(existing) and existing[index][0]<end: skipped+=1; continue
         pending.append(BookingSlot(workspace=workspace,start=start,end=end,label=label))
     BookingSlot.objects.bulk_create(pending,batch_size=500)
+    if remember:
+        config.weekly_pattern=pattern;config.save(update_fields=['weekly_pattern'])
     return len(pending),skipped
 
 
@@ -138,7 +176,8 @@ def queue_reminders():
             item=Appointment.objects.select_related('slot').get(pk=pk)
             if item.status!='confirmed' or item.reminder_queued_at or not workspace.push_reminder or not now<item.slot.start<=now+timedelta(minutes=config.reminder_minutes): continue
             start=timezone.localtime(item.slot.start,ZoneInfo(config.timezone)).strftime('%H:%M')
-            enqueue(workspace,'reminder','reminder:'+str(item.pk),'Скоро запись',
+            event_key='reminder:'+str(item.pk)+(f':{item.schedule_version}' if item.schedule_version>1 else '')
+            enqueue(workspace,'reminder',event_key,'Скоро запись',
                 f'Приём начинается в {start}.','/app/bookings?date='+timezone.localtime(item.slot.start,ZoneInfo(config.timezone)).date().isoformat(),expires_at=item.slot.start)
             item.reminder_queued_at=now; item.save(update_fields=['reminder_queued_at']); count+=1
     return count
