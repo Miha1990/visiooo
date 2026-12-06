@@ -54,10 +54,10 @@
   }
  }
  function open(id){active=id;title.value=window.CardBlockTitles?.get?.(id,current()?.title)||current()?.title||'';status.textContent='';draw();if(!dialog.open)dialog.showModal();}
- function fromButton(item){const data=blocks();if(data.length>=20)return false;const block={id:uuid('text-'),type:'elements',title:item.label||'Документы',text:'',items:[]};
+ function fromButton(item,{openEditor=true}={}){const data=blocks();if(data.length>=20)return false;const block={id:uuid('text-'),type:'elements',title:item.label||'Документы',text:'',items:[]};
   const oldPdf=editor.querySelector('[data-document-link]')?.getAttribute('href'),match=(!item.value?oldPdf:item.value)?.match(/\/assets\/([a-f0-9-]{36})/i);
   if(match)block.items.push({id:uuid('item-'),kind:'pdf',label:item.label||'PDF',assetId:match[1]});else if(safe(item.value))block.items.push({id:uuid('item-'),kind:'link',label:item.label||'Файл',url:safe(item.value)});else return false;
-  data.push(block);save(data);form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:block.id}}));open(block.id);return true;
+  data.push(block);save(data);form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:block.id}}));if(openEditor)open(block.id);return block.id;
  }
  window.CardElements={paint,open,fromButton};api.set(api.get());
 })();

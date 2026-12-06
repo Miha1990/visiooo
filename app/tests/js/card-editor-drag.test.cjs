@@ -88,7 +88,7 @@ function fixture(contacts=false,keys=['identity','bio','video']){
  const fields={layout_data:{value:'{}',dispatchEvent(){}},map_address:{value:''},daisy_data:{value:'{}'},button_items:{value:'[]'}};
  form.elements={namedItem:key=>fields[key]};
  const originalQuery=card.querySelector.bind(card);
- card.querySelector=selector=>{if(selector==='.carousel-slide'&&keys.includes('carousel'))return {};if(selector.startsWith('[data-layout-block='))return blocks.find(el=>el.dataset.layoutBlock===selector.match(/"(\w+)"/)[1])||null;if(selector.startsWith('[data-layout-button='))return buttons.find(el=>el.dataset.layoutButton===selector.match(/"(\d+)"/)[1])||null;return originalQuery(selector);};
+ card.querySelector=selector=>{if(selector==='.carousel-slide'&&keys.includes('carousel'))return {};if(selector.startsWith('[data-layout-block='))return blocks.find(el=>el.dataset.layoutBlock===selector.match(/"([\w-]+)"/)[1])||null;if(selector.startsWith('[data-layout-button='))return buttons.find(el=>el.dataset.layoutButton===selector.match(/"(\d+)"/)[1])||null;return originalQuery(selector);};
  card.querySelectorAll=selector=>selector.includes('[data-layout-block')?[...blocks,...buttons]:selector===':scope>[data-layout-button]'?card.children.filter(el=>el.hasAttribute('data-layout-button')):selector.includes('.inline-remove-block')?blocks.flatMap(el=>el.children.filter(c=>c.classList.contains('inline-edit-block')||c.classList.contains('inline-remove-block')||c.classList.contains('block-move-grip'))):[];
  editor.querySelector=selector=>selector==='.phone-preview'?preview:null;preview.querySelector=()=>card;
  const config={},selected=[];let editingOptions;let frame,timer,scroll=0;
@@ -207,4 +207,36 @@ test('cancelling a live insertion restores the original flow without saving',()=
  assert.equal(f.card.children.some(el=>el.classList.contains('contact-insert-placeholder')),false);
  assert.equal(icon.style.values.position,undefined);assert.equal(f.config.buttonOrder,undefined);
  assert.deepEqual(f.card.children.filter(el=>el.hasAttribute('data-layout-button')).map(el=>el.dataset.layoutButton),['0','1','2']);
+});
+
+function fileFixture(){
+ const f=fixture(2,['identity','contacts','carousel','video']),group=f.blocks[1];
+ group.rect=rect(450,100);for(const b of f.buttons)group.append(b);
+ const query=f.card.querySelectorAll;f.card.querySelectorAll=selector=>selector.includes('[data-layout-block')?f.blocks:query(selector);
+ group.querySelectorAll=selector=>selector===':scope>[data-layout-button]'?f.buttons:[];
+ f.window.CardBuilder.getButton=()=>({kind:'file'});
+ const calls=[];
+ f.window.CardBuilder.detachFileButton=(index,options)=>{
+  calls.push({index,options});const el=new group.constructor({'data-layout-block':'text-12345678'});el.rect=rect(1100);f.card.append(el);f.blocks.push(el);f.buttons[index].remove();return 'text-12345678';
+ };
+ return Object.assign(f,{calls});
+}
+
+test('dragging a PDF out of contacts previews a block destination and detaches only on release',()=>{
+ const f=fileFixture(),down={...f.event(f.buttons[0]),clientX:14,clientY:164};
+ f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:960});
+ assert.equal(f.calls.length,0);assert.ok(f.blocks[2].classList.contains('block-drop-target'));
+ f.fire('pointerup',down);
+ assert.equal(f.calls.length,1);assert.equal(f.calls[0].index,0);assert.equal(f.calls[0].options.openEditor,false);
+ assert.deepEqual(JSON.parse(f.fields.layout_data.value).order,['identity','contacts','carousel','text-12345678','video']);
+});
+
+test('a held PDF can leave contacts on touch, while cancellation keeps the PDF in contacts',()=>{
+ const f=fileFixture(),touch={identifier:2,clientX:14,clientY:164},event={...f.event(f.buttons[0]),touches:[touch]};
+ f.card.fire('touchstart',event);f.hold();f.fire('touchmove',{...event,touches:[{...touch,clientY:80}]});
+ f.fire('touchend',{...event,changedTouches:[touch]});
+ assert.equal(f.calls.length,1);assert.equal(JSON.parse(f.fields.layout_data.value).order[0],'text-12345678');
+ const g=fileFixture(),down={...g.event(g.buttons[0]),clientX:14,clientY:164};
+ g.card.fire('pointerdown',down);g.fire('pointermove',{...down,clientY:960});g.fire('pointercancel',down);
+ assert.equal(g.calls.length,0);assert.equal(g.buttons[0].parentElement,g.blocks[1]);
 });

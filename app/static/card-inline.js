@@ -138,12 +138,25 @@
     commit=commit&&Boolean(gesture?.moved);
     if(commit&&gesture?.active)locate(gesture);
     const g=gesture;if(!g)return;gesture=null;clearTimeout(g.timer);cancelAnimationFrame(g.frame);clearDrop();g.spaces?.forEach(el=>el.remove());stopContactPreview(g);g.el.classList.remove('block-moving');g.el.style.removeProperty('translate');card.classList.remove('block-dragging');
-    if(g.active){suppressClickUntil=Date.now()+500;if(commit&&g.target)reorder(g.el,g.target,g.after,g.overlap,g.avatarX);const current=g.key.startsWith('button:')?card.querySelector(`[data-layout-button="${g.key.slice(7)}"]`):card.querySelector(`[data-layout-block="${g.key}"]`);layout.select(card,current);if(!commit||!g.target)status.textContent='Блок выбран. Тяните за края, чтобы изменить размер.';}
+    if(g.active){suppressClickUntil=Date.now()+500;if(commit&&g.target){
+      if(g.external){const targetKey=keyFor(g.target),id=api.detachFileButton?.(Number(g.el.dataset.layoutButton),{openEditor:false});if(id){g.key=id;g.el=card.querySelector(`[data-layout-block="${id}"]`);g.target=card.querySelector(`[data-layout-block="${targetKey}"]`);if(g.el&&g.target)reorder(g.el,g.target,g.after);}else status.textContent='Не удалось отделить файл. Проверьте файл и количество блоков (не более 20).';}
+      else reorder(g.el,g.target,g.after,g.overlap,g.avatarX);
+    }const current=g.key.startsWith('button:')?card.querySelector(`[data-layout-button="${g.key.slice(7)}"]`):card.querySelector(`[data-layout-block="${g.key}"]`);layout.select(card,current);if(!commit||!g.target)status.textContent='Блок выбран. Тяните за края, чтобы изменить размер.';}
   }
   function locate(g){
     if(g.placeholder){const r=g.placeholder.getBoundingClientRect();if(g.x>=r.left&&g.x<=r.right&&g.y>=r.top&&g.y<=r.bottom)return;}
     clearDrop();
     const buttons=g.el.hasAttribute('data-layout-button'),entries=peers(g.el).map(element=>({element,rect:element===g.el?(g.placeholder?.getBoundingClientRect()||{left:g.rect.left,right:g.rect.right,width:g.rect.width,height:g.rect.height,top:g.rect.top+card.getBoundingClientRect().top-g.cardTop,bottom:g.rect.bottom+card.getBoundingClientRect().top-g.cardTop}):element.getBoundingClientRect()}));
+    const parent=buttons?g.el.parentElement.getBoundingClientRect():null;
+    g.external=buttons&&api.getButton?.(Number(g.el.dataset.layoutButton))?.kind==='file'&&(g.y<parent.top-8||g.y>parent.bottom+8||g.x<parent.left-8||g.x>parent.right+8);
+    if(g.external){
+      g.spaces?.forEach(marker=>marker.hidden=true);
+      const blocks=[...card.querySelectorAll(':scope>[data-layout-block="cover"],:scope>[data-layout-block="avatar"],.contact-body>[data-layout-block]')].filter(el=>!el.hasAttribute('data-layout-button')&&!el.hidden&&!el.closest('[hidden]'));
+      const result=window.CardEditorDrag.destination(blocks.map(element=>({element,rect:element.getBoundingClientRect()})),g.x,g.y);
+      g.target=result?.element||null;g.after=result?.after||false;
+      if(g.target){g.target.classList.add('block-drop-target');g.target.dataset.dropSide=g.after?'after':'before';}
+      status.textContent='Отпустите, чтобы разместить файл отдельным блоком.';return;
+    }
     const spaces=buttons?window.CardEditorDrag.contactSpaces(entries,g.el.parentElement.getBoundingClientRect(),g.rect.width).filter(space=>space.element!==g.el):[];
     const result=window.CardEditorDrag.destination(entries.filter(entry=>entry.element!==g.el),g.x,g.y,buttons,spaces);
     const bounds=card.getBoundingClientRect(),scale=bounds.width/Math.max(1,card.offsetWidth||bounds.width);g.spaces??=[];
