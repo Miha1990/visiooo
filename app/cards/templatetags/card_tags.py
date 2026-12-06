@@ -201,7 +201,29 @@ def image_preview(url):
 
 @register.simple_tag(takes_context=True)
 def gallery_images(context):
-    return [{**slide,'preview_url':image_preview(slide['url'])} for slide in _gallery_images(context)]
+    links = context['content'].get('mediaLinks', {})
+    return [{**slide,'preview_url':image_preview(slide['url']),'href':links.get(str(slide.get('id')), '')} for slide in _gallery_images(context)]
+
+
+@register.simple_tag
+def gallery_playback(content, kind):
+    fallback = content.get('design', {}).get('carousel', {}) if kind == 'photos' else {}
+    return {**{'autoplay':False,'interval':3}, **{key:value for key,value in fallback.items() if key in ('autoplay','interval')}, **content.get('gallerySettings', {}).get(kind, {})}
+
+
+@register.simple_tag(takes_context=True)
+def element_items(context, block):
+    from django.urls import reverse
+    card = context.get('card'); result = []
+    for item in block.get('items', []):
+        url = item.get('url', '')
+        if item.get('assetId'):
+            if context.get('template_preview'):
+                url = reverse('template_asset', args=[context['template_preview'].pk, item['assetId']])
+            elif card:
+                url = reverse('preview_asset', args=[card.pk,item['assetId']]) if context.get('preview') else reverse('public_asset',args=[card.public_id,item['assetId']])
+        result.append({**item,'url':url,'preview_url':image_preview(url)})
+    return result
 
 
 def _gallery_images(context):

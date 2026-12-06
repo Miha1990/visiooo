@@ -48,6 +48,13 @@ def media(request, pk):
         version = int(request.POST.get('draft_version', '0'))
         if version != card.draft_version: raise Conflict('Черновик изменился. Обновите страницу.')
         operation = request.POST.get('operation')
+        if operation == 'element':
+            from .element_blocks import upload_element
+            upload = request.FILES.get('file')
+            if not upload: raise ValidationError('Выберите PDF или фотографию.')
+            upload_element(request.user, pk, version, request.POST.get('block_id'), upload)
+            card.refresh_from_db()
+            return JsonResponse({'version':card.draft_version, 'blocks':card.draft.get('textBlocks', [])})
         key = 'carousel' if operation in ('gallery','remove_photo','earlier','later','reorder_gallery') else 'document'
         from .template_cards import editor_content
         editable = editor_content(card.draft) if card.template_id else card.draft

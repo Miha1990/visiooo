@@ -1,10 +1,10 @@
 /* Full-resolution WebP viewing; editing gestures retain priority in the editor. */
 (() => {
- const selector='.contact-card .carousel-slide img,.contact-card .cover-photo,.contact-card .avatar-photo,.contact-card img[data-image-slot="header"],.contact-card img[data-image-slot="avatar"]';
+ const selector='.contact-card .carousel-slide img,.contact-card .card-element img,.contact-card .cover-photo,.contact-card .avatar-photo,.contact-card img[data-image-slot="header"],.contact-card img[data-image-slot="avatar"]';
  let dialog,picture,caption,fit,retry,fullSource,returnFocus,press;
  const node=(tag,attrs={},text)=>{const el=document.createElement(tag);for(const [key,value]of Object.entries(attrs))el.setAttribute(key,value);if(text!==undefined)el.textContent=text;return el;};
  function imageFor(target){if(!(target instanceof Element))return null;if(target.matches(selector))return target;const avatar=target.closest('[data-avatar-toggle]');return avatar?.querySelector('.avatar-photo')||null;}
- function allowed(image){const editor=image?.closest('.editor');return image&&(!editor||editor.dataset.view==='preview')&&image.getAttribute('src');}
+ function allowed(image){const editor=image?.closest('.editor');return image&&!image.closest('[data-photo-link]')&&(!editor||editor.dataset.view==='preview')&&image.getAttribute('src');}
  function refresh(root=document){for(const image of root.querySelectorAll(selector)){image.dataset.photoViewable='true';if(!image.closest('button,a')){image.tabIndex=0;image.setAttribute('role','button');image.setAttribute('aria-label',(image.alt||'Фото')+' — открыть в полном размере');}}}
  function open(image){
   if(!allowed(image))return;

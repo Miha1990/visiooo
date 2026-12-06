@@ -27,6 +27,8 @@ def validate_content(content, workspace=None, *, allow_empty_buttons=True):
     if any(ord(char) < 32 for block in blocks for char in block.get('title', '')):
         raise ValidationError('Заголовок раскрывающегося списка должен быть одной строкой.')
     validate_typography(content)
+    from .element_blocks import validate_elements
+    validate_elements(content)
     from .button_icons import validate_icon_resources
     validate_icon_resources(content,workspace)
     if content.get('daisy'):
@@ -58,13 +60,14 @@ def validate_content(content, workspace=None, *, allow_empty_buttons=True):
         raise ValidationError('Укажите обе координаты точки.')
     if any(not math.isfinite(location[key]) for key in ('latitude','longitude') if key in location):
         raise ValidationError('Координаты должны быть конечными числами.')
-    for asset_id in content_asset_ids(content):
-        expected = 'pdf' if asset_id == content.get('document', {}).get('assetId') else 'image'
-        if workspace is None or not Asset.objects.filter(pk=asset_id, workspace=workspace, kind=expected).exists():
-            raise ValidationError('Файл недоступен. Загрузите его в своём аккаунте.')
-    image_ids = {content.get(field) for field in IMAGE_FIELDS.values()} | set(content.get('galleryAssetIds', []))
-    if content.get('document', {}).get('assetId') in image_ids - {None}:
+    pdfs = {content.get('document', {}).get('assetId')} | {item.get('assetId') for block in blocks for item in block.get('items', []) if item.get('kind') == 'pdf'}
+    image_ids = {content.get(field) for field in IMAGE_FIELDS.values()} | set(content.get('galleryAssetIds', [])) | {item.get('assetId') for block in blocks for item in block.get('items', []) if item.get('kind') == 'image'}
+    if (pdfs & image_ids) - {None}:
         raise ValidationError('PDF нельзя использовать вместо фотографии.')
+    ids = content_asset_ids(content)
+    assets = {str(asset.pk):asset.kind for asset in Asset.objects.filter(pk__in=ids, workspace=workspace)} if workspace else {}
+    if any(assets.get(asset_id) != ('pdf' if asset_id in pdfs else 'image') for asset_id in ids):
+        raise ValidationError('Файл недоступен. Загрузите его в своём аккаунте.')
     if content.get('email'):
         validate_email(content['email'])
     urls = [link['url'] for link in content['links']]

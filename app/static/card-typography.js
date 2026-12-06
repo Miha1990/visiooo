@@ -13,6 +13,7 @@
       const a=points[i],b=points[i+1],old=(runs||[]).find(run=>run.start<=a&&run.end>=b);
       const style=old?Object.fromEntries(Object.entries(old).filter(([key])=>!['start','end'].includes(key))):{};
       if(a>=start&&b<=end)Object.assign(style,patch);
+      for(const key of Object.keys(style))if(style[key]===null||style[key]==='')delete style[key];
       if(!Object.keys(style).length)continue;
       const last=result.at(-1),signature=value=>JSON.stringify(Object.entries(value).filter(([key])=>!['start','end'].includes(key)).sort());
       if(last&&last.end===a&&signature(last)===signature(style))last.end=b;else result.push({start:a,end:b,...style});
@@ -59,7 +60,8 @@
     const textChars=chars(text),parts=[];let position=0;
     for(const run of style.runs||[]){const start=Math.max(position,run.start),end=Math.min(run.end,textChars.length);if(start>=end)continue;
       parts.push(document.createTextNode(textChars.slice(position,start).join('')));
-      const span=document.createElement('span');span.className='text-color-run';
+      const href=run.href&&window.WebLinks?.normalize(run.href),span=document.createElement(href?'a':'span');span.className='text-color-run';
+      if(href){span.href=href;span.target='_blank';span.rel='noopener noreferrer';span.classList.add('text-inline-link');}
       if(run.color)span.style.color=run.color;
       if(run.font)span.style.setProperty('--text-font',fonts[run.font]?.[1]||'inherit');
       if(run.fontSize)span.style.setProperty('--run-size',run.fontSize+'px');
@@ -82,6 +84,7 @@
     const preview=node('textarea',{rows:'5',readonly:'',class:'typography-selection','aria-label':'Выделите буквы для изменения цвета'}),sample=node('div',{class:'typography-sample','aria-label':'Результат оформления'}),colorLabel=node('label',{},'Цвет текста или выделенных букв'),color=node('input',{type:'color',value:'#263342'});colorLabel.append(color);
     const apply=node('button',{type:'button',class:'button'},'Применить цвет'),reset=node('button',{type:'button',class:'text-button'},'Сбросить оформление этого текста'),hint=node('p',{class:'helptext'},'Выделите слово или отдельные буквы в поле ниже и выберите цвет. Без выделения меняется цвет всего текста. Сам текст изменяется в его обычных настройках.'),status=node('p',{role:'status','aria-live':'polite'});
     dialog.append(targets.wrap,hint,preview,face.wrap,align.wrap,colorLabel,apply,sample,reset,status);
+    const linkLabel=node('label',{},'Ссылка для выделенного текста'),link=node('input',{type:'url',placeholder:'https://example.com',maxlength:2048}),applyLink=node('button',{type:'button'},'Добавить ссылку'),removeLink=node('button',{type:'button'},'Убрать ссылку');linkLabel.append(link);dialog.append(linkLabel,applyLink,removeLink);
     const labels={name:'Имя',title:'Должность',company:'Компания',bio:'О себе',caption:'Надпись на обложке',saveLabel:'Сохранить контакт',phoneLabel:'Подпись телефона',emailLabel:'Подпись почты',socialLabel:'Заголовок соцсетей',mapTitle:'Название адреса',mapAddress:'Адрес',documentLabel:'Название файла',businessStatus:'Статус работы',actionLabel:'Главная кнопка',carouselTitle:'Заголовок галереи',daisyLabel:'Центр ромашки'};
     const persist=()=>{input.value=JSON.stringify(config);input.dispatchEvent(new Event('input',{bubbles:true}));};
     const current=()=>nodes(card).find(entry=>entry.key===targets.el.value);
@@ -97,6 +100,8 @@
       persist();samplePaint();status.textContent=start!==end?'Цвет выделенных букв изменён.':'Цвет всего текста изменён.';
     });
     reset.addEventListener('click',()=>{delete config.fields[targets.el.value];persist();show();});
+    const setLink=href=>{const key=targets.el.value;if(key.startsWith('button.')||key.startsWith('daisy.')||['saveLabel','phoneLabel','emailLabel','documentLabel','actionLabel'].includes(key)){status.textContent='Ссылка уже задана в настройках этой кнопки.';return;}const start=chars(preview.value.slice(0,preview.selectionStart)).length,end=chars(preview.value.slice(0,preview.selectionEnd)).length;if(start===end){status.textContent='Выделите слово или фразу в тексте.';return;}const style=config.fields[key]??={};style.runs=styleRange(style.runs,start,end,{href});persist();samplePaint();status.textContent=href?'Ссылка добавлена.':'Ссылка удалена.';};
+    applyLink.onclick=()=>{const href=window.WebLinks?.normalize(link.value.trim());if(!href){status.textContent='Укажите ссылку на сайт.';return;}link.value=href;setLink(href);};removeLink.onclick=()=>setLink(null);
     let queued=false;
     form.addEventListener('input',event=>{if(event.target===input)config=read(input);if(queued)return;queued=true;queueMicrotask(()=>{queued=false;config.fields??={};
       for(const {key,el}of nodes(card)){const text=el.textContent,old=previous.get(key);if(old!==undefined&&old!==text&&config.fields[key]?.runs)config.fields[key].runs=remap(config.fields[key].runs,old,text);previous.set(key,text);}

@@ -29,7 +29,7 @@
     const update=()=>{if(status)status.textContent=`${Math.min(index()+1,slides().length)} / ${slides().length}`;};
     const schedule=()=>{
       clearInterval(timer);timer=null;
-      if(el.dataset.autoplay==='true' && slides().length>visible() && !paused && !hover && !document.hidden && !reduced()) timer=setInterval(()=>move(1),Math.max(2,Math.min(120,Number(el.dataset.interval)||5))*1000);
+      if(el.dataset.autoplay==='true' && slides().length>visible() && !paused && !hover && !document.hidden && !reduced()) timer=setInterval(()=>move(1),Math.max(2,Math.min(120,Number(el.dataset.interval)||3))*1000);
     };
     if(prev)prev.onclick=()=>move(-1);if(next)next.onclick=()=>move(1);
     pause.hidden=el.dataset.autoplay!=='true';
@@ -70,7 +70,10 @@
   function videoCarousel(el){
     initialized.get(el)?.destroy();
     const track=el.querySelector('[data-video-track]'),slides=[...track.querySelectorAll('.video-slide')];
-    let step=slides.length>1?Math.max(1,slides[1].offsetLeft-slides[0].offsetLeft):Math.max(1,track.clientWidth);
+    let step=slides.length>1?Math.max(1,slides[1].offsetLeft-slides[0].offsetLeft):Math.max(1,track.clientWidth),timer=null,hover=false,paused=el.dataset.videoPaused==='true';
+    let pause=el.querySelector('[data-video-pause]');if(!pause){pause=document.createElement('button');pause.type='button';pause.dataset.videoPause='';el.append(pause);}
+    const schedule=()=>{clearInterval(timer);timer=null;pause.hidden=el.dataset.autoplay!=='true';pause.textContent=paused?'Продолжить':'Пауза';if(!pause.hidden&&slides.length>1&&!paused&&!hover&&!document.hidden&&!reduced())timer=setInterval(()=>{track.scrollTo({left:track.scrollLeft>=maximum()-1?0:Math.min(maximum(),track.scrollLeft+step),behavior:'smooth'});},Math.max(2,Math.min(120,Number(el.dataset.interval)||3))*1000);};
+    const enter=()=>{hover=true;schedule();},leave=()=>{hover=false;schedule();},interact=()=>{paused=true;el.dataset.videoPaused='true';schedule();},focusout=e=>{if(!el.contains(e.relatedTarget))leave();};pause.onclick=()=>{paused=!paused;el.dataset.videoPaused=String(paused);schedule();};
     const update=()=>{const first=slides[0]?.offsetLeft||0,left=track.scrollLeft,right=left+track.clientWidth;
       slides.forEach(slide=>{const start=slide.offsetLeft-first,end=start+slide.getBoundingClientRect().width,visible=track.clientWidth>0&&end>left+1&&start<right-1;
         slide.dataset.videoActive=String(visible);slide.querySelectorAll('[data-external-embed]').forEach(renderEmbed);
@@ -83,9 +86,9 @@
       track.scrollLeft=Math.min(maximum(),index*step);update();
     };
     const key=event=>{if(event.target!==track||!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();track.scrollTo({left:Math.max(0,Math.min(maximum(),track.scrollLeft+(event.key==='ArrowLeft'?-step:step))),behavior:reduced()?'auto':'smooth'});};
-    track.addEventListener('scroll',update);track.addEventListener('keydown',key);
+    track.addEventListener('scroll',update);track.addEventListener('keydown',key);track.addEventListener('pointerdown',interact);el.addEventListener('mouseenter',enter);el.addEventListener('mouseleave',leave);el.addEventListener('focusin',enter);el.addEventListener('focusout',focusout);document.addEventListener('visibilitychange',schedule);
     const observer=typeof ResizeObserver==='function'?new ResizeObserver(resize):null;observer?.observe(track);
-    resize();initialized.set(el,{destroy(){observer?.disconnect();track.removeEventListener('scroll',update);track.removeEventListener('keydown',key);}});
+    resize();schedule();initialized.set(el,{destroy(){observer?.disconnect();clearInterval(timer);track.removeEventListener('scroll',update);track.removeEventListener('keydown',key);track.removeEventListener('pointerdown',interact);el.removeEventListener('mouseenter',enter);el.removeEventListener('mouseleave',leave);el.removeEventListener('focusin',enter);el.removeEventListener('focusout',focusout);document.removeEventListener('visibilitychange',schedule);}});
   }
   function renderEmbed(box){
       const url=box.dataset.embedUrl,previous=box.querySelector('iframe');

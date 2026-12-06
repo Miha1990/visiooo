@@ -51,3 +51,5 @@
 
 .contact-card.layout-custom[data-button-layout=tiles] .builder-contact-button:not([data-size-shape=icon])>img{width:var(--button-icon-size,28px);height:var(--button-icon-size,28px)}
 .shape-tools{flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box}
+
+.contact-card [data-layout-block=avatar][data-avatar-align]:not([data-avatar-align=""]):not(.avatar-on-cover)>.contact-avatar{translate:var(--avatar-offset-x,0px) 0}

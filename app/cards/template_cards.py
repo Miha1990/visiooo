@@ -85,8 +85,11 @@ def send_to_catalog(user, pk, version, metadata):
         if content.get(field):
             images[slot] = photo(content[field])
     if 'galleryAssetIds' in content:
-        definition.setdefault('carousel', {'visible': 1, 'height': 240, 'autoplay': False, 'interval': 5})
+        definition.setdefault('carousel', {'visible': 1, 'height': 240, 'autoplay': False, 'interval': 3})
         definition['carousel']['photos'] = [photo(pk) for pk in content['galleryAssetIds']]
+        for original, shared in zip(content['galleryAssetIds'], definition['carousel']['photos']):
+            if content.get('mediaLinks', {}).get(original):
+                content['mediaLinks'][shared] = content['mediaLinks'][original]
     from .designs import validate_design
     validate_design(definition)
     content['design'] = deepcopy(definition)
@@ -147,6 +150,8 @@ def customer_content(item, content, workspace, saved_keys, *, complete=False):
     copied = {}
     storage = private_storage()
     editor = item.editing_card
+    from .element_blocks import copy_element_assets
+    copy_element_assets(content, workspace, editor.workspace, saved_keys)
     if complete and content.get('document', {}).get('assetId'):
         from django.db.models import Sum
         from .services import active_subscription

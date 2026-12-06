@@ -89,7 +89,7 @@ def editor_design(value):
             value['hidden'].append(key)
             if value.get('canvas',{}).get('enabled'):
                 value.setdefault('frames',{})[key]={'x':6,'y':0,'width':88,'unit':'%','height':0,'z':1,'corners':[0,0,0,0]}
-    value.setdefault('carousel', {'photos': [], 'visible': 1, 'height': 220, 'autoplay': False, 'interval': 5})
+    value.setdefault('carousel', {'photos': [], 'visible': 1, 'height': 220, 'autoplay': False, 'interval': 3})
     return value
 
 

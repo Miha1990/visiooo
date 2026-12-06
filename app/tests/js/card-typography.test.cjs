@@ -1,6 +1,13 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {colorRange,styleRange,remap,removeIndex}=require('../../static/card-typography.js');
 
+test('links can be applied and removed on selected Unicode ranges without erasing text styles',()=>{
+ let runs=styleRange([{start:0,end:5,fontWeight:'bold'}],1,4,{href:'https://example.com/course'});
+ assert.deepEqual(runs,[{start:0,end:1,fontWeight:'bold'},{start:1,end:4,fontWeight:'bold',href:'https://example.com/course'},{start:4,end:5,fontWeight:'bold'}]);
+ runs=styleRange(runs,1,4,{href:null});assert.deepEqual(runs,[{start:0,end:5,fontWeight:'bold'}]);
+ assert.deepEqual(styleRange([{start:1,end:4,href:'https://example.com'}],1,4,{href:null}),[]);
+});
+
 test('overlapping font size, weight, italic and color edits preserve independent character styles',()=>{
  let runs=styleRange([],1,5,{fontWeight:'bold'});
  runs=styleRange(runs,2,4,{fontStyle:'italic',fontSize:24});

@@ -1,7 +1,7 @@
 {% load card_tags %}
 {% if block == 'video' %}
-{% card_videos content as videos %}
-<section class="card-media-block video-carousel" data-video-block aria-label="Видео">
+{% card_videos content as videos %}{% gallery_playback content 'videos' as playback %}
+<section class="card-media-block video-carousel" data-video-block data-autoplay="{{ playback.autoplay|yesno:'true,false' }}" data-interval="{{ playback.interval }}" aria-label="Видео">
   {% block_title content 'video' %}
   <div class="video-track" data-video-track data-video-multiple="{% if videos|length > 1 %}true{% else %}false{% endif %}" tabindex="0" aria-label="Видео — листайте свайпом или клавишами влево и вправо">
   {% for video in videos %}<article class="video-slide" data-video-aspect="{{ video.aspect }}" data-video-active="{% if forloop.first %}true{% else %}false{% endif %}" aria-label="Видео {{ forloop.counter }} из {{ videos|length }}">
@@ -9,6 +9,7 @@
     {% include 'cards/embed.html' with embed_url=video.player_url embed_title='Видеоплеер' empty_label='Откройте видео на сайте сервиса' video_inactive=forloop.counter0 %}
   </article>{% empty %}<article class="video-slide" data-video-active="true"><h2 data-video-title>Видео</h2>{% include 'cards/embed.html' with embed_url='' embed_title='Видеоплеер' empty_label='Добавьте ссылку на видео' %}</article>{% endfor %}
   </div>
+  <button type="button" data-video-pause {% if not playback.autoplay %}hidden{% endif %}>Пауза</button>
 </section>
 {% elif block == 'document' %}
 {% document_url as pdf_url %}

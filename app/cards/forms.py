@@ -31,6 +31,8 @@ class CardForm(forms.Form):
     booking_enabled = forms.BooleanField(required=False, widget=forms.HiddenInput)
     block_titles = forms.CharField(required=False, max_length=10000, widget=forms.HiddenInput)
     text_blocks_data = forms.CharField(required=False, max_length=100000, widget=forms.HiddenInput)
+    gallery_settings = forms.CharField(required=False, max_length=5000, widget=forms.HiddenInput)
+    media_links = forms.CharField(required=False, max_length=250000, widget=forms.HiddenInput)
     button_settings = forms.CharField(required=False, max_length=30000, widget=forms.HiddenInput)
     typography_data = forms.CharField(required=False, max_length=200000, widget=forms.HiddenInput)
     removed_blocks = forms.CharField(required=False, max_length=200, widget=forms.HiddenInput)
@@ -204,12 +206,12 @@ class CardForm(forms.Form):
             links.append({'label': label.strip(), 'url': url})
         content = {'schemaVersion': 1, 'links': links}
         # Older integrations may omit these optional fields: preserve their saved values.
-        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy', 'typography', 'buttonSettings', 'textBlocks', 'blockTitles', 'bookingEnabled'):
+        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy', 'typography', 'buttonSettings', 'textBlocks', 'blockTitles', 'bookingEnabled', 'gallerySettings', 'mediaLinks'):
             if self.card and key in self.card.draft:
                 content[key] = deepcopy(self.card.draft[key])
         if 'booking_enabled' in self.data:
             content['bookingEnabled'] = bool(data.get('booking_enabled'))
-        for field_name, key in [('layout_data','layout'), ('daisy_data','daisy'), ('typography_data','typography'), ('button_settings','buttonSettings'), ('block_titles','blockTitles')]:
+        for field_name, key in [('layout_data','layout'), ('daisy_data','daisy'), ('typography_data','typography'), ('button_settings','buttonSettings'), ('block_titles','blockTitles'), ('gallery_settings','gallerySettings'), ('media_links','mediaLinks')]:
             if field_name not in self.data:
                 continue
             try:
@@ -353,6 +355,8 @@ class CardForm(forms.Form):
         initial['block_titles'] = json.dumps(card.draft.get('blockTitles', {}), ensure_ascii=False)
         initial['typography_data'] = json.dumps(card.draft.get('typography', {}), ensure_ascii=False)
         initial['text_blocks_data'] = json.dumps(card.draft.get('textBlocks', []), ensure_ascii=False)
+        initial['gallery_settings'] = json.dumps(card.draft.get('gallerySettings', {}))
+        initial['media_links'] = json.dumps(card.draft.get('mediaLinks', {}))
         initial['card_address'] = card.public_id
         initial['layout_data'] = json.dumps(card.draft.get('layout', {}), ensure_ascii=False)
         initial['daisy_data'] = json.dumps(card.draft.get('daisy', {}), ensure_ascii=False)

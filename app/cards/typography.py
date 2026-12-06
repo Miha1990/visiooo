@@ -74,6 +74,11 @@ def validate_typography(content):
         text = text_for(content, key)
         for run in style.get('runs', []):
             total += 1
+            if run.get('href'):
+                from .element_blocks import safe_link
+                safe_link(run['href'])
+                if key.startswith(('button.', 'daisy.')) or key in ('saveLabel','phoneLabel','emailLabel','documentLabel','actionLabel'):
+                    raise ValidationError('Ссылку можно вставить в текст, но не внутрь другой кнопки.')
             if run['start'] < end or run['end'] <= run['start'] or run['end'] > len(text):
                 raise ValidationError('Оформление выделенного текста устарело. Выделите нужные буквы заново.')
             end = run['end']
@@ -117,7 +122,10 @@ def render_text(content, key, text):
             run_css.append('--run-weight:' + run['fontWeight'])
         if run.get('fontStyle'):
             run_css.append('--run-style:' + run['fontStyle'])
-        parts.append(format_html('<span class="text-color-run" style="{}">{}</span>', ';'.join(run_css), text[start:end]))
+        if run.get('href'):
+            parts.append(format_html('<a class="text-color-run text-inline-link" href="{}" target="_blank" rel="noopener noreferrer" style="{}">{}</a>', run['href'], ';'.join(run_css), text[start:end]))
+        else:
+            parts.append(format_html('<span class="text-color-run" style="{}">{}</span>', ';'.join(run_css), text[start:end]))
         position = end
     parts.append(escape(text[position:]))
     return format_html('<span data-text-key="{}" data-text-align="{}" style="{}">{}</span>', key, style.get('align', ''), ';'.join(css),

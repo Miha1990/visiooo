@@ -53,7 +53,9 @@
     const composed=['forma','estate'].includes(card.dataset.presetStyle)&&card.dataset.customGeometry!=='true';
     const photo=avatar.querySelector('.contact-avatar:not(.avatar-photo)')||avatar,amount=cover&&!avatar.hidden&&!composed&&card.classList.contains('layout-custom')?state.layout.avatarOverlap??50:0;
     avatar.classList.toggle('avatar-on-cover',amount>0);avatar.style.setProperty('--avatar-overlap',Math.round(photo.getBoundingClientRect().height*amount/100)+'px');
-    if(amount>0){const p=photo.getBoundingClientRect(),r=cover.getBoundingClientRect(),previousX=parseFloat(avatar.style.getPropertyValue('--avatar-offset-x'))||0,base=p.left-previousX;avatar.style.setProperty('--avatar-offset-x',Math.round(r.left+Math.max(0,r.width-p.width)*(state.layout.avatarX??50)/100-base)+'px');}else avatar.style.setProperty('--avatar-offset-x','0px');
+    const align=state.layout.avatarAlign;
+    avatar.dataset.avatarAlign=align||'';
+    if(amount>0||align){const p=photo.getBoundingClientRect(),r=(amount>0?cover:avatar.parentElement).getBoundingClientRect(),previousX=parseFloat(avatar.style.getPropertyValue('--avatar-offset-x'))||0,base=p.left-previousX,padding=amount>0?0:parseFloat(getComputedStyle(avatar.parentElement).paddingLeft)||0,rightPadding=amount>0?0:parseFloat(getComputedStyle(avatar.parentElement).paddingRight)||0,x=amount>0?(state.layout.avatarX??50):({left:0,center:50,right:100}[align]||0);avatar.style.setProperty('--avatar-offset-x',Math.round(r.left+padding+Math.max(0,r.width-padding-rightPadding-p.width)*x/100-base)+'px');}else avatar.style.setProperty('--avatar-offset-x','0px');
     if(typeof ResizeObserver==='function'&&!state.avatarObserver){state.avatarObserver=new ResizeObserver(()=>positionAvatar(card,state));state.avatarObserver.observe(photo);state.avatarObserver.observe(avatar);if(cover)state.avatarObserver.observe(cover);}
   }
   function size(el,config,button){
@@ -102,7 +104,7 @@
   }
   function apply(card){
     let state=states.get(card);if(!state){state=read(card);states.set(card,state);}
-    const active=Boolean(Object.keys(state.layout.blocks||{}).length||Object.keys(state.layout.buttons||{}).length||state.layout.containers||state.layout.carousel||state.layout.order?.length||state.layout.buttonOrder?.length);
+    const active=Boolean(Object.keys(state.layout.blocks||{}).length||Object.keys(state.layout.buttons||{}).length||state.layout.containers||state.layout.carousel||state.layout.order?.length||state.layout.buttonOrder?.length||state.layout.avatarAlign);
     card.classList.toggle('layout-custom',active);
     card.dataset.fixedAvatar=String(Boolean(state.layout.avatarWidth));
     if(state.layout.avatarWidth)card.style.setProperty('--avatar-photo-width',state.layout.avatarWidth+'px');else card.style.removeProperty('--avatar-photo-width');

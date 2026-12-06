@@ -41,7 +41,7 @@ test('external embeds defer offscreen loading, preserve players and reject other
  box.dataset.embedUrl='https://yandex.ru/map-widget/v1/?text=test';window.CardWidgets.refresh();assert.equal(frames.length,1);
 });
 
-function videoFixture(width=320,count=5){
+function videoFixture(width=320,count=5,{autoplay=false,reduced=true}={}){
  const card=node(),section=node(),track=node();
  track.clientWidth=width;track.scrollLeft=0;card.clientWidth=width;
  const visible=()=>Number(track.style.values['--video-visible']||2.5),gaps=()=>Math.ceil(visible())-1,slideWidth=()=>(track.clientWidth-gaps()*12)/visible();
@@ -56,12 +56,23 @@ function videoFixture(width=320,count=5){
  });
  Object.defineProperty(track,'scrollWidth',{get:()=>count*slideWidth()+Math.max(0,count-1)*12});
  track.querySelectorAll=()=>slides;track.scrollTo=({left})=>{track.scrollLeft=left;track.events.scroll();};
- section.querySelector=selector=>selector==='[data-video-track]'?track:null;
+ const pause=node(),timers=new Map();let sequence=0;section.dataset.autoplay=String(autoplay);
+ section.querySelector=selector=>selector==='[data-video-track]'?track:selector==='[data-video-pause]'?pause:null;
  card.querySelectorAll=selector=>selector==='[data-video-block]'?[section]:[];
- const document={querySelectorAll:()=>[card],createElement:()=>({getAttribute(name){return this[name];}})},window={matchMedia:()=>({matches:true})};
- vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/card-widgets.js'),'utf8'),{document,window});
- return {frames,slides,track,window,slideWidth};
+ const document={...node(),querySelectorAll:()=>[card],createElement:()=>({getAttribute(name){return this[name];}})},window={matchMedia:()=>({matches:reduced})};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/card-widgets.js'),'utf8'),{document,window,setInterval(fn,delay){timers.set(++sequence,{fn,delay});return sequence;},clearInterval(id){timers.delete(id);}});
+ return {frames,slides,track,window,slideWidth,timers,section,pause,document};
 }
+
+test('video autoplay defaults to three seconds, pauses on interaction and stops in hidden tabs',()=>{
+ const f=videoFixture(320,5,{autoplay:true,reduced:false});
+ assert.equal(f.timers.size,1);const timer=[...f.timers.values()][0];assert.equal(timer.delay,3000);
+ timer.fn();assert(f.track.scrollLeft>0);
+ f.track.events.pointerdown();assert.equal(f.timers.size,0);assert.equal(f.pause.textContent,'Продолжить');
+ f.pause.onclick();assert.equal(f.timers.size,1);
+ f.document.hidden=true;f.document.events.visibilitychange();assert.equal(f.timers.size,0);
+ assert.equal(videoFixture(320,5,{autoplay:true,reduced:true}).timers.size,0);
+});
 
 test('video carousel shows two videos and part of the next and unloads scrolled-away players',()=>{
  const {frames,slides,track,window}=videoFixture();

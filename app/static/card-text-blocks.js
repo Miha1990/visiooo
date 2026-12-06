@@ -11,6 +11,7 @@
   card.querySelectorAll('[data-text-block]').forEach(el=>{if(!ids.has(el.dataset.textBlock))el.remove();});
   for(const block of blocks){
    let el=card.querySelector(`[data-text-block="${block.id}"]`);
+   if(block.type==='elements'){if(!el){el=node('section',{class:'card-text-block','data-layout-block':block.id,'data-text-block':block.id});body.append(el);}window.CardElements?.paint(el,block);continue;}
    if(!el){el=node('section',{class:'card-text-block','data-layout-block':block.id,'data-text-block':block.id,'aria-label':block.type==='disclosure'?'Раскрывающийся список':'Текстовый блок'});
     const text=node('p',{'data-text-block-content':'','data-text-key':block.id});
     if(block.type==='disclosure'){const details=node('details',{class:'card-disclosure','data-card-disclosure':''}),summary=node('summary',{'aria-label':'Показать или скрыть текст'});summary.append(node('span',{'data-disclosure-title':''}),node('span',{class:'card-disclosure-chevron','aria-hidden':'true'}));details.append(summary,text);el.append(details);}else el.append(text);body.append(el);}
@@ -28,6 +29,7 @@
  }
  let dialog,active='',textInput,titleInput,dialogHeading,settings=[];
  function open(id){
+  if(read().find(block=>block.id===id)?.type==='elements'){window.CardElements?.open(id);return;}
   if(editor.dataset.adminEditor==='true'&&window.CardInspector){window.CardInspector.select(id);return;}
   const block=read().find(block=>block.id===id);if(!block)return;active=id;
   if(!dialog){
@@ -35,6 +37,9 @@
    const label=node('label',{},'Текст'),input=node('textarea',{rows:6,maxlength:1000,'aria-label':'Текст блока'});label.append(input);dialog.append(label);textInput=input;input.addEventListener('input',()=>update(active,input.value));
    dialogHeading=head.querySelector('h2');const titleLabel=node('label',{},'Заголовок блока'),title=node('input',{type:'text',maxlength:120,'aria-label':'Заголовок блока',placeholder:'Без заголовка'});titleLabel.append(title);dialog.append(titleLabel,label);titleInput=title;title.addEventListener('input',()=>updateTitle(active,title.value));
    title.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();}});
+   const linkLabel=node('label',{},'Ссылка для выделенного текста'),link=node('input',{type:'url',placeholder:'https://example.com',maxlength:2048}),linkStatus=node('p',{role:'status'});linkLabel.append(link);const applyLink=node('button',{type:'button'},'Добавить / изменить ссылку'),removeLink=node('button',{type:'button'},'Убрать ссылку');dialog.append(linkLabel,applyLink,removeLink,linkStatus);
+   const setLink=href=>{const start=Array.from(textInput.value.slice(0,textInput.selectionStart)).length,end=Array.from(textInput.value.slice(0,textInput.selectionEnd)).length;if(start===end){linkStatus.textContent='Выделите слово или фразу в поле «Текст».';return;}const data=object('typography_data'),style=(data.fields??={})[active]??={};style.runs=window.CardTypography.styleRange(style.runs,start,end,{href});const field=form.elements.namedItem('typography_data');field.value=JSON.stringify(data);emit(field);linkStatus.textContent=href?'Ссылка добавлена к выделенному тексту.':'Ссылка удалена.';};
+   applyLink.onclick=()=>{const href=window.WebLinks?.normalize(link.value.trim());if(!href){linkStatus.textContent='Укажите ссылку на сайт.';return;}link.value=href;setLink(href);};removeLink.onclick=()=>setLink(null);
    const change=patch=>{const data=object('typography_data'),style=(data.fields??={})[active]??={};Object.assign(style,patch);if(style.runs){style.runs=style.runs.map(run=>Object.fromEntries(Object.entries(run).filter(([key])=>!(key in patch)))).filter(run=>Object.keys(run).length>2);if(!style.runs.length)delete style.runs;}const field=form.elements.namedItem('typography_data');field.value=JSON.stringify(data);emit(field);};
    const control=(key,title,type,choices,fallback)=>{const label=node('label',{},title),input=node(choices?'select':'input',choices?{}:{type});if(choices)for(const [value,title]of choices)input.append(node('option',{value},title));if(type==='number'){input.min=8;input.max=72;}label.append(input);dialog.append(label);input.addEventListener(choices?'change':'input',()=>{if(type==='number'&&(!input.checkValidity()||!input.value))return;change({[key]:type==='number'?Number(input.value):input.value});});settings.push({key,input,fallback});};
    control('font','Шрифт','select',Object.entries(window.CardTypography.fonts).map(([key,[label]])=>[key,label]),'default');control('fontSize','Размер текста, px','number',null,16);control('color','Цвет текста','color',null,'#263342');control('align','Выравнивание','select',[['left','Слева'],['center','По центру'],['right','Справа'],['justify','По ширине']],'left');control('fontWeight','Начертание','select',[['normal','Обычный'],['bold','Жирный']],'normal');control('fontStyle','Наклон','select',[['normal','Прямой'],['italic','Курсив']],'normal');
@@ -45,8 +50,8 @@
  function add(type){
   const blocks=read();if(blocks.length>=20){let message=editor.querySelector('[data-text-block-limit]');if(!message){message=node('p',{'data-text-block-limit':'',role:'status'},'Можно добавить до 20 текстовых блоков и раскрывающихся списков.');form.prepend(message);}return null;}
   let id;do{id='text-'+crypto.randomUUID().replace(/-/g,'').slice(0,8);}while(blocks.some(block=>block.id===id));
-  blocks.push(type==='disclosure'?{id,type,title:'Что можно заказать?',text:'Расскажите об услугах и вариантах заказа.'}:{id,text:'Новый текст'});persist(blocks);form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:id}}));open(id);return id;
+  blocks.push(type==='elements'?{id,type,title:'Документы',text:'',items:[]}:type==='disclosure'?{id,type,title:'Что можно заказать?',text:'Расскажите об услугах и вариантах заказа.'}:{id,text:'Новый текст'});persist(blocks);form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:id}}));open(id);return id;
  }
  form.addEventListener('input',event=>{if(event.target===source)paint();});paint();
- window.CardTextBlocks={add,update,updateTitle,remove,open,get:read};
+ window.CardTextBlocks={add,update,updateTitle,remove,open,get:read,set:persist};
 })();
