@@ -173,9 +173,9 @@
   edit.append(button('Готово',()=>{if(commit())edit.close();},'button'));
   edit.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();if(commit())edit.close();}});
   const remove=button('Удалить блок',()=>{if(editingDaisy)window.CardTypography?.removeButton(form,editing,'daisy');if(!editingDaisy)window.CardLayout?.removeButton(form,editing);activeItems().splice(editing,1);lastStyled[editingDaisy?'daisy':'button']=null;persist();edit.close();},'builder-remove');edit.append(remove);
-  const detachFile=button('Перенести файл в отдельный блок',()=>{if(!commit())return;edit.close();detachFileButton(editing);},'button secondary');detachFile.hidden=true;edit.append(detachFile);
+  const detachFile=button('Перенести элемент в отдельный блок',()=>{if(!commit())return;const id=detachFileButton(editing,{openEditor:false});if(id){edit.close();window.CardElements.open(id);}else error.textContent='Не удалось перенести элемент. В визитке доступно до 20 блоков.';},'button secondary');detachFile.hidden=true;edit.append(detachFile);
   function editButton(index,newKind){
-    detachFile.hidden=editingDaisy||(newKind||activeItems()[index]?.kind)!=='file';
+    detachFile.hidden=editingDaisy;
     editing=index;kind=newKind||activeItems()[index]?.kind;const item=activeItems()[index],sameKind=item?.kind===kind;
     const list=activeItems(),preferred=index>=0?index:lastStyled[editingDaisy?'daisy':'button']??list.length-1,sourceIndex=list[preferred]?preferred:list.length-1;
     const previous=list[sourceIndex],sizes=window.CardLayout.get(editor.querySelector('.contact-card')).buttons||{};
@@ -352,10 +352,9 @@
     if(removed.has('document'))editor.querySelector('[data-document-link]')?.removeAttribute('href');
     removed.clear();if(removedSource)removedSource.value='[]';
   });
-  function detachFileButton(index,options){
-    if(items[index]?.kind!=='file')return null;
-    const id=window.CardElements?.fromButton(structuredClone(items[index]),options);if(!id)return null;
-    window.CardLayout?.removeButton(form,index);items.splice(index,1);lastStyled.button=null;persist();return id;
+  function detachFileButton(index,options={}){
+    if(!items[index])return null;
+    return window.CardElements?.fromButton(structuredClone(items[index]),{...options,index});
   }
   window.CardBuilder={detachFileButton,addAt(){choose();},getButton:index=>structuredClone(items[index]),updateButton(index,patch){if(!items[index])return;items[index]={...items[index],...patch};lastStyled.button=index;persist();},choose,openMedia,editBlock:key=>{const d=blockEditors.get(key);if(d){window.CardBlockTitles?.enhance(d);d.showModal();}},setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
 })();

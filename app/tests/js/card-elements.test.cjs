@@ -1,0 +1,58 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+function fixture(initial=[]){
+ let blocks=structuredClone(initial),counter=0;const events=[];
+ class Node{constructor(){this.children=[];this.value='';this.dataset={};}setAttribute(){}append(...nodes){this.children.push(...nodes);}prepend(...nodes){this.children.unshift(...nodes);}addEventListener(){}querySelector(){return null;}querySelectorAll(){return [];}replaceChildren(...nodes){this.children=nodes;}showModal(){this.open=true;}close(){this.open=false;}}
+ const editor=new Node(),form=new Node(),input={value:'[]',dispatchEvent:e=>events.push(e.type)};
+ form.closest=()=>editor;form.elements={namedItem:()=>input};
+ const api={get:()=>structuredClone(blocks),set:data=>blocks=structuredClone(data)};
+ const window={CardTextBlocks:api,CardBuilder:{getButton:index=>({kind:index?'telegram':'phone',label:index?'Telegram':'Телефон',value:'+79991234567',icon:{source:'auto',size:24},style:{backgroundColor:'#2457db'}})}};
+ form.dispatchEvent=e=>events.push(e.detail?.key||e.type);
+ vm.runInNewContext(fs.readFileSync(require.resolve('../../static/card-elements.js'),'utf8'),{window,document:{getElementById:()=>form,createElement:()=>new Node()},crypto:{randomUUID:()=>String(++counter).padStart(8,'0')+'0'.repeat(24)},structuredClone,Event:class{constructor(type){this.type=type;}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}}});
+ return {api:window.CardElements,get blocks(){return blocks;},events,window};
+}
+const group=(id,items=[])=>({id,type:'elements',title:'Элементы',text:'',items});
+test('every contact is referenced by index without losing its icon, style or original data',()=>{
+ const f=fixture(),before=JSON.stringify(f.window.CardBuilder.getButton(0));
+ const id=f.api.fromButton(f.window.CardBuilder.getButton(0),{index:0,openEditor:false});
+ assert.ok(id);assert.equal(f.blocks[0].items[0].kind,'button');assert.equal(f.blocks[0].items[0].buttonIndex,0);
+ assert.equal(JSON.stringify(f.window.CardBuilder.getButton(0)),before);assert.deepEqual([...f.api.groupedButtons()],[0]);
+ assert.ok(f.events.includes(id));
+});
+test('contact moves between groups and back to contacts without duplicates',()=>{
+ const f=fixture([group('text-11111111'),group('text-22222222')]);
+ f.api.fromButton({}, {index:1,target:'text-11111111',openEditor:false});
+ f.api.fromButton({}, {index:1,target:'text-22222222',openEditor:false});
+ assert.equal(f.blocks[0].items.length,0);assert.equal(f.blocks[1].items.length,1);
+ f.api.transfer(f.blocks[1].items[0].id,'contacts');
+ assert.equal(f.blocks[1].items.length,0);assert.equal(f.api.groupedButtons().size,0);
+});
+test('PDFs, images and links can change group and be placed relative to a neighbouring element',()=>{
+ for(const kind of ['pdf','image','link']){
+  const item={id:'item-11111111',kind,label:'Тест',assetId:'asset'},target={id:'item-22222222',kind:'link',label:'Сайт',url:'https://example.com'};
+  const f=fixture([group('text-11111111',[item]),group('text-22222222',[target])]);
+  f.api.transfer(item.id,'text-22222222',{targetItem:target.id,after:false});
+  assert.equal(f.blocks[0].items.length,0);assert.deepEqual(f.blocks[1].items,[item,target]);
+  f.api.transfer(item.id,'text-22222222',{targetItem:target.id,after:true});
+  assert.deepEqual(f.blocks[1].items,[target,item]);
+  f.api.transfer(item.id,'new');assert.equal(f.blocks.length,3);assert.deepEqual(f.blocks[2].items,[item]);
+ }
+});
+test('failed transfers leave the source intact and removing a contact remaps references',()=>{
+ const item={id:'item-11111111',kind:'button',label:'',buttonIndex:1};
+ const full=Array.from({length:20},(_,i)=>({id:'item-'+i,kind:'link',label:'Сайт'}));
+ const f=fixture([group('text-11111111',[item]),group('text-22222222',full)]);
+ assert.equal(f.api.transfer(item.id,'text-22222222'),null);assert.deepEqual(f.blocks[0].items,[item]);
+ f.api.removeButton(0);assert.equal(f.blocks[0].items[0].buttonIndex,0);
+ f.api.removeButton(0);assert.equal(f.blocks[0].items.length,0);
+ const g=fixture(Array.from({length:20},(_,i)=>group('text-'+i,i===0?[item]:[])));
+ assert.equal(g.api.transfer(item.id,'new'),null);assert.deepEqual(g.blocks[0].items,[item]);
+});
+
+test('gallery photos move into groups, between groups and return to the carousel without copying the file',()=>{
+ const f=fixture([group('text-11111111'),group('text-22222222')]);
+ const photoId='12345678-1234-1234-1234-123456789012';
+ f.api.transfer(null,'text-11111111',{photoId});
+ const item=f.blocks[0].items[0];assert.equal(item.kind,'photo');assert.equal(item.photoId,photoId);
+ f.api.transfer(item.id,'text-22222222');assert.equal(f.blocks[0].items.length,0);assert.deepEqual(f.blocks[1].items,[item]);
+ f.api.transfer(item.id,'carousel');assert.equal(f.blocks[1].items.length,0);
+});

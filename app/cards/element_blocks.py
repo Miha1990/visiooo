@@ -20,6 +20,10 @@ def safe_link(value):
 
 def validate_elements(content):
     total = 0
+    button_indices = set()
+    element_ids = set()
+    photo_ids = set()
+    gallery = set(content.get('galleryAssetIds', content.get('design', {}).get('carousel', {}).get('photos', [])))
     for block in content.get('textBlocks', []):
         items = block.get('items', [])
         if items and block.get('type') != 'elements':
@@ -28,6 +32,25 @@ def validate_elements(content):
         if len({item['id'] for item in items}) != len(items):
             raise ValidationError('Элементы блока должны иметь разные идентификаторы.')
         for item in items:
+            if item['id'] in element_ids:
+                raise ValidationError('Элементы визитки должны иметь разные идентификаторы.')
+            element_ids.add(item['id'])
+            if item['kind'] == 'button':
+                index = item.get('buttonIndex')
+                if type(index) is not int or not 0 <= index < len(content.get('buttons', [])) or index in button_indices:
+                    raise ValidationError('Контакт недоступен или уже размещён в другом блоке.')
+                if any(key in item for key in ('assetId', 'url', 'href')):
+                    raise ValidationError('Настройки контакта хранятся в самом контакте.')
+                button_indices.add(index)
+            elif 'buttonIndex' in item:
+                raise ValidationError('Неверная ссылка на контакт.')
+            if item['kind'] == 'photo':
+                photo_id = item.get('photoId')
+                if photo_id not in gallery or photo_id in photo_ids or any(key in item for key in ('assetId', 'url', 'href')):
+                    raise ValidationError('Фотография недоступна или уже размещена в другом блоке.')
+                photo_ids.add(photo_id)
+            elif 'photoId' in item:
+                raise ValidationError('Неверная ссылка на фотографию.')
             if item['kind'] in ('pdf', 'image') and not item.get('assetId'):
                 raise ValidationError('Загрузите файл элемента.')
             if item['kind'] == 'link' and (not item.get('url') or item.get('assetId')):

@@ -90,6 +90,10 @@ def send_to_catalog(user, pk, version, metadata):
         for original, shared in zip(content['galleryAssetIds'], definition['carousel']['photos']):
             if content.get('mediaLinks', {}).get(original):
                 content['mediaLinks'][shared] = content['mediaLinks'][original]
+            for block in content.get('textBlocks', []):
+                for element in block.get('items', []):
+                    if element.get('kind') == 'photo' and element.get('photoId') == original:
+                        element['photoId'] = shared
     from .designs import validate_design
     validate_design(definition)
     content['design'] = deepcopy(definition)
@@ -146,6 +150,11 @@ def customer_content(item, content, workspace, saved_keys, *, complete=False):
             for key, style in content['typography'].get('fields', {}).items():
                 if text_for(content, key) != text_for(blueprint, key):
                     style.pop('runs', None)
+    if not complete:
+        gallery = set(content.get('galleryAssetIds', content.get('design', {}).get('carousel', {}).get('photos', [])))
+        for block in content.get('textBlocks', []):
+            if 'items' in block:
+                block['items'] = [element for element in block['items'] if (element.get('kind') != 'button' or element.get('buttonIndex', -1) < len(content.get('buttons', []))) and (element.get('kind') != 'photo' or element.get('photoId') in gallery)]
     # Copy private uploads into the customer's workspace, once per source icon.
     copied = {}
     storage = private_storage()

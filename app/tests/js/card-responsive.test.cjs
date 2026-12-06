@@ -20,7 +20,7 @@ test('three columns keep their count and grow proportionally at different screen
 test('published layout applies grid settings, element offsets and resets without fixed screen coordinates',()=>{
  const node=dataset=>({dataset,style:{values:{},setProperty(k,v){this.values[k]=String(v);},removeProperty(k){delete this.values[k];}},hasAttribute:k=>k==='data-layout-button'&&dataset.layoutButton!==undefined});
  const body=node({}),grid=node({}),button=node({layoutButton:'0'}),bio=node({layoutBlock:'bio'});
- const card={querySelector:selector=>selector==='.contact-body'?body:selector==='.builder-contact-buttons'?grid:null,querySelectorAll:selector=>selector.startsWith('[data-block-icon-bank]')?[]:[button,bio]};
+ const card={querySelector:selector=>selector==='.contact-body'?body:selector==='.builder-contact-buttons'?grid:null,querySelectorAll:selector=>selector==='.contact-body'?[body]:selector==='.builder-contact-buttons'?[grid]:selector.startsWith('[data-block-icon-bank]')?[]:[button,bio]};
  const layout={containers:{contacts:{mode:'grid',columns:3,gap:12},body:{mode:'grid',columns:2,gap:16}},blocks:{bio:{widthMode:'fill',offsetX:5,offsetY:12}},buttons:{0:{span:1}}};
  responsive.apply(card,layout);
  assert.equal(grid.dataset.responsiveLayout,'grid');assert.equal(grid.style.values['--responsive-columns'],'3');
@@ -51,8 +51,16 @@ test('legacy tile sizes render independently and explicit sizes override old cel
 test('published contacts use independent dimensions even when a saved layout used a cell grid',()=>{
  const node=dataset=>({dataset,clientWidth:360,style:{values:{},setProperty(k,v){this.values[k]=String(v);},removeProperty(k){delete this.values[k];}},hasAttribute:k=>k==='data-layout-button'&&dataset.layoutButton!==undefined});
  const grid=node({}),button=node({layoutButton:'0',sizeShape:'icon'});
- const card={querySelector:s=>s==='.builder-contact-buttons'?grid:null,querySelectorAll:s=>s.startsWith('[data-block-icon-bank]')?[]:[button]};
+ const card={querySelector:s=>s==='.builder-contact-buttons'?grid:null,querySelectorAll:s=>s==='.contact-body'?[]:s==='.builder-contact-buttons'?[grid]:s.startsWith('[data-block-icon-bank]')?[]:[button]};
  responsive.apply(card,{containers:{contacts:{mode:'tiles',columns:4,gap:8}},buttons:{0:{widthMode:'fixed',widthPx:75,height:123,iconSize:12,shape:'icon'}}});
  assert.equal(grid.dataset.independentTiles,'true');assert.equal(grid.style.values['--responsive-cell'],'84px');
  assert.equal(button.style.values['--independent-width'],'75px');assert.equal(button.style.values['--independent-height'],'123px');
+});
+
+test('all element groups receive the same responsive grid settings as contacts',()=>{
+ const grid=()=>({dataset:{},clientWidth:360,style:{values:{},setProperty(k,v){this.values[k]=String(v);},removeProperty(k){delete this.values[k];}}});
+ const grids=[grid(),grid(),grid()];
+ const card={querySelectorAll:s=>s==='.builder-contact-buttons'?grids:[]};
+ responsive.apply(card,{containers:{contacts:{mode:'tiles',columns:4,gap:8}}});
+ for(const el of grids){assert.equal(el.dataset.independentTiles,'true');assert.equal(el.style.values['--responsive-cell'],'84px');assert.equal(el.style.values['--responsive-columns'],'4');}
 });

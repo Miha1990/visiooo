@@ -28,7 +28,9 @@ def block_has_content(content, key):
         return bool(content.get('phone') or content.get('email') or content.get('links'))
     if key == 'socials': return False if content.get('buttonLayout') == 'tiles' else bool(content.get('socials') or content.get('website'))
     if key == 'carousel':
-        return bool(content['galleryAssetIds'] if 'galleryAssetIds' in content else content.get('design', {}).get('carousel', {}).get('photos'))
+        grouped = {item['photoId'] for block in content.get('textBlocks', []) for item in block.get('items', []) if item.get('kind') == 'photo'}
+        grouped |= {original for original, shared in zip(content.get('galleryAssetIds', []), content.get('design', {}).get('carousel', {}).get('photos', [])) if shared in grouped}
+        return any(photo_id not in grouped for photo_id in (content['galleryAssetIds'] if 'galleryAssetIds' in content else content.get('design', {}).get('carousel', {}).get('photos', [])))
     if key == 'video':
         from .blocks import video_items
         return bool(video_items(content))
@@ -82,7 +84,10 @@ def media(request, pk):
             elif operation in ('remove_photo','earlier','later'):
                 photos = content.get('galleryAssetIds', [])
                 index = photos.index(request.POST.get('asset_id'))
-                if operation == 'remove_photo': photos.pop(index)
+                if operation == 'remove_photo':
+                    photo_id = photos.pop(index)
+                    for block in content.get('textBlocks', []):
+                        if 'items' in block: block['items'] = [item for item in block['items'] if item.get('kind') != 'photo' or item.get('photoId') != photo_id]
                 else:
                     target = index + (-1 if operation == 'earlier' else 1)
                     if 0 <= target < len(photos): photos[index], photos[target] = photos[target], photos[index]
@@ -91,7 +96,9 @@ def media(request, pk):
             save_card(request.user, pk, version, content)
         if ajax:
             card.refresh_from_db()
-            return JsonResponse({'version':card.draft_version,'gallery':card.draft.get('galleryAssetIds',[])})
+            payload = {'version':card.draft_version,'gallery':card.draft.get('galleryAssetIds',[])}
+            if card.draft.get('textBlocks'): payload['blocks'] = card.draft['textBlocks']
+            return JsonResponse(payload)
         messages.success(request, 'Содержимое обновлено в черновике. Опубликуйте визитку, чтобы изменения стали видны посетителям.')
     except (ValueError, ValidationError, Conflict) as error:
         if ajax:

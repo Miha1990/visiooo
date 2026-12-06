@@ -79,10 +79,11 @@
  }
  function apply(card,layout){
   for(const [key,selector]of [['body','.contact-body'],['contacts','.builder-contact-buttons']]){
-   const el=card.querySelector(selector);if(!el)continue;const config=layout.containers?.[key];
+   for(const el of card.querySelectorAll(selector)){const config=layout.containers?.[key];
    el.dataset.responsiveLayout=config?.mode||'';
    if(config){el.style.setProperty('--responsive-columns',columns(config));el.style.setProperty('--responsive-gap',(config.gap??(key==='body'?12:8))+'px');el.style.setProperty('--responsive-align',config.align||'stretch');}
    if(key==='contacts'){el.dataset.independentTiles='true';tileSettings.set(el,config);measureTiles(el);}
+   }
   }
   card.querySelectorAll('[data-layout-block],[data-layout-button]').forEach(el=>{
    const button=el.hasAttribute('data-layout-button'),key=button?el.dataset.layoutButton:el.dataset.layoutBlock,config=(button?layout.buttons:layout.blocks)?.[key]||{};
@@ -97,7 +98,7 @@
    if(button&&container&&!config.shape)el.dataset.sizeShape='square';
    if(!button&&key==='avatar'&&config.widthMode&&config.widthMode!=='fixed')card.dataset.fixedAvatar='false';
   });
-  const contacts=card.querySelector('.builder-contact-buttons');if(contacts){measureTiles(contacts);renderCells(contacts,layout);tileSettings.set(contacts,{...tileSettings.get(contacts),layout});if(root.ResizeObserver&&!tileObservers.has(contacts)){const observer=new root.ResizeObserver(()=>{const settings=tileSettings.get(contacts);measureTiles(contacts);if(settings?.layout)renderCells(contacts,settings.layout);});observer.observe(contacts);tileObservers.set(contacts,observer);}}
+  for(const contacts of card.querySelectorAll('.builder-contact-buttons')){measureTiles(contacts);renderCells(contacts,layout);tileSettings.set(contacts,{...tileSettings.get(contacts),layout});if(root.ResizeObserver&&!tileObservers.has(contacts)){const observer=new root.ResizeObserver(()=>{const settings=tileSettings.get(contacts);measureTiles(contacts);if(settings?.layout)renderCells(contacts,settings.layout);});observer.observe(contacts);tileObservers.set(contacts,observer);}}
   for(const [role,template]of bank(card))paintIcon(card,role,template);
  }
  return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,resizeButton,setBlockIcon,GRID,pixels,innerWidth,gridColumns,gridMetrics,snap,pack,placements,enableCells,commitCells,emptyCell,refreshCells:renderCells};

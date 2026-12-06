@@ -8,7 +8,7 @@ test('photos open only outside editing, retain their source and intrinsic size, 
   append(...children){this.children.push(...children);}
   addEventListener(type,fn){this.events[type]=fn;}
   matches(){return this.tagName==='img';}
-  closest(selector){return selector==='.editor'?editor:selector==='[data-photo-link]'&&this.linked?{}:null;}
+  closest(selector){return selector==='[data-layout-button]'&&this.contactIcon?{}:selector==='.editor'?editor:selector==='[data-photo-link]'&&this.linked?{}:null;}
   querySelector(){return this.children.find(el=>el.attrs.class==='photo-viewer-scroll');}
   showModal(){this.open=true;}
   close(){this.open=false;}
@@ -36,5 +36,7 @@ test('photos open only outside editing, retain their source and intrinsic size, 
  editor.dataset.view='edit';listeners.keydown({target:image,key:'Enter',preventDefault:()=>intercepted=true});assert.equal(intercepted,false);
  editor.dataset.view='preview';image.linked=true;intercepted=false;
  listeners.click({target:image,detail:0,preventDefault:()=>intercepted=true,stopImmediatePropagation(){}});
+ assert.equal(intercepted,false);assert.equal(dialog.open,false);
+ image.linked=false;image.contactIcon=true;listeners.click({target:image,detail:0,preventDefault:()=>intercepted=true,stopImmediatePropagation(){}});
  assert.equal(intercepted,false);assert.equal(dialog.open,false);
 });

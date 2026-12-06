@@ -77,7 +77,7 @@ function fixture(contacts=false,keys=['identity','bio','video']){
   dispatchEvent(event){this.fire(event.type,event);}
   remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(el=>el!==this);}
   getBoundingClientRect(){return this.rect;}
-  closest(selector){if(selector==='[hidden]')return this.hidden?this:this.parentElement?.closest(selector)||null;if(selector.includes('data-layout-button')&&this.hasAttribute('data-layout-button'))return this;if(selector.includes('data-layout-block')&&this.dataset.layoutBlock)return this;if(selector.includes('block-move-grip')&&this.classList.contains('block-move-grip'))return this;return this.parentElement?.closest(selector)||null;}
+  closest(selector){if(selector.includes('data-element-id')&&this.dataset.elementId)return this;if(selector.includes('data-slide-id')&&this.dataset.slideId)return this;if(selector==='[hidden]')return this.hidden?this:this.parentElement?.closest(selector)||null;if(selector.includes('data-layout-button')&&this.hasAttribute('data-layout-button'))return this;if(selector.includes('data-layout-block')&&this.dataset.layoutBlock)return this;if(selector.includes('block-move-grip')&&this.classList.contains('block-move-grip'))return this;return this.parentElement?.closest(selector)||null;}
   querySelector(selector){if(selector===':scope>.block-move-grip')return this.children.find(el=>el.classList.contains('block-move-grip'))||null;if(selector===':scope>.inline-edit-block')return this.children.find(el=>el.classList.contains('inline-edit-block'))||null;return null;}
   querySelectorAll(selector){return selector==='button'?this.children.filter(el=>el.tagName==='button'):[];}
  }
@@ -89,7 +89,7 @@ function fixture(contacts=false,keys=['identity','bio','video']){
  form.elements={namedItem:key=>fields[key]};
  const originalQuery=card.querySelector.bind(card);
  card.querySelector=selector=>{if(selector==='.carousel-slide'&&keys.includes('carousel'))return {};if(selector.startsWith('[data-layout-block='))return blocks.find(el=>el.dataset.layoutBlock===selector.match(/"([\w-]+)"/)[1])||null;if(selector.startsWith('[data-layout-button='))return buttons.find(el=>el.dataset.layoutButton===selector.match(/"(\d+)"/)[1])||null;return originalQuery(selector);};
- card.querySelectorAll=selector=>selector.includes('[data-layout-block')?[...blocks,...buttons]:selector===':scope>[data-layout-button]'?card.children.filter(el=>el.hasAttribute('data-layout-button')):selector.includes('.inline-remove-block')?blocks.flatMap(el=>el.children.filter(c=>c.classList.contains('inline-edit-block')||c.classList.contains('inline-remove-block')||c.classList.contains('block-move-grip'))):[];
+ card.querySelectorAll=selector=>selector==='.carousel-slide'?(keys.includes('carousel')?[{hidden:false}]:[]):selector.includes('[data-layout-block')?[...blocks,...buttons]:selector===':scope>[data-layout-button]'?card.children.filter(el=>el.hasAttribute('data-layout-button')):selector.includes('.inline-remove-block')?blocks.flatMap(el=>el.children.filter(c=>c.classList.contains('inline-edit-block')||c.classList.contains('inline-remove-block')||c.classList.contains('block-move-grip'))):[];
  editor.querySelector=selector=>selector==='.phone-preview'?preview:null;preview.querySelector=()=>card;
  const config={},selected=[];let editingOptions;let frame,timer,scroll=0;
  const window={CardEditorDrag:drag,CardBuilder:{isRemoved:()=>false},CardVideos:{fromForm:()=>[{url:'video'}]},CardLayout:{get:()=>config,refresh(){},setEditing(card,value,options){editingOptions={value,...options};},select(card,el){selected.push(el);},set(c,next){Object.assign(config,next);}},scrollY:200,scrollBy({top}){scroll+=top;this.scrollY+=top;},events:{},addEventListener(key,fn){(this.events[key]??=[]).push(fn);}};
@@ -212,7 +212,7 @@ test('cancelling a live insertion restores the original flow without saving',()=
 function fileFixture(){
  const f=fixture(2,['identity','contacts','carousel','video']),group=f.blocks[1];
  group.rect=rect(450,100);for(const b of f.buttons)group.append(b);
- const query=f.card.querySelectorAll;f.card.querySelectorAll=selector=>selector.includes('[data-layout-block')?f.blocks:query(selector);
+ const query=f.card.querySelectorAll;f.card.querySelectorAll=selector=>selector==='.carousel-slide'?(keys.includes('carousel')?[{hidden:false}]:[]):selector.includes('[data-layout-block')?f.blocks:query(selector);
  group.querySelectorAll=selector=>selector===':scope>[data-layout-button]'?f.buttons:[];
  f.window.CardBuilder.getButton=()=>({kind:'file'});
  const calls=[];
@@ -239,4 +239,41 @@ test('a held PDF can leave contacts on touch, while cancellation keeps the PDF i
  const g=fileFixture(),down={...g.event(g.buttons[0]),clientX:14,clientY:164};
  g.card.fire('pointerdown',down);g.fire('pointermove',{...down,clientY:960});g.fire('pointercancel',down);
  assert.equal(g.calls.length,0);assert.equal(g.buttons[0].parentElement,g.blocks[1]);
+});
+
+test('phone, email, social and website tiles can leave contacts just like PDF files',()=>{
+ for(const kind of ['phone','email','telegram','instagram','whatsapp','website','link']){
+  const f=fileFixture();f.window.CardBuilder.getButton=()=>({kind});
+  const down={...f.event(f.buttons[0]),clientX:14,clientY:164};
+  f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:960});f.fire('pointerup',down);
+  assert.equal(f.calls.length,1,kind);assert.equal(JSON.parse(f.fields.layout_data.value).order[3],'text-12345678');
+ }
+});
+
+test('PDF, image and link elements drag between groups, reorder within a group and cancel safely',()=>{
+ for(const kind of ['pdf','image','link','button','photo']){
+  const f=fileFixture(),source=f.blocks[1],dest=f.blocks[2],item=new source.constructor({'data-element-id':'item-11111111'}),neighbour=new source.constructor({'data-element-id':'item-22222222'});
+  source.rect=rect(450,200);dest.rect=rect(750,200);item.rect=rect(460,60);neighbour.rect=rect(540,60);
+  source.append(item,neighbour);source.querySelectorAll=()=>[item,neighbour];dest.querySelectorAll=()=>[];
+  f.window.CardTextBlocks={get:()=>[{id:'contacts',type:'elements',items:[{id:item.dataset.elementId,kind}]},{id:'carousel',type:'elements',items:[]}]};
+  // Use real dynamic group IDs in production; the fixture uses these existing block names.
+  const calls=[];f.window.CardElements={transfer:(...args)=>{calls.push(args);return 'carousel';}};
+  const down={...f.event(item),clientY:480};f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:820});
+  assert.equal(calls.length,0);f.fire('pointerup',down);assert.equal(calls[0][0],item.dataset.elementId,kind);assert.equal(calls[0][1],'carousel',kind);
+  calls.length=0;f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:580});f.fire('pointerup',down);
+  assert.equal(calls[0][2].targetItem,neighbour.dataset.elementId);assert.equal(calls[0][2].after,true);
+  calls.length=0;f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:820});f.fire('pointercancel',down);assert.equal(calls.length,0);
+ }
+});
+
+test('a photo can be dragged from the carousel into a standalone block with mouse or touch',()=>{
+ for(const touch of [false,true]){
+  const f=fileFixture(),carousel=f.blocks[2],slide=new carousel.constructor({'data-slide-id':'12345678-1234-1234-1234-123456789012'});
+  carousel.rect=rect(750,200);slide.rect=rect(760,160);carousel.append(slide);carousel.querySelectorAll=()=>[slide];
+  const calls=[];f.window.CardElements={transfer:(...args)=>{calls.push(args);const el=new carousel.constructor({'data-layout-block':'text-12345678'});el.rect=rect(1100);f.card.append(el);f.blocks.push(el);return 'text-12345678';}};
+  const point={identifier:2,clientX:150,clientY:800},down={...f.event(slide),clientY:800,touches:[point]};
+  if(touch){f.card.fire('touchstart',down);f.hold();f.fire('touchmove',{...down,touches:[{...point,clientY:80}]});f.fire('touchend',{...down,changedTouches:[point]});}
+  else{f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:80});f.fire('pointerup',down);}
+  assert.equal(calls.length,1);assert.equal(calls[0][1],'new');assert.equal(calls[0][2].photoId,slide.dataset.slideId);assert.equal(JSON.parse(f.fields.layout_data.value).order[0],'text-12345678');
+ }
 });

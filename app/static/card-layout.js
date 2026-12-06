@@ -124,7 +124,7 @@
     state.handles?.();
     card.dispatchEvent(new Event('card:layout-applied'));
   }
-  window.CardLayout={refresh:apply,removeButton(form,index){window.CardTypography?.removeButton(form,index);const card=document.querySelector('.phone-preview .contact-card'),state=states.get(card);if(!state)return;const next={};for(const [key,value]of Object.entries(state.layout.buttons||{})){const i=Number(key);if(i!==index)next[i>index?i-1:i]=value;}state.layout.buttons=next;if(state.layout.buttonOrder)state.layout.buttonOrder=state.layout.buttonOrder.filter(i=>i!==index).map(i=>i>index?i-1:i);const input=form.elements.namedItem('layout_data');if(input)input.value=JSON.stringify(state.layout);},setDaisy(card,data){const state=states.get(card)||read(card);state.daisy=data;states.set(card,state);renderDaisy(card,data);}};
+  window.CardLayout={refresh:apply,removeButton(form,index){window.CardElements?.removeButton(index);window.CardTypography?.removeButton(form,index);const card=document.querySelector('.phone-preview .contact-card'),state=states.get(card);if(!state)return;const next={};for(const [key,value]of Object.entries(state.layout.buttons||{})){const i=Number(key);if(i!==index)next[i>index?i-1:i]=value;}state.layout.buttons=next;if(state.layout.buttonOrder)state.layout.buttonOrder=state.layout.buttonOrder.filter(i=>i!==index).map(i=>i>index?i-1:i);const input=form.elements.namedItem('layout_data');if(input)input.value=JSON.stringify(state.layout);},setDaisy(card,data){const state=states.get(card)||read(card);state.daisy=data;states.set(card,state);renderDaisy(card,data);}};
   window.CardLayout.get=card=>states.get(card)?.layout||{};
   window.CardLayout.resizeButton=resizeButton;
   window.CardLayout.resizeIcon=resizeIcon;

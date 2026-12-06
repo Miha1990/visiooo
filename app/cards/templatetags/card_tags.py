@@ -65,7 +65,9 @@ def customer_blocks(content, visual_editor=False):
 
 @register.simple_tag(takes_context=True)
 def card_buttons(context):
-    return button_items(context, context['content'].get('buttons', []))
+    content = context['content']
+    grouped = {item['buttonIndex'] for block in content.get('textBlocks', []) for item in block.get('items', []) if item.get('kind') == 'button'}
+    return [button for button in button_items(context, content.get('buttons', [])) if button['index'] not in grouped]
 
 
 @register.simple_tag(takes_context=True)
@@ -215,7 +217,20 @@ def gallery_playback(content, kind):
 def element_items(context, block):
     from django.urls import reverse
     card = context.get('card'); result = []
+    buttons = {button['index']:button for button in button_items(context, context['content'].get('buttons', []))} if any(item.get('kind') == 'button' for item in block.get('items', [])) else {}
+    photos = {photo['id']:photo for photo in _all_gallery_images(context)} if any(item.get('kind') == 'photo' for item in block.get('items', [])) else {}
+    if context.get('template_preview'):
+        for pk in context['content'].get('design', {}).get('carousel', {}).get('photos', []):
+            photos.setdefault(pk, {'id':pk, 'url':reverse('template_photo', args=[pk])})
     for item in block.get('items', []):
+        if item.get('kind') == 'photo':
+            photo = photos.get(item.get('photoId'))
+            if photo: result.append({**item, 'kind':'image', 'url':photo['url'], 'preview_url':image_preview(photo['url']), 'href':context['content'].get('mediaLinks', {}).get(item['photoId'], '')})
+            continue
+        if item.get('kind') == 'button':
+            button = buttons.get(item.get('buttonIndex'))
+            if button: result.append({**item, 'button':button})
+            continue
         url = item.get('url', '')
         if item.get('assetId'):
             if context.get('template_preview'):
@@ -226,7 +241,7 @@ def element_items(context, block):
     return result
 
 
-def _gallery_images(context):
+def _all_gallery_images(context):
     from django.urls import reverse
     content=context['content']; card=context.get('card')
     if context.get('template_preview') and 'galleryAssetIds' in content:
@@ -236,6 +251,19 @@ def _gallery_images(context):
     if 'galleryAssetIds' in content and card and not context.get('example_assets'):
         return [{'id':pk,'url':reverse('preview_asset',args=[card.pk,pk]) if context.get('preview') else reverse('public_asset',args=[card.public_id,pk])} for pk in content['galleryAssetIds']]
     return [{'id':pk,'url':reverse('template_photo',args=[pk])} for pk in content.get('design',{}).get('carousel',{}).get('photos',[])]
+
+
+@register.simple_tag(takes_context=True)
+def element_gallery(context):
+    return _all_gallery_images(context)
+
+
+def _gallery_images(context):
+    grouped = {item['photoId'] for block in context['content'].get('textBlocks', []) for item in block.get('items', []) if item.get('kind') == 'photo'}
+    if context.get('template_preview'):
+        content = context['content']
+        grouped |= {original for original, shared in zip(content.get('galleryAssetIds', []), content.get('design', {}).get('carousel', {}).get('photos', [])) if shared in grouped}
+    return [photo for photo in _all_gallery_images(context) if photo['id'] not in grouped]
 
 
 @register.simple_tag

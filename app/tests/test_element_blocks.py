@@ -62,6 +62,77 @@ class ElementBlockTests(TestCase):
             b''.join(asset.streaming_content)
         self.assertEqual(card.draft['layout']['avatarAlign'],'center')
 
+    def test_grouped_contacts_keep_icons_geometry_and_links_through_template_and_publication(self):
+        from cards.button_builder import clean_buttons
+        self.prepare()
+        content = deepcopy(self.card.draft)
+        content.update(buttonLayout='tiles', buttons=clean_buttons([
+            {'kind':'phone','label':'Мастер','value':'+79991234567','icon':{'source':'auto','size':30},'appearance':'plain'},
+            {'kind':'telegram','label':'Telegram','value':'https://t.me/master_test'},
+            {'kind':'email','label':'Почта','value':'test@example.com'},
+        ]))
+        content['layout']['buttons'] = {'0':{'shape':'circle','cells':{'width':1,'height':1}}, '1':{'cells':{'width':2,'height':1}}}
+        content['textBlocks'][0]['items'] = [{'id':'item-12345678','kind':'button','label':'','buttonIndex':1}, {'id':'item-87654321','kind':'button','label':'','buttonIndex':0}]
+        save_card(self.admin,self.card.pk,self.card.draft_version,content)
+        fixtures.FlexibleTemplateTests.send(self)
+        user, workspace = fixtures.FlexibleTemplateTests.customer(self)
+        self.assertEqual(self.client.post('/app/templates',{'template_id':self.item.pk}).status_code,303)
+        card = Card.objects.get(workspace=workspace)
+        self.assertEqual(card.draft['textBlocks'],content['textBlocks'])
+        self.assertEqual(card.draft['buttons'],content['buttons'])
+        self.assertEqual(card.draft['layout']['buttons'],content['layout']['buttons'])
+        from django.utils import timezone
+        user.email_verified_at=timezone.now();user.save(update_fields=['email_verified_at'])
+        publish_card(user,card.pk,card.draft_version)
+        response=Client().get(f'/c/{card.public_id}')
+        html=response.content.decode()
+        for index in range(3): self.assertContains(response,f'data-layout-button="{index}"',count=1)
+        self.assertIn('href="tel:+79991234567"',html)
+        self.assertIn('href="https://t.me/master_test"',html)
+        self.assertLess(html.index('data-element-id="item-12345678"'),html.index('data-element-id="item-87654321"'))
+        self.assertContains(response,'element-button-grid',count=2)
+
+    def test_grouped_gallery_photo_survives_template_copy_and_is_not_duplicated_in_carousel(self):
+        self.prepare()
+        from cards.visual_views import upload_gallery
+        upload_gallery(self.admin,self.card.pk,self.card.draft_version,photo())
+        self.card.refresh_from_db()
+        content=deepcopy(self.card.draft);photo_id=content['galleryAssetIds'][0]
+        content['mediaLinks']={photo_id:'https://example.com/course'}
+        content['textBlocks'][0]['items']=[{'id':'item-12345678','kind':'photo','label':'Курс','photoId':photo_id}]
+        save_card(self.admin,self.card.pk,self.card.draft_version,content)
+        fixtures.FlexibleTemplateTests.send(self)
+        user,workspace=fixtures.FlexibleTemplateTests.customer(self)
+        response=self.client.post('/app/templates',{'template_id':self.item.pk})
+        self.assertEqual(response.status_code,303,response.content)
+        card=Card.objects.get(workspace=workspace)
+        shared=card.draft['textBlocks'][0]['items'][0]['photoId']
+        self.assertNotEqual(shared,photo_id)
+        self.assertIn(shared,card.draft['design']['carousel']['photos'])
+        validate_content(card.draft,workspace=workspace)
+        from django.utils import timezone
+        user.email_verified_at=timezone.now();user.save(update_fields=['email_verified_at'])
+        publish_card(user,card.pk,card.draft_version)
+        page=Client().get(f'/c/{card.public_id}')
+        self.assertContains(page,'data-element-id="item-12345678"',count=1)
+        self.assertNotContains(page,f'data-slide-id="{shared}"')
+        self.assertContains(page,'https://example.com/course')
+        invalid=deepcopy(card.draft);invalid['textBlocks'][0]['items'][0]['photoId']=photo_id
+        with self.assertRaises(ValidationError):validate_content(invalid,workspace=workspace)
+
+    def test_grouped_contacts_reject_missing_duplicate_and_forged_references(self):
+        self.prepare()
+        content=deepcopy(self.card.draft)
+        content.update(buttonLayout='tiles',buttons=[{'kind':'phone','label':'Мастер','value':'+79991234567'}])
+        item={'id':'item-12345678','kind':'button','label':'','buttonIndex':0}
+        content['textBlocks'][0]['items']=[item]
+        validate_content(content,workspace=self.card.workspace)
+        for patch in [{'buttonIndex':1},{'buttonIndex':True},{'assetId':'00000000-0000-0000-0000-000000000000'},{'url':'https://example.com'}]:
+            invalid=deepcopy(content);invalid['textBlocks'][0]['items'][0].update(patch)
+            with self.assertRaises(ValidationError):validate_content(invalid,workspace=self.card.workspace)
+        invalid=deepcopy(content);invalid['textBlocks'].append({'id':'text-87654321','type':'elements','title':'Другой','text':'','items':[{**item,'id':'item-87654321'}]})
+        with self.assertRaises(ValidationError):validate_content(invalid,workspace=self.card.workspace)
+
     def test_upload_rejects_stale_version_invalid_pdf_and_nonexistent_block_without_leaking_assets(self):
         self.prepare();version=self.card.draft_version
         self.assertEqual(self.upload(SimpleUploadedFile('bad.pdf',b'%PDF-1.4 broken')).status_code,400)

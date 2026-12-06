@@ -46,6 +46,7 @@
         editor.querySelectorAll('input[name="draft_version"]').forEach(input=>input.value=result.version);
         for(const photo of photos())if(!result.gallery.includes(photo.dataset.galleryId))photo.remove();
         for(const id of result.gallery){const photo=photos().find(el=>el.dataset.galleryId===id);if(photo)grid.append(photo);}
+        if(Array.isArray(result.blocks))window.CardTextBlocks?.set(result.blocks);
         before=null;preview(result.gallery);document.getElementById('editor-form')?.dispatchEvent(new Event('card:media-saved'));status.textContent='Сохранено. Опубликуйте визитку, чтобы обновить фотографии для посетителей.';
       }catch(error){failed(error.message||'Не удалось сохранить фотографии.');}
       finally{busy=false;section.inert=false;}
