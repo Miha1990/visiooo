@@ -19,6 +19,14 @@ def block_title(context, content, key, fallback='', text_key=''):
 
 
 @register.simple_tag
+def cover_position(content):
+    from django.utils.html import format_html
+    position = content.get('layout', {}).get('coverPosition')
+    if not position: return ''
+    return format_html(';--cover-position-x:{}%;--cover-position-y:{}%', position['x'], position['y'])
+
+
+@register.simple_tag
 def rich_text(content, key, text):
     from cards.typography import render_text
     return render_text(content, key, text)

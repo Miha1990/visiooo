@@ -53,3 +53,5 @@
 .shape-tools{flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box}
 
 .contact-card [data-layout-block=avatar][data-avatar-align]:not([data-avatar-align=""]):not(.avatar-on-cover)>.contact-avatar{translate:var(--avatar-offset-x,0px) 0}
+
+.contact-card .cover-photo{object-position:var(--cover-position-x,50%) var(--cover-position-y,50%)}

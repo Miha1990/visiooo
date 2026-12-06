@@ -337,6 +337,7 @@
   for(const [key,label]of [['cover','Обложка'],['avatar','Фото профиля'],['logo','Логотип']]){
     const upload=cover.querySelector(`.builder-image-${key==='cover'?'header':key} input[type=file]`);if(!upload)continue;
     const d=dialog(label,form);d.dataset.blockTitleEditor=key;d.append(button('Изменить изображение',()=>upload.click(),'button secondary'),button('Готово',()=>d.close(),'button'));blockEditors.set(key,d);
+    if(key==='cover')d.append(button('Расположить фото в рамке',()=>window.CardCoverPosition?.open(),'button secondary'));
     if(key==='avatar'){const align=node('select',{'aria-label':'Расположение фото профиля'});for(const [value,title]of [['left','Слева'],['center','По центру'],['right','Справа']])align.append(node('option',{value},title));const label=node('label',{},'Расположение фото вне шапки');label.append(align);d.append(label);align.onchange=()=>{const card=editor.querySelector('.contact-card'),layout=window.CardLayout.get(card);layout.avatarAlign=align.value;window.CardLayout.set(card,layout);field('layout_data').value=JSON.stringify(layout);field('layout_data').dispatchEvent(new Event('input',{bubbles:true}));};d.addEventListener('toggle',()=>{if(d.open)align.value=window.CardLayout.get(editor.querySelector('.contact-card')).avatarAlign||'left';});}
   }
   for(const [key,label]of [['contacts','Контакты'],['socials','Соцсети']]){

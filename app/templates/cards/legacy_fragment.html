@@ -1,5 +1,5 @@
 {% load static card_tags %}
-<article class="contact-card template-{{ content.template }}{% if content.headerAssetId %} has-header{% endif %}" data-button-layout="{{ content.buttonLayout }}" data-card-font="{{ content.typography.font|default:'default' }}" style="--accent:{{ content.accent }}">{% if content.typography %}<div hidden data-card-typography>{{ content.typography|json_script }}</div>{% endif %}
+<article class="contact-card template-{{ content.template }}{% if content.headerAssetId %} has-header{% endif %}" data-button-layout="{{ content.buttonLayout }}" data-card-font="{{ content.typography.font|default:'default' }}" style="--accent:{{ content.accent }}{% cover_position content %}">{% if content.typography %}<div hidden data-card-typography>{{ content.typography|json_script }}</div>{% endif %}
   {% if preview or content.headerAssetId or content.logoAssetId %}<div class="contact-cover" data-content-block="cover" {% if not content.headerAssetId and not content.logoAssetId %}hidden{% endif %}>
     {% block_title content 'cover' %}{% include 'cards/logo.html' %}
     {% if content.headerAssetId %}
