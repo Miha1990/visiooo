@@ -405,7 +405,11 @@ summary::-webkit-details-marker { display: none; }
 .payment-history p { margin: 8px 0 0; font-size: 12px; }
 .publication-conditions { padding: 15px; border: 1px solid #dce2d9; border-radius: 8px; margin-bottom: 22px; font-size: 11px; overflow-wrap: anywhere; }
 .publication-conditions p { white-space: normal; margin: 8px 0 0; }
-.public-legal { width: min(420px,100%); margin: 20px auto 0; font-size: 11px; text-align: center; color: #53636a; }
+.public-legal { width: min(420px,100%); margin: 20px auto 0; padding: 0 16px max(24px,env(safe-area-inset-bottom)); box-sizing: border-box; font-size: 11px; text-align: center; color: #53636a; }
+.public-legal-links{line-height:1.8}
+.created-with{display:inline-flex;align-items:center;justify-content:center;gap:10px;max-width:100%;min-height:44px;box-sizing:border-box;margin-top:18px;padding:8px 14px 8px 8px;border:1px solid #dfe5ec;border-radius:16px;background:linear-gradient(135deg,#fff,#f0f4fc);box-shadow:0 3px 12px #172b4508;color:#526078;text-decoration:none;font:12px/1.5 system-ui,sans-serif;transition:border-color .15s,box-shadow .15s}
+.created-with strong{color:#2457db;font-weight:650;white-space:nowrap}.created-with-mark{display:grid;place-content:center;grid-auto-flow:column;flex:none;width:30px;height:30px;border-radius:10px;background:#2457db;color:white;font-size:24px;font-weight:750;line-height:1}.created-with-mark>span{color:#a7c3ff}.created-with-arrow{flex:none;color:#7187ac;font-size:17px}.created-with:hover{border-color:#a8bee9;box-shadow:0 4px 16px #2457db14}.created-with:focus-visible{outline:3px solid #2457db;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){.created-with{transition:none}}
 @media(max-width:600px) { .billing-plans { grid-template-columns: 1fr; } .payment-history article { flex-direction: column; align-items: start; } .header nav { gap: 10px; font-size: 11px; } .header .brand { font-size: 21px; } .header nav .text-button { font-size: 11px; } }
 @media(max-width:600px) { .header { gap: 12px; } .header .brand { flex-shrink: 0; } .header nav { min-width: 0; flex-wrap: wrap; justify-content: flex-end; } }
 .owner-preview-nav{width:min(100%,540px);margin:0 auto;padding:12px 16px;box-sizing:border-box}
