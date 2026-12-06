@@ -14,9 +14,18 @@
   title.textContent=window.CardBlockTitles?.get?.(block.id,block.title)??block.title??'';title.hidden=!title.textContent;
   let list=el.querySelector('.card-elements');if(!list){list=node('div',{class:'card-elements'});el.append(list);}
   const signature=JSON.stringify([block.items||[],form.elements.namedItem('button_items')?.value,form.elements.namedItem('media_links')?.value]);if(list.dataset.signature===signature)return;list.dataset.signature=signature;list.replaceChildren();
-  for(const item of block.items||[]){const row=node('article',{class:'card-element','data-element-id':item.id}),url=item.kind==='photo'?photoUrl(item.photoId):item.assetId?assetUrl(item.assetId):safe(item.url);
-   if(item.kind==='button'){const itemData=window.CardBuilder?.getButton(item.buttonIndex)||JSON.parse(form.elements.namedItem('button_items')?.value||'[]')[item.buttonIndex];if(itemData){const grid=node('div',{class:'builder-contact-buttons element-button-grid'}),tile=window.CardButtons.create(editor.querySelector('.contact-card'),itemData,item.buttonIndex);if(tile)grid.append(tile);row.append(grid);}}
-   else if(item.kind==='image'||item.kind==='photo'){const img=node('img',{src:window.PhotoViewer?.previewUrl(url)||url,'data-photo-full':url,alt:item.label||'Фото',loading:'lazy',decoding:'async'}),href=safe(item.kind==='photo'?JSON.parse(form.elements.namedItem('media_links')?.value||'{}')[item.photoId]:item.href);if(href){const a=node('a',{href,target:'_blank',rel:'noopener noreferrer','data-photo-link':''});a.append(img);row.append(a);}else row.append(img);if(item.label)row.append(node('p',{},item.label));}
+  let buttonGrid=null;
+  for(const item of block.items||[]){
+   if(item.kind==='button'){
+    const itemData=window.CardBuilder?.getButton(item.buttonIndex)||JSON.parse(form.elements.namedItem('button_items')?.value||'[]')[item.buttonIndex];
+    if(!itemData)continue;
+    if(!buttonGrid){buttonGrid=node('div',{class:'builder-contact-buttons element-button-grid'});list.append(buttonGrid);}
+    const tile=window.CardButtons.create(editor.querySelector('.contact-card'),itemData,item.buttonIndex);
+    if(tile){tile.dataset.elementId=item.id;buttonGrid.append(tile);}continue;
+   }
+   buttonGrid=null;
+   const row=node('article',{class:'card-element','data-element-id':item.id}),url=item.kind==='photo'?photoUrl(item.photoId):item.assetId?assetUrl(item.assetId):safe(item.url);
+   if(item.kind==='image'||item.kind==='photo'){const img=node('img',{src:window.PhotoViewer?.previewUrl(url)||url,'data-photo-full':url,alt:item.label||'Фото',loading:'lazy',decoding:'async'}),href=safe(item.kind==='photo'?JSON.parse(form.elements.namedItem('media_links')?.value||'{}')[item.photoId]:item.href);if(href){const a=node('a',{href,target:'_blank',rel:'noopener noreferrer','data-photo-link':''});a.append(img);row.append(a);}else row.append(img);if(item.label)row.append(node('p',{},item.label));}
    else row.append(node('a',{class:'card-pdf-button',href:url,...(item.kind==='link'?{target:'_blank',rel:'noopener noreferrer'}:{})},item.label||'Открыть файл'));
    list.append(row);
   }

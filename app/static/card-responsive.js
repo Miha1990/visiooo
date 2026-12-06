@@ -2,20 +2,21 @@
 (function(root,factory){const api=factory(root);if(typeof module==='object')module.exports=api;else root.CardResponsive=api;})(typeof window==='object'?window:globalThis,function(root){
  const banks=new WeakMap(),tileObservers=new WeakMap(),tileSettings=new WeakMap();
  const GRID=Object.freeze({cell:72,gap:10,maxColumns:16,maxRows:8});
- const integer=(value,min,max)=>Math.max(min,Math.min(max,Math.round(value)));
+ const integer=(value,min,max)=>Math.max(min,Math.min(max,Math.round(Number.isFinite(Number(value))?Number(value):min)));
  const pixels=(count,cell=GRID.cell)=>count*cell+(count-1)*GRID.gap;
  function innerWidth(el){const style=root.getComputedStyle?.(el);return Math.max(0,el.clientWidth-(parseFloat(style?.paddingLeft)||0)-(parseFloat(style?.paddingRight)||0));}
  const gridColumns=width=>integer(Math.floor((width+GRID.gap)/(GRID.cell+GRID.gap)),1,GRID.maxColumns);
  function gridMetrics(width){const columns=gridColumns(width),cell=Math.max(0,(width-(columns-1)*GRID.gap)/columns);return {columns,cell,gap:GRID.gap,step:cell+GRID.gap};}
  const snap=(size,delta=0,max=GRID.maxColumns,cell=GRID.cell)=>integer(Math.floor((size+GRID.gap)/(cell+GRID.gap)+0.5)+Math.sign(delta)*Math.floor(Math.abs(delta)/(cell+GRID.gap)+0.5),1,max);
  function pack(items,count,anchor=null){
-  const occupied=new Set(),result=new Map();
+  count=integer(count,1,GRID.maxColumns);
+  const occupied=new Set(),result=new Map();let bottom=0;
   const free=p=>{for(let y=p.row;y<p.row+p.height;y++)for(let x=p.column;x<p.column+p.width;x++)if(occupied.has(x+','+y))return false;return true;};
-  const reserve=(id,p)=>{result.set(id,p);for(let y=p.row;y<p.row+p.height;y++)for(let x=p.column;x<p.column+p.width;x++)occupied.add(x+','+y);};
+  const reserve=(id,p)=>{result.set(id,p);bottom=Math.max(bottom,p.row+p.height);for(let y=p.row;y<p.row+p.height;y++)for(let x=p.column;x<p.column+p.width;x++)occupied.add(x+','+y);};
   const fit=item=>({width:integer(item.width||1,1,count),height:integer(item.height||1,1,GRID.maxRows),column:integer(item.column||0,0,count-integer(item.width||1,1,count)),row:integer(item.row||0,0,240)});
   if(anchor){const item=items.find(item=>item.id===anchor);if(item)reserve(item.id,fit(item));}
   let displacedRow=0;
-  for(const item of items){if(result.has(item.id))continue;const p=fit(item);if(!free(p)){let row=Math.max(p.row+(anchor?1:0),displacedRow),found=false;for(;!found;row++)for(let column=0;column<=count-p.width;column++){const candidate={...p,column,row};if(free(candidate)){Object.assign(p,candidate);found=true;break;}}displacedRow=p.row;}reserve(item.id,p);}
+  for(const item of items){if(result.has(item.id))continue;const p=fit(item);if(!free(p)){let row=Math.max(p.row+(anchor?1:0),displacedRow),found=false,end=Math.max(row,bottom);for(;!found&&row<=end;row++)for(let column=0;column<=count-p.width;column++){const candidate={...p,column,row};if(free(candidate)){Object.assign(p,candidate);found=true;break;}}displacedRow=p.row;}reserve(item.id,p);}
   return result;
  }
  function contactElements(grid){return [...grid.querySelectorAll(':scope>[data-layout-button]')];}

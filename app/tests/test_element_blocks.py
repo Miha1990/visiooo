@@ -90,7 +90,35 @@ class ElementBlockTests(TestCase):
         self.assertIn('href="tel:+79991234567"',html)
         self.assertIn('href="https://t.me/master_test"',html)
         self.assertLess(html.index('data-element-id="item-12345678"'),html.index('data-element-id="item-87654321"'))
-        self.assertContains(response,'element-button-grid',count=2)
+        self.assertContains(response,'element-button-grid',count=1)
+
+    def test_removing_document_block_keeps_pdf_contacts_and_other_element_groups(self):
+        import json
+        from cards.forms import CardForm
+        from cards.client_content import block_has_content
+        self.prepare()
+        self.assertEqual(self.upload(SimpleUploadedFile('declaration.pdf',b'%PDF-1.4\n%%EOF')).status_code,200)
+        asset_id=self.card.draft['textBlocks'][0]['items'][0]['assetId']
+        content=deepcopy(self.card.draft)
+        content.update(buttonLayout='tiles',document={'assetId':asset_id,'label':'Декларации'},buttons=[{'kind':'file','label':'Декларация 1','value':''},{'kind':'file','label':'Декларация 2','value':''}])
+        content['textBlocks'].append({'id':'text-87654321','type':'elements','title':'Другая декларация','text':'','items':[{'id':'item-87654321','kind':'pdf','assetId':asset_id,'label':'PDF'}]})
+        save_card(self.admin,self.card.pk,self.card.draft_version,content)
+        self.card.refresh_from_db()
+        form=CardForm.for_card(self.card);payload={name:form[name].value() or '' for name in form.fields}
+        payload.update(builder_mode='tiles',removed_blocks='["document"]',text_blocks_data=json.dumps(content['textBlocks'][1:]))
+        response=self.client.post(f'/app/cards/{self.card.pk}/edit',payload)
+        self.assertEqual(response.status_code,303,response.content);self.card.refresh_from_db()
+        self.assertEqual(self.card.draft['document']['assetId'],asset_id)
+        self.assertEqual(self.card.draft['buttons'],content['buttons'])
+        self.assertEqual(self.card.draft['textBlocks'],content['textBlocks'][1:])
+        self.assertFalse(block_has_content(self.card.draft,'document'))
+        page=self.client.get(f'/app/cards/{self.card.pk}/edit')
+        self.assertContains(page,'data-layout-button="0"');self.assertContains(page,'data-layout-button="1"')
+        self.assertIn(asset_id,referenced_asset_ids(self.card.workspace_id))
+        version=self.card.draft_version
+        response=self.client.post(f'/app/cards/{self.card.pk}/content-media',{'operation':'remove_pdf','draft_version':version})
+        self.assertEqual(response.status_code,302);self.card.refresh_from_db()
+        self.assertEqual(self.card.draft['document']['assetId'],asset_id)
 
     def test_grouped_gallery_photo_survives_template_copy_and_is_not_duplicated_in_carousel(self):
         self.prepare()

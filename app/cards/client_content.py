@@ -74,7 +74,10 @@ def media(request, pk):
         else:
             content = deepcopy(card.draft)
             if operation == 'remove_pdf':
-                content.get('document', {}).pop('assetId', None)
+                from .element_blocks import document_referenced
+                if not document_referenced(content): content.get('document', {}).pop('assetId', None)
+                if content.get('layout', {}).get('order'):
+                    content['layout']['order'] = [key for key in content['layout']['order'] if key != 'document']
             elif operation == 'reorder_gallery':
                 order = json.loads(request.POST.get('order', '[]'))
                 photos = content.get('galleryAssetIds', [])

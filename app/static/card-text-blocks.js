@@ -25,7 +25,7 @@
  function remove(id){
   const layout=structuredClone(window.CardLayout.get(card));if(layout.order)layout.order=layout.order.filter(key=>key!==id);if(layout.blocks)delete layout.blocks[id];
   for(const name of ['typography_data','button_settings','block_titles']){const input=form.elements.namedItem(name);if(!input)continue;const data=object(name);if(name==='typography_data'){if(data.fields)delete data.fields[id];}else delete data[id];input.value=JSON.stringify(data);emit(input);}
-  persist(read().filter(block=>block.id!==id));window.CardLayout.set(card,layout);const input=form.elements.namedItem('layout_data');input.value=JSON.stringify(layout);emit(input);
+  persist(read().filter(block=>block.id!==id));emit(form.elements.namedItem('button_items'));window.CardLayout.set(card,layout);const input=form.elements.namedItem('layout_data');input.value=JSON.stringify(layout);emit(input);
  }
  let dialog,active='',textInput,titleInput,dialogHeading,settings=[];
  function open(id){

@@ -10,6 +10,12 @@ from .services import own_card, save_card, active_subscription, Conflict
 from .images import private_storage, normalize_image
 
 
+def document_referenced(content):
+    """Removing a document block must not remove the file used by contact tiles."""
+    return any(item.get('kind') == 'file' and not item.get('value')
+               for item in [*content.get('buttons', []), *content.get('daisy', {}).get('items', [])])
+
+
 def safe_link(value):
     from .button_builder import web_target
     cleaned = web_target(value)

@@ -330,7 +330,10 @@ class CardForm(forms.Form):
             removed = json.loads(data.get('removed_blocks') or '[]')
             if not isinstance(removed, list) or any(key not in ('carousel', 'document') for key in removed):
                 raise ValidationError('Недопустимый блок для удаления.')
+            from .element_blocks import document_referenced
             for key in removed:
+                if key == 'document' and document_referenced(content):
+                    continue
                 content.pop('galleryAssetIds' if key == 'carousel' else key, None)
             if self.card and 'block_titles' in self.data:
                 from .typography import text_for, remap_runs

@@ -246,6 +246,10 @@ def element_items(context, block):
             elif card:
                 url = reverse('preview_asset', args=[card.pk,item['assetId']]) if context.get('preview') else reverse('public_asset',args=[card.public_id,item['assetId']])
         result.append({**item,'url':url,'preview_url':image_preview(url)})
+    for index, element in enumerate(result):
+        if element['kind'] == 'button':
+            element['grid_start'] = index == 0 or result[index-1]['kind'] != 'button'
+            element['grid_end'] = index+1 == len(result) or result[index+1]['kind'] != 'button'
     return result
 
 

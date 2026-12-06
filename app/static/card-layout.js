@@ -43,7 +43,7 @@
       const children=[...body.children],original=new Map(children.map((el,i)=>[el,i])),rank=el=>{const i=order.indexOf(el.dataset.layoutBlock);return i<0?order.length+original.get(el):i;};
       children.sort((a,b)=>rank(a)-rank(b)).forEach((el,index)=>{if(body.children[index]!==el)body.insertBefore(el,body.children[index]||null);});
     }
-    const buttons=state.layout.buttonOrder,grid=card.querySelector('.builder-contact-buttons');
+    const buttons=state.layout.buttonOrder,grid=card.querySelector('.contact-actions.builder-contact-buttons');
     if(buttons?.length&&grid){const children=[...grid.children],original=new Map(children.map((el,i)=>[el,i])),rank=el=>{const i=buttons.indexOf(Number(el.dataset.layoutButton));return i<0?buttons.length+original.get(el):i;};children.sort((a,b)=>rank(a)-rank(b)).forEach((el,index)=>{if(grid.children[index]!==el)grid.insertBefore(el,grid.children[index]||null);});}
   }
   function dimensions(state,key,create=false){const [group,index]=key.split(':');const map=group==='button'?(create?state.layout.buttons??={}:state.layout.buttons):(create?state.layout.blocks??={}:state.layout.blocks);return create?map[index??key]??={}:map?.[index??key]||{};}
@@ -116,7 +116,7 @@
     identify(card);
     orderBlocks(card,state);
     for(const el of identify(card))size(el,dimensions(state,keyFor(el)),el.hasAttribute('data-layout-button'));
-    card.querySelector('.builder-contact-buttons')?.classList.toggle('has-icon-buttons',Boolean(card.querySelector('[data-layout-button][data-size-shape="icon"]')));
+    card.querySelectorAll('.builder-contact-buttons').forEach(grid=>grid.classList.toggle('has-icon-buttons',Boolean(grid.querySelector('[data-layout-button][data-size-shape="icon"]'))));
     positionAvatar(card,state);
     const carousel=card.querySelector('[data-card-carousel]'),settings=state.layout.carousel;
     if(carousel){carousel.dataset.customSize=String(Boolean(settings));carousel.dataset.photoAspect=settings?.aspect||'custom';if(settings){carousel.dataset.visible=String(settings.visible||1);carousel.style.setProperty('--custom-slide-height',(settings.height||220)+'px');carousel.style.setProperty('--custom-slide-fit',settings.fit||'cover');}window.CardWidgets?.refresh(card);}

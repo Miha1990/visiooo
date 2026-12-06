@@ -64,3 +64,11 @@ test('all element groups receive the same responsive grid settings as contacts',
  responsive.apply(card,{containers:{contacts:{mode:'tiles',columns:4,gap:8}}});
  for(const el of grids){assert.equal(el.dataset.independentTiles,'true');assert.equal(el.style.values['--responsive-cell'],'84px');assert.equal(el.style.values['--responsive-columns'],'4');}
 });
+
+test('temporary zero or invalid grid measurements cannot leave tile packing in an endless search',()=>{
+ const items=[{id:'one',width:2,height:1},{id:'two',width:2,height:1},{id:'three',width:1,height:2}];
+ for(const count of [0,-5,NaN,Infinity,undefined]){
+  const packed=responsive.pack(items,count);assert.equal(packed.size,3);
+  for(const p of packed.values()){assert.ok(Number.isFinite(p.row));assert.equal(p.width,1);}
+ }
+});

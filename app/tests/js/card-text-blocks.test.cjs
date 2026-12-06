@@ -13,7 +13,7 @@ test('text blocks add independent stable IDs, keep plain multiline Unicode, and 
   dispatchEvent(event){for(const fn of this.events[event.type]||[])fn(event);}
  }
  const editor=new El(),form=new El(),card=new El(),body=new El();editor.dataset.adminEditor='true';editor.append(form,card);card.append(body);
- const fields=Object.fromEntries(['text_blocks_data','typography_data','button_settings','layout_data'].map(name=>[name,{value:name==='text_blocks_data'?'[]':'{}',dispatchEvent(event){form.dispatchEvent({type:event.type,target:this});}}]));
+ const fields=Object.fromEntries(['text_blocks_data','typography_data','button_settings','layout_data','button_items'].map(name=>[name,{value:name==='text_blocks_data'?'[]':'{}',dispatchEvent(event){form.dispatchEvent({type:event.type,target:this});}}]));
  form.elements={namedItem:name=>fields[name]};const original=editor.querySelector.bind(editor);editor.querySelector=selector=>selector==='.phone-preview .contact-card'?card:original(selector);const cardQuery=card.querySelector.bind(card);card.querySelector=selector=>selector==='.contact-body'?body:cardQuery(selector);
  const selected=[],inserted=[];let layout={},counter=0;
  const window={CardInspector:{select:key=>selected.push(key)},CardLayout:{get:()=>layout,set:(card,value)=>layout=value}};
@@ -25,7 +25,8 @@ test('text blocks add independent stable IDs, keep plain multiline Unicode, and 
  assert.equal(card.querySelector(`[data-text-block="${first}"]`).querySelector('[data-text-block-content]').textContent,'Первая строка\n<script>текст</script> 😀');
  api.update(second,'😀'.repeat(1001));assert.equal(Array.from(api.get()[1].text).length,1000);
  fields.typography_data.value=JSON.stringify({fields:{[first]:{fontSize:24},[second]:{color:'#123456'}}});fields.button_settings.value=JSON.stringify({[first]:{icon:{source:'none'}},save:{label:'Сохранить'}});layout={order:[second,first],blocks:{[first]:{offsetY:8},[second]:{widthMode:'fill'}}};
- api.remove(first);assert.equal(api.get().length,1);assert.equal(api.get()[0].id,second);assert.equal(card.querySelector(`[data-text-block="${first}"]`),null);
+ let contactRefreshes=0;fields.button_items.dispatchEvent=()=>contactRefreshes++;
+ api.remove(first);assert.equal(contactRefreshes,1);assert.equal(api.get().length,1);assert.equal(api.get()[0].id,second);assert.equal(card.querySelector(`[data-text-block="${first}"]`),null);
  assert.deepEqual(JSON.parse(fields.typography_data.value),{fields:{[second]:{color:'#123456'}}});assert.deepEqual(JSON.parse(fields.button_settings.value),{save:{label:'Сохранить'}});assert.deepEqual(Array.from(layout.order),[second]);assert.equal(layout.blocks[first],undefined);
  const disclosure=api.add('disclosure');assert.equal(api.get()[1].title,'Что можно заказать?');assert.equal(api.get()[1].type,'disclosure');
  api.updateTitle(disclosure,'Условия <script> 😀');api.update(disclosure,'Подробности\nВторая строка');

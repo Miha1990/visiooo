@@ -212,7 +212,7 @@ test('cancelling a live insertion restores the original flow without saving',()=
 function fileFixture(){
  const f=fixture(2,['identity','contacts','carousel','video']),group=f.blocks[1];
  group.rect=rect(450,100);for(const b of f.buttons)group.append(b);
- const query=f.card.querySelectorAll;f.card.querySelectorAll=selector=>selector==='.carousel-slide'?(keys.includes('carousel')?[{hidden:false}]:[]):selector.includes('[data-layout-block')?f.blocks:query(selector);
+ const query=f.card.querySelectorAll;f.card.querySelectorAll=selector=>selector.includes('[data-layout-block')?f.blocks:query(selector);
  group.querySelectorAll=selector=>selector===':scope>[data-layout-button]'?f.buttons:[];
  f.window.CardBuilder.getButton=()=>({kind:'file'});
  const calls=[];
@@ -276,4 +276,26 @@ test('a photo can be dragged from the carousel into a standalone block with mous
   else{f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:80});f.fire('pointerup',down);}
   assert.equal(calls.length,1);assert.equal(calls[0][1],'new');assert.equal(calls[0][2].photoId,slide.dataset.slideId);assert.equal(JSON.parse(f.fields.layout_data.value).order[0],'text-12345678');
  }
+});
+
+test('a detached tile and a failed final hit test always release drag state and keep mode switching available',()=>{
+ for(const detach of [false,true]){
+  const f=fileFixture(),icon=f.buttons[0],down={...f.event(icon),clientX:14,clientY:164};
+  f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:260});
+  assert.ok(f.card.classList.contains('block-dragging'));
+  if(detach)icon.isConnected=false;else f.buttons[1].getBoundingClientRect=()=>{throw Error('repainted tile');};
+  assert.doesNotThrow(()=>f.fire('pointerup',down));
+  assert.equal(f.card.classList.contains('block-dragging'),false);assert.equal(icon.classList.contains('block-moving'),false);
+  assert.doesNotThrow(()=>f.fire('blur'));assert.equal(f.calls.length,0);
+  const all=node=>[node,...(node.children||[]).flatMap(all)],advanced=all(f.form).find(node=>node.dataset?.editMode==='advanced');advanced.fire('click');assert.equal(f.editor.dataset.editMode,'advanced');
+ }
+});
+test('grid insertion placeholders keep the tile dimensions and input refreshes wait for the drag to finish',()=>{
+ const f=fileFixture(),icon=f.buttons[0],down={...f.event(icon),clientX:14,clientY:164};
+ f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:260});
+ const placeholder=f.blocks[1].children.find(el=>el.classList.contains('contact-insert-placeholder'));
+ assert.equal(placeholder.style.values.width,'28px');assert.equal(placeholder.style.values.height,'28px');
+ let refreshes=0;f.window.CardLayout.refresh=()=>refreshes++;
+ f.form.fire('input',{target:{name:'layout_data'}});assert.equal(refreshes,0);
+ f.fire('pointercancel',down);assert.ok(refreshes>0);assert.equal(f.card.classList.contains('block-dragging'),false);
 });

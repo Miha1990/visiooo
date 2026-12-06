@@ -161,7 +161,7 @@
       if(compact.checked){config.shape='icon';config.height=config.iconSize;delete config.width;}
       else if(config.shape==='icon'){config.shape='square';config.height=0;config.width=25;}
       (layout.buttons??={})[editing]=config;
-      if(isNew&&(compact.checked||preview.dataset?.buttonLayout==='tiles')){const grid=preview.querySelector('.builder-contact-buttons');if(grid)window.CardResponsive?.enableCells(grid,layout);config.cells={width:1,height:1};((layout.containers??={}).contacts??={}).mode='cells';}
+      if(isNew&&(compact.checked||preview.dataset?.buttonLayout==='tiles')){const grid=preview.querySelector('.contact-actions.builder-contact-buttons');if(grid)window.CardResponsive?.enableCells(grid,layout);config.cells={width:1,height:1};((layout.containers??={}).contacts??={}).mode='cells';}
       if(layout.containers?.contacts?.mode==='cells')config.cells??={width:1,height:1};
       field('layout_data').value=JSON.stringify(layout);window.CardLayout.set(preview,layout);
     }
@@ -318,7 +318,7 @@
     else if(key==='carousel'||key==='document'){
       removed.add(key);if(removedSource)removedSource.value=JSON.stringify([...removed]);
       // Keep media nodes until the draft is saved so removal can be undone.
-      if(key==='document'){for(let i=items.length-1;i>=0;i--)if(items[i].kind==='file'&&!items[i].value){window.CardLayout?.removeButton(form,i);items.splice(i,1);lastStyled.button=null;}}
+
     }else{
       const names=key==='video'?['video_url','video_title','video_player']:key==='map'?['map_title','map_address','map_latitude','map_longitude','map_point_address']:key==='bio'?['bio']:key==='primaryAction'?['action_kind','action_label','action_target']:key==='business'?['work_status',...Array.from({length:7},(_,day)=>[`work_${day}_open`,`work_${day}_close`]).flat()]:[];
       for(const name of names){const input=field(name);if(input)input.value='';}
@@ -350,7 +350,7 @@
   });
   form.addEventListener('card:saved',()=>{
     if(removed.has('carousel')){editor.querySelectorAll('.carousel-slide').forEach(el=>el.remove());media.get('carousel')?.querySelectorAll('figure').forEach(el=>el.remove());}
-    if(removed.has('document'))editor.querySelector('[data-document-link]')?.removeAttribute('href');
+    if(removed.has('document')&&![...items,...daisy.items].some(item=>item.kind==='file'&&!item.value))editor.querySelector('[data-document-link]')?.removeAttribute('href');
     removed.clear();if(removedSource)removedSource.value='[]';
   });
   function detachFileButton(index,options={}){

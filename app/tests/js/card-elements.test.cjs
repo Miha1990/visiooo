@@ -1,14 +1,14 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function fixture(initial=[]){
  let blocks=structuredClone(initial),counter=0;const events=[];
- class Node{constructor(){this.children=[];this.value='';this.dataset={};}setAttribute(){}append(...nodes){this.children.push(...nodes);}prepend(...nodes){this.children.unshift(...nodes);}addEventListener(){}querySelector(){return null;}querySelectorAll(){return [];}replaceChildren(...nodes){this.children=nodes;}showModal(){this.open=true;}close(){this.open=false;}}
+ class Node{constructor(){this.children=[];this.value='';this.dataset={};}setAttribute(key,value){(this.attrs??={})[key]=value;}append(...nodes){this.children.push(...nodes);}prepend(...nodes){this.children.unshift(...nodes);}addEventListener(){}querySelector(){return null;}querySelectorAll(){return [];}replaceChildren(...nodes){this.children=nodes;}showModal(){this.open=true;}close(){this.open=false;}}
  const editor=new Node(),form=new Node(),input={value:'[]',dispatchEvent:e=>events.push(e.type)};
  form.closest=()=>editor;form.elements={namedItem:()=>input};
  const api={get:()=>structuredClone(blocks),set:data=>blocks=structuredClone(data)};
  const window={CardTextBlocks:api,CardBuilder:{getButton:index=>({kind:index?'telegram':'phone',label:index?'Telegram':'Телефон',value:'+79991234567',icon:{source:'auto',size:24},style:{backgroundColor:'#2457db'}})}};
  form.dispatchEvent=e=>events.push(e.detail?.key||e.type);
  vm.runInNewContext(fs.readFileSync(require.resolve('../../static/card-elements.js'),'utf8'),{window,document:{getElementById:()=>form,createElement:()=>new Node()},crypto:{randomUUID:()=>String(++counter).padStart(8,'0')+'0'.repeat(24)},structuredClone,Event:class{constructor(type){this.type=type;}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}}});
- return {api:window.CardElements,get blocks(){return blocks;},events,window};
+ return {Node,api:window.CardElements,get blocks(){return blocks;},events,window};
 }
 const group=(id,items=[])=>({id,type:'elements',title:'Элементы',text:'',items});
 test('every contact is referenced by index without losing its icon, style or original data',()=>{
@@ -55,4 +55,17 @@ test('gallery photos move into groups, between groups and return to the carousel
  const item=f.blocks[0].items[0];assert.equal(item.kind,'photo');assert.equal(item.photoId,photoId);
  f.api.transfer(item.id,'text-22222222');assert.equal(f.blocks[0].items.length,0);assert.deepEqual(f.blocks[1].items,[item]);
  f.api.transfer(item.id,'carousel');assert.equal(f.blocks[1].items.length,0);
+});
+
+test('consecutive contact tiles render side by side in one grid and media breaks start a new grid',()=>{
+ const f=fixture(),host=new f.Node();f.window.CardButtons={create:()=>new f.Node()};
+ f.api.paint(host,group('text-11111111',[
+  {id:'item-11111111',kind:'button',buttonIndex:0},{id:'item-22222222',kind:'button',buttonIndex:1},
+  {id:'item-33333333',kind:'pdf',assetId:'pdf',label:'PDF'},
+  {id:'item-44444444',kind:'button',buttonIndex:2}
+ ]));
+ const list=host.children.find(n=>n.attrs?.class==='card-elements');
+ assert.equal(list.children.length,3);assert.equal(list.children[0].children.length,2);
+ assert.equal(list.children[0].children[0].dataset.elementId,'item-11111111');assert.equal(list.children[0].children[1].dataset.elementId,'item-22222222');
+ assert.equal(list.children[2].children.length,1);
 });
