@@ -1,7 +1,7 @@
 /* Blocks move with the card layout; their owned elements can move between blocks. */
 (() => {
  const form=document.getElementById('editor-form'),editor=form?.closest('.editor'),api=window.CardTextBlocks;
- if(!form||!api)return;
+ if(!form||!editor||!api)return;
  const node=(tag,attrs={},text)=>{const el=document.createElement(tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);if(text!==undefined)el.textContent=text;return el;};
  const button=(label,fn)=>{const b=node('button',{type:'button'},label);b.onclick=fn;return b;};
  const uuid=prefix=>prefix+crypto.randomUUID().replace(/-/g,'').slice(0,8),assetUrl=id=>`/app/cards/${editor.dataset.cardId}/assets/${id}`;
@@ -49,7 +49,9 @@
    status.textContent='Файлы добавлены. Опубликуйте визитку, чтобы показать их посетителям.';
   }catch(e){status.textContent=e.message;}finally{file.value='';dialog.inert=false;draw();}
  };
- dialog.append(upload,file,button('Добавить элемент — ссылку',()=>{if((current()?.items||[]).length>=20){status.textContent='В блоке доступно до 20 элементов.';return;}change(b=>(b.items??=[]).push({id:uuid('item-'),kind:'link',label:'Ссылка',url:'https://example.com'}));draw();}),button('Удалить блок',()=>{dialog.close();api.remove(active);}),status);form.append(dialog);file.hidden=true;
+ // The builder later hides the form's original children in .builder-source.
+ // A modal inside that hidden subtree blocks the page while remaining invisible.
+ dialog.append(upload,file,button('Добавить элемент — ссылку',()=>{if((current()?.items||[]).length>=20){status.textContent='В блоке доступно до 20 элементов.';return;}change(b=>(b.items??=[]).push({id:uuid('item-'),kind:'link',label:'Ссылка',url:'https://example.com'}));draw();}),button('Удалить блок',()=>{dialog.close();api.remove(active);}),status);editor.append(dialog);file.hidden=true;
  function move(index,target){const item=current()?.items[index];if(item&&!transfer(item.id,target))status.textContent='Не удалось перенести элемент. В блоке доступно 20 элементов, в визитке — 20 блоков.';draw();}
  function reorder(from,to){change(b=>{if(to<0||to>=b.items.length)return;b.items.splice(to,0,b.items.splice(from,1)[0]);});draw();}
  function draw(){list.replaceChildren();const block=current();if(!block)return;

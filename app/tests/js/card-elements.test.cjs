@@ -1,16 +1,34 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function fixture(initial=[]){
  let blocks=structuredClone(initial),counter=0;const events=[];
- class Node{constructor(){this.children=[];this.value='';this.dataset={};}setAttribute(key,value){(this.attrs??={})[key]=value;}append(...nodes){this.children.push(...nodes);}prepend(...nodes){this.children.unshift(...nodes);}addEventListener(){}querySelector(){return null;}querySelectorAll(){return [];}replaceChildren(...nodes){this.children=nodes;}showModal(){this.open=true;}close(){this.open=false;}}
+ class Node{constructor(){this.children=[];this.value='';this.dataset={};}setAttribute(key,value){(this.attrs??={})[key]=value;}append(...nodes){for(const node of nodes){node.remove();node.parentElement=this;this.children.push(node);}}prepend(...nodes){for(const node of [...nodes].reverse()){node.remove();node.parentElement=this;this.children.unshift(node);}}remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(n=>n!==this);this.parentElement=null;}addEventListener(){}querySelector(){return null;}querySelectorAll(){return [];}replaceChildren(...nodes){for(const node of [...this.children])node.remove();this.append(...nodes);}showModal(){this.open=true;}close(){this.open=false;}}
  const editor=new Node(),form=new Node(),input={value:'[]',dispatchEvent:e=>events.push(e.type)};
+ editor.append(form);
  form.closest=()=>editor;form.elements={namedItem:()=>input};
  const api={get:()=>structuredClone(blocks),set:data=>blocks=structuredClone(data)};
  const window={CardTextBlocks:api,CardBuilder:{getButton:index=>({kind:index?'telegram':'phone',label:index?'Telegram':'Телефон',value:'+79991234567',icon:{source:'auto',size:24},style:{backgroundColor:'#2457db'}})}};
  form.dispatchEvent=e=>events.push(e.detail?.key||e.type);
  vm.runInNewContext(fs.readFileSync(require.resolve('../../static/card-elements.js'),'utf8'),{window,document:{getElementById:()=>form,createElement:()=>new Node()},crypto:{randomUUID:()=>String(++counter).padStart(8,'0')+'0'.repeat(24)},structuredClone,Event:class{constructor(type){this.type=type;}},CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}}});
- return {Node,api:window.CardElements,get blocks(){return blocks;},events,window};
+ return {Node,editor,form,api:window.CardElements,get blocks(){return blocks;},events,window};
 }
 const group=(id,items=[])=>({id,type:'elements',title:'Элементы',text:'',items});
+
+test('opening a moved PDF stays visible after the builder hides original form children',()=>{
+ const f=fixture(),dialog=[...f.editor.children,...f.form.children].find(n=>n.attrs?.class?.includes('element-block-dialog'));
+ assert.ok(dialog);
+ f.window.CardBuilder.getButton=()=>({kind:'file',label:'PDF',value:''});
+ // CardElements loads before CardBuilder wraps all original form children.
+ const source=new f.Node();source.hidden=true;
+ for(const child of [...f.form.children])source.append(child);
+ f.form.append(source);
+ const id=f.api.fromButton({kind:'file'},{index:0,openEditor:true});
+ assert.ok(id);assert.equal(dialog.open,true);
+ for(let parent=dialog;parent;parent=parent.parentElement)assert.notEqual(parent.hidden,true,'modal must not have a hidden ancestor');
+ assert.equal(dialog.parentElement,f.editor);
+ const done=dialog.children[0].children.find(n=>n.textContent==='Готово');
+ done.onclick();assert.equal(dialog.open,false);
+ f.api.open(id);assert.equal(dialog.open,true);done.onclick();assert.equal(dialog.open,false);
+});
 
 test('PDF contact coordinates reset before the destination is painted',()=>{
  const f=fixture(),layout={buttons:{0:{cells:{width:1,height:1,column:3,row:5}}}};
