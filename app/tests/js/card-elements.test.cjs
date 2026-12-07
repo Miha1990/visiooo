@@ -11,6 +11,26 @@ function fixture(initial=[]){
  return {Node,api:window.CardElements,get blocks(){return blocks;},events,window};
 }
 const group=(id,items=[])=>({id,type:'elements',title:'Элементы',text:'',items});
+
+test('PDF contact coordinates reset before the destination is painted',()=>{
+ const f=fixture(),layout={buttons:{0:{cells:{width:1,height:1,column:3,row:5}}}};
+ f.window.CardBuilder.getButton=()=>({kind:'file',label:'PDF',value:''});
+ f.window.CardLayout={get:()=>layout};
+ let painted=false;
+ // set() is the synchronous paint boundary used by CardTextBlocks.
+ f.window.CardTextBlocks.set=data=>{painted=true;assert.equal(layout.buttons[0].cells.column,undefined);assert.equal(layout.buttons[0].cells.row,undefined);};
+ assert.ok(f.api.fromButton({}, {index:0,openEditor:false}));assert.ok(painted);
+ assert.equal(layout.buttons[0].cells.width,1);
+});
+
+test('reordering grouped buttons clears saved coordinates so horizontal order can change',()=>{
+ const items=[0,1,2,3].map(i=>({id:'item-'+i,kind:'button',buttonIndex:i}));
+ const f=fixture([group('text-11111111',items)]),layout={buttons:Object.fromEntries(items.map((item,i)=>[i,{cells:{width:1,height:1,column:0,row:i}}]))};
+ f.window.CardLayout={get:()=>layout};
+ f.api.transfer('item-3','text-11111111',{targetItem:'item-0',after:false});
+ assert.deepEqual(f.blocks[0].items.map(i=>i.buttonIndex),[3,0,1,2]);
+ for(const cfg of Object.values(layout.buttons)){assert.equal(cfg.cells.column,undefined);assert.equal(cfg.cells.row,undefined);assert.equal(cfg.cells.width,1);}
+});
 test('every contact is referenced by index without losing its icon, style or original data',()=>{
  const f=fixture(),before=JSON.stringify(f.window.CardBuilder.getButton(0));
  const id=f.api.fromButton(f.window.CardBuilder.getButton(0),{index:0,openEditor:false});

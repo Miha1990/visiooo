@@ -2,19 +2,19 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const grid=require('../../static/card-responsive.js');
 
 test('shared cell metrics and snapping use independent axes and a half-step threshold',()=>{
- assert.equal(grid.pixels(1),72);assert.equal(grid.pixels(2),154);assert.equal(grid.pixels(3),236);
- assert.equal(grid.snap(72,40),1);assert.equal(grid.snap(72,41),2);
- assert.equal(grid.snap(154,-40),2);assert.equal(grid.snap(154,-41),1);assert.equal(grid.snap(154,-42),1);
- for(const [x,y,w,h]of [[82,0,2,1],[0,82,1,2],[82,82,2,2],[-82,0,1,1],[0,-82,1,1]]){
-  assert.deepEqual([grid.snap(72,x),grid.snap(72,y,8)],[w,h]);
+ assert.equal(grid.pixels(1),64);assert.equal(grid.pixels(2),138);assert.equal(grid.pixels(3),212);
+ assert.equal(grid.snap(64,36),1);assert.equal(grid.snap(64,37),2);
+ assert.equal(grid.snap(138 ,-36),2);assert.equal(grid.snap(138 ,-37),1);assert.equal(grid.snap(138 ,-38),1);
+ for(const [x,y,w,h]of [[74,0,2,1],[0,74,1,2],[74,74,2,2],[-74,0,1,1],[0,-74,1,1]]){
+  assert.deepEqual([grid.snap(64,x),grid.snap(64,y,8)],[w,h]);
  }
- assert.equal(grid.snap(72,10000,3),3);assert.equal(grid.snap(72,-10000),1);
- assert.equal(grid.gridColumns(317),3);assert.equal(grid.gridColumns(318),4);assert.equal(grid.gridColumns(20),1);
+ assert.equal(grid.snap(64,10000,3),3);assert.equal(grid.snap(64,-10000),1);
+ assert.equal(grid.gridColumns(285),3);assert.equal(grid.gridColumns(286),4);assert.equal(grid.gridColumns(20),1);
 });
 
 test('column count excludes the contact container padding',()=>{
  const previous=global.getComputedStyle;
- try{global.getComputedStyle=()=>({paddingLeft:'24px',paddingRight:'24px'});assert.equal(grid.innerWidth({clientWidth:340}),292);assert.equal(grid.gridColumns(grid.innerWidth({clientWidth:340})),3);}
+ try{global.getComputedStyle=()=>({paddingLeft:'24px',paddingRight:'24px'});assert.equal(grid.innerWidth({clientWidth:340}),292);assert.equal(grid.gridColumns(grid.innerWidth({clientWidth:340})),4);}
  finally{if(previous)global.getComputedStyle=previous;else delete global.getComputedStyle;}
 });
 
@@ -33,11 +33,11 @@ test('adaptive square cells fill both container edges and resizing snaps to thei
 });
 
 const overlap=(a,b)=>a.column<b.column+b.width&&b.column<a.column+a.width&&a.row<b.row+b.height&&b.row<a.row+a.height;
-test('resizing reserves the anchor and pushes collisions below in their original order',()=>{
+test('resizing reserves the anchor and fills horizontal space before adding rows',()=>{
  const items=[{id:'a',width:2,height:2,column:1,row:0},{id:'b',width:1,height:1,column:2,row:0},{id:'c',width:2,height:1,column:1,row:1},{id:'d',width:1,height:1,column:0,row:0}];
  const snapshot=structuredClone(items),p=grid.pack(items,4,'a');
  assert.deepEqual(p.get('a'),{width:2,height:2,column:1,row:0});
- assert.ok(p.get('b').row>=1);assert.ok(p.get('c').row>=p.get('b').row);assert.equal(p.get('c').width,2);
+ assert.deepEqual(p.get('b'),{width:1,height:1,column:3,row:0});assert.ok(p.get('c').row>=p.get('b').row);assert.equal(p.get('c').width,2);
  // The neighbour outside the growing rectangle also keeps its own size.
  assert.deepEqual(p.get('d'),{width:1,height:1,column:0,row:0});assert.deepEqual(items,snapshot);
  const values=[...p.values()];for(let i=0;i<values.length;i++)for(let j=i+1;j<values.length;j++)assert.equal(overlap(values[i],values[j]),false);

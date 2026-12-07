@@ -1,5 +1,27 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const responsive=require('../../static/card-responsive.js');
+
+test('four tiles fit a narrow element block and resizing keeps neighbours in the same row',()=>{
+ const count=responsive.gridColumns(286);assert.equal(count,4);
+ const items=Array.from({length:4},(_,i)=>({id:String(i),width:1,height:1,column:0,row:0}));
+ for(const anchor of [null,'0','1','3']){
+  const positions=responsive.pack(items,count,anchor);
+  assert.equal(new Set([...positions.values()].map(p=>p.column)).size,4);
+  assert.ok([...positions.values()].every(p=>p.row===0));
+ }
+});
+
+test('cell observer ignores height-only changes caused by its own rendering',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');let callback;
+ const window={ResizeObserver:class{constructor(fn){callback=fn;}observe(){}}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../../static/card-responsive.js'),'utf8'),{window});
+ let writes=0;const grid={dataset:{},clientWidth:320,style:{setProperty(){writes++;}},querySelectorAll:()=>[],querySelector:()=>null};
+ const card={querySelectorAll:s=>s==='.builder-contact-buttons'?[grid]:[]};
+ window.CardResponsive.apply(card,{containers:{contacts:{mode:'cells'}}});
+ const initial=writes;callback();callback();assert.equal(writes,initial);
+ grid.clientWidth=360;callback();assert.ok(writes>initial);
+ const resized=writes;callback();assert.equal(writes,resized);
+});
 test('contact add control fills an existing empty cell without adding a row',()=>{
  const positions=[{column:0,row:0,width:1,height:1},{column:1,row:0,width:2,height:1},{column:0,row:1,width:4,height:1}];
  assert.deepEqual(responsive.emptyCell(positions,4),{column:3,row:0});

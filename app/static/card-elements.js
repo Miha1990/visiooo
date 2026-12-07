@@ -78,8 +78,12 @@
   if(dest&&dest!==source&&(dest.items||[]).length>=20)return null;
   if(source)source.items.splice(index,1);
   if(dest){dest.items??=[];let at=dest.items.findIndex(i=>i.id===targetItem);if(at<0)at=dest.items.length;else if(after)at++;dest.items.splice(at,0,item);}
+  // Reset coordinates before save paints the destination, including PDF buttons.
+  let changedLayout=null;
+  if(item.kind==='button'&&source!==dest){const card=editor.querySelector('.contact-card'),layout=window.CardLayout?.get(card),cfg=layout?.buttons?.[item.buttonIndex];if(cfg?.cells){delete cfg.cells.column;delete cfg.cells.row;changedLayout=layout;const field=form.elements.namedItem('layout_data');field.value=JSON.stringify(layout);}}
+  if(item.kind==='button'&&source===dest&&targetItem){const layout=window.CardLayout?.get(editor.querySelector('.contact-card'));for(const entry of dest.items){const cells=entry.kind==='button'&&layout?.buttons?.[entry.buttonIndex]?.cells;if(cells){delete cells.column;delete cells.row;changedLayout=layout;}}if(changedLayout)form.elements.namedItem('layout_data').value=JSON.stringify(changedLayout);}
   save(data);
-  if(item.kind==='button'&&source!==dest){const card=editor.querySelector('.contact-card'),layout=window.CardLayout?.get(card),cfg=layout?.buttons?.[item.buttonIndex];if(cfg?.cells){delete cfg.cells.column;delete cfg.cells.row;window.CardLayout.set(card,layout);const field=form.elements.namedItem('layout_data');field.value=JSON.stringify(layout);field.dispatchEvent(new Event('input',{bubbles:true}));}}
+  if(changedLayout)form.elements.namedItem('layout_data').dispatchEvent(new Event('input',{bubbles:true}));
   if(created)form.dispatchEvent(new CustomEvent('card:insert-block',{detail:{key:dest.id}}));
   if(openEditor&&dest)open(dest.id);
   return dest?.id||target;

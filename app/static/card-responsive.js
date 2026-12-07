@@ -1,7 +1,7 @@
 /* Responsive constraints are shared by the editor and published cards. */
 (function(root,factory){const api=factory(root);if(typeof module==='object')module.exports=api;else root.CardResponsive=api;})(typeof window==='object'?window:globalThis,function(root){
  const banks=new WeakMap(),tileObservers=new WeakMap(),tileSettings=new WeakMap();
- const GRID=Object.freeze({cell:72,gap:10,maxColumns:16,maxRows:8});
+ const GRID=Object.freeze({cell:64,gap:10,maxColumns:16,maxRows:8});
  const integer=(value,min,max)=>Math.max(min,Math.min(max,Math.round(Number.isFinite(Number(value))?Number(value):min)));
  const pixels=(count,cell=GRID.cell)=>count*cell+(count-1)*GRID.gap;
  function innerWidth(el){const style=root.getComputedStyle?.(el);return Math.max(0,el.clientWidth-(parseFloat(style?.paddingLeft)||0)-(parseFloat(style?.paddingRight)||0));}
@@ -16,7 +16,7 @@
   const fit=item=>({width:integer(item.width||1,1,count),height:integer(item.height||1,1,GRID.maxRows),column:integer(item.column||0,0,count-integer(item.width||1,1,count)),row:integer(item.row||0,0,240)});
   if(anchor){const item=items.find(item=>item.id===anchor);if(item)reserve(item.id,fit(item));}
   let displacedRow=0;
-  for(const item of items){if(result.has(item.id))continue;const p=fit(item);if(!free(p)){let row=Math.max(p.row+(anchor?1:0),displacedRow),found=false,end=Math.max(row,bottom);for(;!found&&row<=end;row++)for(let column=0;column<=count-p.width;column++){const candidate={...p,column,row};if(free(candidate)){Object.assign(p,candidate);found=true;break;}}displacedRow=p.row;}reserve(item.id,p);}
+  for(const item of items){if(result.has(item.id))continue;const p=fit(item);if(!free(p)){let row=Math.max(p.row,displacedRow),found=false,end=Math.max(row,bottom);for(;!found&&row<=end;row++)for(let offset=0;offset<=count-p.width;offset++){const column=(p.column+offset)%(count-p.width+1),candidate={...p,column,row};if(free(candidate)){Object.assign(p,candidate);found=true;break;}}displacedRow=p.row;}reserve(item.id,p);}
   return result;
  }
  function contactElements(grid){return [...grid.querySelectorAll(':scope>[data-layout-button]')];}
@@ -99,7 +99,7 @@
    if(button&&container&&!config.shape)el.dataset.sizeShape='square';
    if(!button&&key==='avatar'&&config.widthMode&&config.widthMode!=='fixed')card.dataset.fixedAvatar='false';
   });
-  for(const contacts of card.querySelectorAll('.builder-contact-buttons')){measureTiles(contacts);renderCells(contacts,layout);tileSettings.set(contacts,{...tileSettings.get(contacts),layout});if(root.ResizeObserver&&!tileObservers.has(contacts)){const observer=new root.ResizeObserver(()=>{const settings=tileSettings.get(contacts);measureTiles(contacts);if(settings?.layout)renderCells(contacts,settings.layout);});observer.observe(contacts);tileObservers.set(contacts,observer);}}
+  for(const contacts of card.querySelectorAll('.builder-contact-buttons')){measureTiles(contacts);renderCells(contacts,layout);tileSettings.set(contacts,{...tileSettings.get(contacts),layout});if(root.ResizeObserver&&!tileObservers.has(contacts)){let width=innerWidth(contacts);const observer=new root.ResizeObserver(()=>{const next=innerWidth(contacts);if(next===width)return;width=next;const settings=tileSettings.get(contacts);measureTiles(contacts);if(settings?.layout)renderCells(contacts,settings.layout);});observer.observe(contacts);tileObservers.set(contacts,observer);}}
   for(const [role,template]of bank(card))paintIcon(card,role,template);
  }
  return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,resizeButton,setBlockIcon,GRID,pixels,innerWidth,gridColumns,gridMetrics,snap,pack,placements,enableCells,commitCells,emptyCell,refreshCells:renderCells};
