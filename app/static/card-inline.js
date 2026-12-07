@@ -260,6 +260,7 @@
   }
   function sync(){if(gesture?.active){pendingSync=true;return;}if(syncing)return;syncing=true;try{const editing=editor.dataset.view!=='preview',design=editing&&advanced();if(!editing)endGesture();layout.refresh(card);mediaControls(editing);placeholders(editing);layout.setEditing(card,editing,{simple:!advanced()});card.classList.toggle('content-editing',editing&&!design);controls(editing);insertionControls(editing);modes.hidden=!editing;modes.querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.editMode===editor.dataset.editMode)));}finally{syncing=false;}}
   form.addEventListener('card:insert-block',event=>insert(event.detail.key));form.addEventListener('card:editor-view',sync);form.addEventListener('input',sync);form.addEventListener('change',sync);
+  form.addEventListener('card:preview-resize',sync);
   const observer=new MutationObserver(()=>{if(!syncing)sync();});observer.observe(editor,{attributes:true,attributeFilter:['data-view']});
   sync();
 })();

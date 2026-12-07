@@ -1,0 +1,13 @@
+/* Desktop screen selection leaves the mobile editor at its real device width. */
+.device-preview-controls{display:none}.device-preview-frame{display:contents}
+@media(min-width:901px){
+ .device-preview-controls:not([hidden]){display:block;max-width:520px;margin:0 auto 20px;padding:14px 16px;box-sizing:border-box;border:1px solid #dce3e9;border-radius:14px;background:#f4f6f8;color:#263342}
+ .device-preview-controls label{display:grid;gap:8px;font:600 14px/1.4 system-ui}
+ .device-preview-controls select{width:100%;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #ccd6df;border-radius:8px;background:#fff;color:#263342;font:14px/1.4 system-ui}
+ .device-preview-controls p{margin:8px 0 0;font:12px/1.5 system-ui;color:#627064}
+ .editor.card-builder-active[data-device-preview=true]:not(.inspector-active){width:min(560px,calc(100% - 48px))!important;max-width:560px!important}
+ .editor[data-device-preview=true] .device-preview-frame{display:block;position:relative;box-sizing:content-box;width:var(--device-width);height:var(--device-height);margin:16px auto 28px;border-radius:22px;background:#fff;overflow:hidden;box-shadow:0 0 0 6px #283440,0 12px 32px #17272d26}
+ .editor.card-builder-active[data-device-preview=true] .device-preview-frame>.phone-preview{width:var(--device-width)!important;max-width:none!important;height:var(--device-height);max-height:none!important;margin:0!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;border:0!important;border-radius:0!important;box-shadow:none!important;scrollbar-width:none}
+ .editor[data-device-preview=true] .device-preview-frame>.phone-preview::-webkit-scrollbar{display:none}
+ .editor.card-builder-active[data-device-preview=true] .device-preview-frame>.phone-preview>.contact-card{width:100%!important;max-width:none!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+}
