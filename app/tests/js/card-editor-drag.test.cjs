@@ -222,6 +222,53 @@ function fileFixture(){
  return Object.assign(f,{calls});
 }
 
+function cellFixture(grouped){
+ const f=fixture(3,['identity',grouped?'text-12345678':'contacts','video']),grid=f.blocks[1];
+ grid.rect=rect(450,222,0,286);grid.clientWidth=286;grid.offsetWidth=286;grid.dataset.cellGrid='true';
+ for(const [i,el]of f.buttons.entries()){
+  el.remove();grid.append(el);el.rect=rect(450,64,i*74,64);
+  if(grouped)el.setAttribute('data-element-id','item-'+i);
+ }
+ grid.querySelectorAll=selector=>selector===':scope>[data-layout-button]'?grid.children.filter(el=>el.hasAttribute('data-layout-button')):[];
+ f.window.CardResponsive=require('../../static/card-responsive.js');
+ f.config.containers={contacts:{mode:'cells'}};
+ f.config.buttons=Object.fromEntries(f.buttons.map((el,i)=>[i,{cells:{width:1,height:1,column:i,row:0}}]));
+ f.window.CardElements={transfer(){throw Error('same-grid moves must not transfer ownership');}};
+ return Object.assign(f,{grid});
+}
+
+test('contacts and moved elements share row and column dragging with mouse and touch',()=>{
+ for(const grouped of [false,true])for(const touch of [false,true]){
+  const f=cellFixture(grouped),icon=f.buttons[0],start={identifier:2,clientX:32,clientY:482},end={...start,clientX:180,clientY:630},down={...f.event(icon),...start,touches:[start]};
+  const before=JSON.stringify(f.config);
+  if(touch){f.card.fire('touchstart',down);f.hold();f.fire('touchmove',{...down,touches:[end]});}
+  else{f.card.fire('pointerdown',down);f.fire('pointermove',{...down,...end});}
+  assert.equal(JSON.stringify(f.config),before,'preview must not save a move');
+  const placeholder=f.grid.children.find(el=>el.classList.contains('contact-insert-placeholder'));
+  assert.equal(placeholder.style.values['--tile-column'],'3');assert.equal(placeholder.style.values['--tile-row'],'3');
+  assert.ok(f.grid.children.some(el=>el.classList.contains('contact-grid-extension')));
+  // Release inside the preview slot must still commit the move.
+  placeholder.rect=rect(598,64,148,64);
+  if(touch)f.fire('touchend',{...down,changedTouches:[end]});else f.fire('pointerup',{...down,...end});
+  const saved=JSON.parse(f.fields.layout_data.value);
+  assert.deepEqual(saved.buttons['0'].cells,{width:1,height:1,column:2,row:2});
+  assert.deepEqual(saved.buttons['1'].cells,{width:1,height:1,column:1,row:0});
+  assert.equal(f.selected.at(-1),icon);assert.equal(f.card.classList.contains('block-dragging'),false);
+  assert.equal(f.grid.children.some(el=>el.classList.contains('contact-insert-placeholder')||el.classList.contains('contact-grid-extension')),false);
+ }
+});
+
+test('cancelling a cell move or moving back to the original cell works in every group',()=>{
+ for(const grouped of [false,true])for(const cancel of [false,true]){
+  const f=cellFixture(grouped),icon=f.buttons[0],down={...f.event(icon),clientX:32,clientY:482},before=JSON.stringify(f.config);
+  f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientX:180,clientY:630});
+  if(cancel)f.fire('pointercancel',down);
+  else{f.fire('pointermove',down);f.fire('pointerup',down);}
+  assert.equal(JSON.stringify(f.config),before);
+  assert.equal(f.grid.children.some(el=>el.classList.contains('contact-grid-extension')),false);
+ }
+});
+
 test('dragging a PDF out of contacts previews a block destination and detaches only on release',()=>{
  const f=fileFixture(),down={...f.event(f.buttons[0]),clientX:14,clientY:164};
  f.card.fire('pointerdown',down);f.fire('pointermove',{...down,clientY:960});

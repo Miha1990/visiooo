@@ -1,6 +1,40 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const grid=require('../../static/card-responsive.js');
 
+test('moving tiles preserves both row and column in contacts and independent groups',()=>{
+ const make=ids=>({clientWidth:286,offsetWidth:286,getBoundingClientRect:()=>({left:20,top:100,width:286}),querySelectorAll:()=>ids.map(id=>({dataset:{layoutButton:id}}))});
+ const contacts=make(['0','1']),group=make(['2','3']),layout={buttons:Object.fromEntries(['0','1','2','3'].map((id,i)=>[id,{cells:{width:1,height:1,column:i%2,row:0}}]))};
+ for(const [container,id]of [[contacts,'0'],[group,'2']]){
+  const position=grid.cellPosition(container,layout,id,168,248);assert.deepEqual(position,{column:2,row:2});
+  assert.equal(grid.moveCell(container,layout,id,position),true);
+  assert.deepEqual(layout.buttons[id].cells,{width:1,height:1,column:2,row:2});
+  assert.deepEqual(grid.placements(container,layout).get(id),layout.buttons[id].cells);
+ }
+ assert.deepEqual(layout.buttons['1'].cells,{width:1,height:1,column:1,row:0});
+ assert.deepEqual(layout.buttons['3'].cells,{width:1,height:1,column:1,row:0});
+});
+
+test('dropping on an occupied cell preserves the dragged position and resolves collisions locally',()=>{
+ const container={clientWidth:286,querySelectorAll:()=>['a','b'].map(id=>({dataset:{layoutButton:id}}))};
+ const layout={buttons:{a:{cells:{width:1,height:1,column:0,row:0}},b:{cells:{width:2,height:1,column:1,row:1}},elsewhere:{cells:{width:1,height:1,column:0,row:0}}}};
+ grid.moveCell(container,layout,'a',{column:1,row:1});
+ assert.deepEqual(layout.buttons.a.cells,{width:1,height:1,column:1,row:1});
+ assert.equal(overlap(layout.buttons.a.cells,layout.buttons.b.cells),false);
+ assert.equal(layout.buttons.b.cells.width,2);assert.equal(layout.buttons.elsewhere.cells.column,0);
+ const before=JSON.stringify(layout);assert.equal(grid.moveCell(container,layout,'missing',{column:1,row:0}),false);assert.equal(JSON.stringify(layout),before);
+});
+
+test('cell destinations account for preview scaling and padding and clamp large tiles to the grid',()=>{
+ const previous=global.getComputedStyle;
+ try{
+  global.getComputedStyle=()=>({paddingLeft:'10px',paddingRight:'10px',paddingTop:'12px'});
+  const container={clientWidth:306,offsetWidth:306,getBoundingClientRect:()=>({left:20,top:100,width:153}),querySelectorAll:()=>[{dataset:{layoutButton:'a'}}]};
+  const layout={buttons:{a:{cells:{width:2,height:1}}}};
+  assert.deepEqual(grid.cellPosition(container,layout,'a',99,180),{column:2,row:2});
+  assert.deepEqual(grid.cellPosition(container,layout,'a',-100,-100),{column:0,row:0});
+ }finally{if(previous)global.getComputedStyle=previous;else delete global.getComputedStyle;}
+});
+
 test('shared cell metrics and snapping use independent axes and a half-step threshold',()=>{
  assert.equal(grid.pixels(1),64);assert.equal(grid.pixels(2),138);assert.equal(grid.pixels(3),212);
  assert.equal(grid.snap(64,36),1);assert.equal(grid.snap(64,37),2);

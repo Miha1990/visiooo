@@ -81,6 +81,7 @@
 .inline-builder .contact-card.size-editing [data-layout-button]>.size-handle[data-resize=se]:after{inset:auto!important;right:12px!important;bottom:12px!important;width:13px!important;height:13px!important;border:0!important;border-right:3px solid var(--accent,#2457db)!important;border-bottom:3px solid var(--accent,#2457db)!important;border-radius:0 0 5px 0!important;background:transparent!important;box-shadow:none!important}
 .inline-builder .contact-card .block-move-grip{display:none!important}
 .inline-builder .contact-drag-preview{position:relative!important}
+.inline-builder .contact-grid-extension{grid-column:1/-1;min-width:0;pointer-events:none;border:1px dashed color-mix(in srgb,var(--accent,#2457db) 35%,transparent);border-radius:8px;box-sizing:border-box}
 .inline-builder .contact-card .contact-insert-placeholder{pointer-events:none!important;background:color-mix(in srgb,var(--accent,#2457db) 10%,transparent)!important;border:2px dashed var(--accent,#2457db)!important;box-shadow:none!important;outline:0!important;opacity:.65}
 .inline-builder .contact-card .contact-insert-placeholder:before{content:'';display:block;width:10px;height:10px;border-radius:50%;background:var(--accent,#2457db);opacity:.5}
 

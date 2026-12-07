@@ -34,6 +34,18 @@
   commitCells(grid,layout);
  }
  function commitCells(grid,layout,anchor=null){for(const [id,p]of placements(grid,layout,anchor)){const cfg=(layout.buttons??={})[id]??={};cfg.cells={...p,width:cfg.cells?.width||p.width,height:cfg.cells?.height||p.height};}}
+ function cellPosition(grid,layout,id,left,top){
+  const p=placements(grid,layout).get(String(id));if(!p)return null;
+  const bounds=grid.getBoundingClientRect(),scale=bounds.width/Math.max(1,grid.offsetWidth||bounds.width),metrics=gridMetrics(innerWidth(grid)),style=root.getComputedStyle?.(grid);
+  return {column:integer((left-bounds.left)/scale/metrics.step-(parseFloat(style?.paddingLeft)||0)/metrics.step,0,metrics.columns-p.width),row:integer((top-bounds.top)/scale/metrics.step-(parseFloat(style?.paddingTop)||0)/metrics.step,0,240)};
+ }
+ function moveCell(grid,layout,id,position){
+  id=String(id);if(!placements(grid,layout).has(id))return false;
+  // Save the displayed positions before reserving the dragged tile's destination.
+  commitCells(grid,layout);const cfg=layout.buttons[id],count=gridColumns(innerWidth(grid));
+  cfg.cells={...cfg.cells,column:integer(position.column,0,count-Math.min(count,cfg.cells.width)),row:integer(position.row,0,240)};
+  commitCells(grid,layout,id);return true;
+ }
  function renderCells(grid,layout){
   const enabled=layout.containers?.contacts?.mode==='cells';grid.dataset.cellGrid=String(enabled);if(!enabled)return;
   const metrics=gridMetrics(innerWidth(grid)),positions=placements(grid,layout,grid.dataset.resizeAnchor||null);
@@ -102,5 +114,5 @@
   for(const contacts of card.querySelectorAll('.builder-contact-buttons')){measureTiles(contacts);renderCells(contacts,layout);tileSettings.set(contacts,{...tileSettings.get(contacts),layout});if(root.ResizeObserver&&!tileObservers.has(contacts)){let width=innerWidth(contacts);const observer=new root.ResizeObserver(()=>{const next=innerWidth(contacts);if(next===width)return;width=next;const settings=tileSettings.get(contacts);measureTiles(contacts);if(settings?.layout)renderCells(contacts,settings.layout);});observer.observe(contacts);tileObservers.set(contacts,observer);}}
   for(const [role,template]of bank(card))paintIcon(card,role,template);
  }
- return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,resizeButton,setBlockIcon,GRID,pixels,innerWidth,gridColumns,gridMetrics,snap,pack,placements,enableCells,commitCells,emptyCell,refreshCells:renderCells};
+ return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,resizeButton,setBlockIcon,GRID,pixels,innerWidth,gridColumns,gridMetrics,snap,pack,placements,enableCells,commitCells,cellPosition,moveCell,emptyCell,refreshCells:renderCells};
 });
