@@ -1,5 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-test('photos open only outside editing, retain their source and intrinsic size, and support fitting',()=>{
+test('photos open across the screen without controls and close on tap without interrupting scrolling',()=>{
  class Element {
   constructor(tag='img'){this.tagName=tag;this.children=[];this.attrs={};this.dataset={};this.events={};this.style={setProperty:(key,value)=>this.attrs[key]=value};}
   setAttribute(key,value){this.attrs[key]=value;}
@@ -19,17 +19,18 @@ test('photos open only outside editing, retain their source and intrinsic size, 
  const window={};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/photo-viewer.js'),'utf8'),{document,window,Element,Math});
  window.PhotoViewer.open(image);assert.equal(body.children.length,0);
  editor.dataset.view='preview';window.PhotoViewer.open(image);
- const dialog=body.children[0],head=dialog.children[0],picture=dialog.children[1].children[0];
- assert(dialog.open);assert.equal(picture.src,image.src);assert.equal(dialog.dataset.fit,'false');
+ const dialog=body.children[0],viewport=dialog.children[0],picture=viewport.children[0];
+ assert(dialog.open);assert.equal(picture.src,image.src);
+ assert.equal(dialog.children.length,1);assert.equal(viewport.children.length,1);assert.equal(picture.tagName,'img');
  picture.naturalWidth=4000;picture.naturalHeight=3000;picture.events.load();
- assert.equal(head.children[0].textContent,'4000 × 3000 px');assert.equal(dialog.attrs['--photo-width'],'4000px');
- head.children[1].events.click();assert.equal(dialog.dataset.fit,'true');assert.equal(head.children[1].attrs['aria-pressed'],'true');
- head.children[2].events.click();assert.equal(dialog.open,false);
+ assert.equal(picture.hidden,false);assert.equal(dialog.attrs['--photo-width'],undefined);
+ listeners.pointerdown({clientX:10,clientY:10});dialog.events.click({target:picture,detail:1,clientX:10,clientY:100});assert.equal(dialog.open,true);
+ listeners.pointerdown({clientX:10,clientY:10});dialog.events.click({target:picture,detail:1,clientX:10,clientY:10});assert.equal(dialog.open,false);
  image.dataset.photoFull='/private/original.webp';image.src='/private/preview.webp';window.PhotoViewer.open(image);
  assert.equal(picture.src,'/private/original.webp');assert.equal(dialog.dataset.loading,'true');assert.equal(picture.hidden,true);
- picture.events.error();assert.equal(dialog.dataset.loading,'false');assert.equal(head.children[3].hidden,false);assert.equal(picture.hidden,true);
- head.children[3].events.click();assert.equal(picture.src,'/private/original.webp');assert.equal(dialog.dataset.loading,'true');
- picture.events.load();assert.equal(picture.hidden,false);assert.equal(head.children[3].hidden,true);dialog.close();
+ picture.events.error();assert.equal(dialog.dataset.loading,'false');assert.equal(dialog.open,false);assert.equal(picture.hidden,true);
+ window.PhotoViewer.open(image);assert.equal(picture.src,'/private/original.webp');assert.equal(dialog.dataset.loading,'true');
+ picture.events.load();assert.equal(picture.hidden,false);dialog.close();
  listeners.pointerdown({clientX:0,clientY:0});let intercepted=false;
  listeners.click({target:image,detail:1,clientX:90,clientY:0,preventDefault:()=>intercepted=true});
  assert.equal(intercepted,false);assert.equal(dialog.open,false);
