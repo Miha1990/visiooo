@@ -133,6 +133,7 @@ urlpatterns = [
     path('app/cards/<uuid:pk>/delete', views.delete, name='delete'),
     path('app/cards/<uuid:pk>/qr.png', views.qr, name='qr'),
     path('app/assets', asset_views.upload, name='upload_asset'),
+    path('app/cards/<uuid:pk>/avatar/crop-preview', asset_views.avatar_crop_preview, name='avatar_crop_preview'),
     path('app/cards/<uuid:pk>/avatar/remove', asset_views.remove, name='remove_avatar'),
     path('app/cards/<uuid:pk>/assets/<uuid:asset_id>', asset_views.preview, name='preview_asset'),
     path('c/<str:public_id>', views.public, name='public'),

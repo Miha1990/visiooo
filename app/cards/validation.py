@@ -18,6 +18,8 @@ def validate_content(content, workspace=None, *, allow_empty_buttons=True):
             f'{" / ".join(map(str, error.path))}: {error.message}' for error in errors))
     from .card_features import validate_features
     validate_features(content)
+    from .photo_crops import validate_avatar_crop
+    validate_avatar_crop(content.get('layout', {}).get('avatarCrop'))
     from .typography import validate_typography
     blocks = content.get('textBlocks', [])
     if len({block['id'] for block in blocks}) != len(blocks):

@@ -395,6 +395,7 @@ class CardForm(forms.Form):
 
 
 class AvatarUploadForm(forms.Form):
+    avatar_crop = forms.JSONField(required=False, widget=forms.HiddenInput)
     card_id = forms.UUIDField(widget=forms.HiddenInput)
     draft_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     image = forms.FileField(label='Фото', widget=forms.ClearableFileInput(attrs={
@@ -402,3 +403,7 @@ class AvatarUploadForm(forms.Form):
         help_text='JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP, TIFF и другие форматы. До 5 МБ и 20 мегапикселей. Преобразуем в WebP, удаляем метаданные. Для анимаций используем первый кадр.')
     target = forms.ChoiceField(choices=[('logo', 'Лого'), ('avatar', 'Фото'), ('background', 'Фон'), ('header', 'Шапка')],
                               required=False, initial='avatar', widget=forms.HiddenInput)
+
+    def clean_avatar_crop(self):
+        from .photo_crops import validate_avatar_crop
+        return validate_avatar_crop(self.cleaned_data.get('avatar_crop'))

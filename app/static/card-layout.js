@@ -112,6 +112,7 @@
     card.dataset.customGeometry=String(Boolean(state.layout.containers||state.layout.order?.length||Object.keys(state.layout.blocks||{}).length));
     if(active&&card.dataset.canvasEnabled==='true'){card.dataset.previousCanvas='true';card.dataset.canvasEnabled='false';}
     else if(!active&&card.dataset.previousCanvas==='true'){card.dataset.canvasEnabled='true';delete card.dataset.previousCanvas;}
+    const crop=state.layout.avatarCrop||{x:50,y:50,zoom:1};card.style.setProperty('--avatar-crop-x',crop.x+'%');card.style.setProperty('--avatar-crop-y',crop.y+'%');card.style.setProperty('--avatar-crop-zoom',String(crop.zoom));
     card.style.setProperty('--cover-position-x',(state.layout.coverPosition?.x??50)+'%');
     card.style.setProperty('--cover-position-y',(state.layout.coverPosition?.y??50)+'%');
     identify(card);

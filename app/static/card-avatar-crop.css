@@ -1,0 +1,10 @@
+.contact-card .avatar-photo-face{overflow:hidden}
+.contact-card .contact-avatar.avatar-photo{object-fit:cover!important;object-position:var(--avatar-crop-x,50%) var(--avatar-crop-y,50%)!important;border-radius:0!important;transform:scale(var(--avatar-crop-zoom,1));transform-origin:var(--avatar-crop-x,50%) var(--avatar-crop-y,50%)}
+.avatar-crop-dialog{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:20px;box-sizing:border-box;border:0;border-radius:20px;background:#fff;color:#263342}
+.avatar-crop-dialog::backdrop{background:#101820b8}
+.avatar-crop-stage{position:relative;width:100%;aspect-ratio:1;overflow:hidden;background:#263342;border-radius:12px;touch-action:none;cursor:grab;user-select:none;outline-offset:3px}
+.avatar-crop-stage:active{cursor:grabbing}
+.avatar-crop-stage>img{position:absolute;max-width:none;max-height:none;pointer-events:none;user-select:none}
+.avatar-crop-mask{position:absolute;inset:10%;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 999px #0009;pointer-events:none}
+.avatar-crop-controls{display:grid;gap:14px;margin-top:16px}.avatar-crop-controls label{display:grid;gap:6px}.avatar-crop-controls input[type=range]{width:100%;min-height:44px;padding:0;accent-color:var(--accent,#2457db)}
+.avatar-crop-actions{display:flex;flex-wrap:wrap;gap:10px}.avatar-crop-actions button{flex:1;min-height:44px}.avatar-crop-dialog [role=status]{min-height:24px;margin:12px 0;font-size:14px}

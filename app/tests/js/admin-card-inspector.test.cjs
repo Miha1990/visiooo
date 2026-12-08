@@ -54,7 +54,12 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  assert.equal(JSON.parse(fields.layout_data.value).buttons['0'].offsetX,12);assert.equal(layout.containers.contacts.columns,3);
  const font=find('Шрифт');font.value='lora';await font.fire('change');
  assert.equal(JSON.parse(fields.typography_data.value).fields['button.0'].font,'lora');
- await panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='Библиотека / загрузить с ПК').fire('click');
+ const chooseIcon=find('Выбрать / заменить значок'),iconSection=chooseIcon.parentElement;
+ assert.equal(iconSection.open,true);assert.equal(iconSection.hidden,false);
+ assert.equal(iconSection.parentElement.children[1],iconSection);
+ layout.buttons['0'].iconSize=32;
+ await chooseIcon.fire('click');
+ assert.equal(iconOptions.icon.size,32);
  assert.equal(iconOptions.uploadUrl,'/app/cards/example/icons/upload');assert.equal(item.icon.name,'lucide:phone');
  label.textContent='Я 😀адвокат';window.CardInspector.select(undefined,0);
  const text=find('Выделите текст для оформления');text.selectionStart=2;text.selectionEnd=4;await text.fire('select');
@@ -72,6 +77,18 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  const position=find('Положение значка');position.value='bottom';await position.fire('change');assert.equal(item.icon.position,'bottom');
  const iconSize=find('Размер значка, px');iconSize.value='36';await iconSize.fire('input');
  assert.equal(item.icon.size,36);assert.equal(layout.buttons['0'].iconSize,36);
+ assert.equal(iconSize.value,36);
+ await chooseIcon.fire('click');assert.equal(iconOptions.icon.size,36);
+ await panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='Удалить значок').fire('click');
+ assert.equal(item.icon.source,'none');assert.equal(item.icon.enabled,false);
+ await chooseIcon.fire('click');assert.equal(item.icon.source,'library');
+ // Block icons use their own size, independently of button geometry.
+ window.CardInspector.select('contacts');
+ window.CardResponsive.setBlockIcon=()=>{};
+ await chooseIcon.fire('click');iconSize.value='40';await iconSize.fire('input');
+ assert.equal(JSON.parse(fields.button_settings.value).contacts.icon.size,40);
+ assert.equal(layout.buttons['0'].iconSize,36);
+ window.CardInspector.select(undefined,0);
  // Selecting a different text field within a block must keep the actual range.
  const nameLabel=new El('span');nameLabel.textContent='Я 😀юрист';contacts.append(nameLabel);
  window.CardTypography.nodes=()=>[{key:'button.0',el:label},{key:'name',el:nameLabel}];

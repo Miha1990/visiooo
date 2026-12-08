@@ -59,10 +59,14 @@ def normalize_image(upload):
         raise ValidationError('Не удалось прочитать фото. Выберите исправное изображение (JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP или TIFF).') from error
 
 
-def upload_avatar(user, pk, version, upload, target='avatar'):
+def upload_avatar(user, pk, version, upload, target='avatar', crop=None):
     if target not in IMAGE_FIELDS:
         raise ValidationError('Выберите фон, фото или шапку визитки.')
     asset_field = IMAGE_FIELDS[target]
+    from .photo_crops import validate_avatar_crop
+    crop = validate_avatar_crop(crop)
+    if crop is not None and target != 'avatar':
+        raise ValidationError('Круглый ракурс можно выбрать только для фото профиля.')
     # Reject foreign cards before spending resources on decoding.
     own_card(user, pk)
     data, width, height = normalize_image(upload)
@@ -75,7 +79,11 @@ def upload_avatar(user, pk, version, upload, target='avatar'):
             if card.draft_version != version:
                 raise Conflict('Черновик изменился. Обновите страницу перед загрузкой фото.')
             limit = (50 if active_subscription(workspace) else 10) * 1024 * 1024
-            content = dict(card.draft)
+            content = deepcopy(card.draft)
+            if target == 'avatar':
+                content.get('layout', {}).pop('avatarCrop', None)
+                if crop is not None:
+                    content.setdefault('layout', {})['avatarCrop'] = crop
             content.pop(asset_field, None)
             referenced = referenced_asset_ids(workspace.pk, replacement=(card.pk, content))
             used = Asset.objects.filter(workspace=workspace, pk__in=referenced).aggregate(total=Sum('bytes'))['total'] or 0
@@ -100,6 +108,8 @@ def remove_avatar(user, pk, version, target='avatar'):
     Workspace.objects.select_for_update().get(pk=own_card(user, pk).workspace_id)
     card = own_card(user, pk)
     content = deepcopy(card.draft)
+    if target == 'avatar':
+        content.get('layout', {}).pop('avatarCrop', None)
     content.pop(IMAGE_FIELDS[target], None)
     # A removed upload must not reveal the template's original photo again.
     content.get('design', {}).get('images', {}).pop(target, None)

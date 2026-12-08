@@ -33,6 +33,13 @@ def rich_text(content, key, text):
 
 
 @register.simple_tag
+def avatar_crop_style(content):
+    from django.utils.html import format_html
+    crop = content.get('layout', {}).get('avatarCrop', {'x': 50, 'y': 50, 'zoom': 1})
+    return format_html(';--avatar-crop-x:{}%;--avatar-crop-y:{}%;--avatar-crop-zoom:{}', crop['x'], crop['y'], crop['zoom'])
+
+
+@register.simple_tag
 def rich_button_text(content, group, index, text):
     return rich_text(content, f'{group}.{index}', text)
 

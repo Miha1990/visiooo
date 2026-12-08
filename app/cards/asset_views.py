@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
@@ -58,7 +58,7 @@ def upload(request):
         own_card(request.user, pk)
         try:
             upload_avatar(request.user, pk, form.cleaned_data['draft_version'], form.cleaned_data['image'],
-                          target=form.cleaned_data.get('target') or 'avatar')
+                          target=form.cleaned_data.get('target') or 'avatar', crop=form.cleaned_data.get('avatar_crop'))
         except Conflict as error:
             form.add_error(None, str(error))
             return render(request, 'cards/upload_error.html', {'form': form, 'pk': pk}, status=409)
@@ -71,6 +71,25 @@ def upload(request):
     if pk:
         own_card(request.user, pk)
     return render(request, 'cards/upload_error.html', {'form': form, 'pk': pk}, status=422)
+
+
+@login_required
+@never_cache
+@require_POST
+def avatar_crop_preview(request, pk):
+    own_card(request.user, pk)
+    upload = request.FILES.get('image')
+    if not upload:
+        return JsonResponse({'error': 'Выберите фотографию.'}, status=422)
+    from .images import normalize_image
+    try:
+        data, _, _ = normalize_image(upload)
+    except ValidationError as error:
+        return JsonResponse({'error': ' '.join(error.messages)}, status=422)
+    response = HttpResponse(data, content_type='image/webp')
+    response['Cache-Control'] = 'no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @login_required

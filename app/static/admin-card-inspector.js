@@ -116,21 +116,27 @@
   textScope.textContent=textSelection?'Выделено: «'+Array.from(text).slice(textSelection.start,textSelection.end).join('')+'»':textPreview.readOnly?'Весь текст · выделите слово или буквы выше':isTextBlock()?'Введите текст блока здесь. Выделите буквы для отдельного оформления.':'Введите название кнопки здесь. Выделите буквы для отдельного оформления.';
  }
 
- const icons=section('Значок'),iconPreview=node('div',{class:'inspector-icon-preview','aria-label':'Предпросмотр значка'});icons.append(iconPreview);
- const currentIcon=()=>({...window.ButtonIcon.defaults,...(isButton()?item()?.icon:read('button_settings')[selectedKey]?.icon)});
- const iconPosition=select(icons,'Положение значка',[['left','Слева'],['top','Сверху'],['right','Справа'],['bottom','Снизу']],value=>setIcon({...currentIcon(),position:value}));
+ const icons=section('Значок',true),iconPreview=node('div',{class:'inspector-icon-preview','aria-label':'Предпросмотр значка'});body.prepend(icons);icons.append(iconPreview);
+ const currentIcon=()=>{
+  const icon={...window.ButtonIcon.defaults,...(isButton()?item()?.icon:read('button_settings')[selectedKey]?.icon)},size=isButton()?config(window.CardLayout.get(card)).iconSize:undefined;
+  if(size)icon.size=Math.max(12,Math.min(48,size));return icon;
+ };
+ const chooseIcon=action(icons,'Выбрать / заменить значок',async()=>{
+  const key=selectedKey,current=currentIcon();
+  try{await window.IconSettings.open({item:{kind:isButton()?item().kind:key,value:item()?.value||'',label:item()?.label||labels[key]||''},icon:current,fallback:new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href,uploadUrl:`/app/cards/${editor.dataset.cardId}/icons/upload`,csrf:field('csrfmiddlewaretoken').value,onChange:icon=>{if(selectedKey!==key)return;setIcon(icon||{source:'none',enabled:false});}});}catch{hint.textContent='Не удалось открыть библиотеку значков. Повторите попытку.';}
+ });
+ chooseIcon.setAttribute('aria-label','Выбрать / заменить значок');
+ icons.append(node('p',{class:'inspector-hint'},'Выберите значок из библиотеки или загрузите свой с устройства.'));
  const iconSize=range(icons,'Размер значка, px',12,48,value=>setIcon({...currentIcon(),size:value}));
+ const iconPosition=select(icons,'Положение значка',[['left','Слева'],['top','Сверху'],['right','Справа'],['bottom','Снизу']],value=>setIcon({...currentIcon(),position:value}));
  const iconMode=select(icons,'Цвет значка',[['theme','Цвет темы'],['text','Цвет текста'],['brand','Исходный цвет'],['custom','Свой цвет']],value=>setIcon({...currentIcon(),colorMode:value}));
  const iconColor=control(icons,'Свой цвет значка','color',{},value=>setIcon({...currentIcon(),colorMode:'custom',color:value}));
  const iconGap=range(icons,'Отступ значка, px',0,24,value=>setIcon({...currentIcon(),gap:value}));
- action(icons,'Библиотека / загрузить с ПК',async()=>{
-  const key=selectedKey,current=isButton()?item()?.icon:read('button_settings')[key]?.icon;
-  try{await window.IconSettings.open({item:{kind:isButton()?item().kind:key,value:item()?.value||'',label:item()?.label||labels[key]||''},icon:current||{...window.ButtonIcon.defaults},fallback:new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href,uploadUrl:`/app/cards/${editor.dataset.cardId}/icons/upload`,csrf:field('csrfmiddlewaretoken').value,onChange:icon=>{if(selectedKey!==key)return;setIcon(icon||{source:'none',enabled:false});}});}catch{hint.textContent='Не удалось открыть библиотеку значков. Повторите попытку.';}
- });
  action(icons,'Удалить значок',()=>setIcon({source:'none',enabled:false}));
  function setIcon(icon){
   if(isButton()){window.CardBuilder.updateButton(Number(selectedKey.split(':')[1]),{icon});if(icon.size)persistLayout((layout,cfg)=>{cfg.iconSize=icon.size;if(cfg.shape==='icon')cfg.height=icon.size;});}
   else{const data=read('button_settings');(data[selectedKey]??={}).icon=icon;field('button_settings').value=JSON.stringify(data);emit('button_settings');if(!['save','primary'].includes(selectedKey))window.CardResponsive.setBlockIcon(card,selectedKey,icon,new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href);}
+  sync();
  }
  const appearance=section('Оформление'),styleControls=window.ButtonAppearance.controls(style=>{
   if(isButton())window.CardBuilder.updateButton(Number(selectedKey.split(':')[1]),{style});
@@ -164,8 +170,8 @@
     if(isButton()&&container.mode==='cells'){widthMode.parentElement.hidden=width.parentElement.hidden=pixels.parentElement.hidden=height.parentElement.hidden=x.parentElement.hidden=y.parentElement.hidden=true;}
     gap.parentElement.hidden=containerName()==='contacts'&&container.mode==='cells';
    flowScope.textContent=containerName()==='contacts'?'Контейнер контактных кнопок':'Контейнер блоков визитки';icons.hidden=['cover','avatar','logo'].includes(selectedKey);
-   const icon=currentIcon();iconPosition.value=icon.position==='only'?'top':icon.position||'top';setRange(iconSize,cfg.iconSize||icon.size||22);iconMode.value=icon.colorMode||'text';iconColor.value=icon.color||'#263342';iconColor.parentElement.hidden=iconMode.value!=='custom';setRange(iconGap,icon.gap??8);
-   iconPreview.replaceChildren();if(window.ButtonIcon.create){const sample=window.ButtonIcon.create({kind:isButton()?item().kind:selectedKey,value:item()?.value||'',icon:{...icon,size:cfg.iconSize||icon.size||22}},new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href);if(sample)iconPreview.append(sample);else iconPreview.textContent='Без значка';}
+   const icon=currentIcon();iconPosition.value=icon.position==='only'?'top':icon.position||'top';setRange(iconSize,icon.size||22);iconMode.value=icon.colorMode||'text';iconColor.value=icon.color||'#263342';iconColor.parentElement.hidden=iconMode.value!=='custom';setRange(iconGap,icon.gap??8);
+   iconPreview.replaceChildren();if(window.ButtonIcon.create){const sample=window.ButtonIcon.create({kind:isButton()?item().kind:selectedKey,value:item()?.value||'',icon},new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href);if(sample)iconPreview.append(sample);else iconPreview.textContent='Без значка';}
    const texts=window.CardTypography.nodes(card).filter(entry=>el===entry.el||el.contains(entry.el));const old=textTarget.value;
    if(textTarget.dataset.keys!==texts.map(entry=>entry.key).join('|')){textTarget.replaceChildren();for(const entry of texts)textTarget.append(node('option',{value:entry.key},entry.el.textContent.slice(0,45)||entry.key));textTarget.dataset.keys=texts.map(entry=>entry.key).join('|');if(texts.some(entry=>entry.key===old))textTarget.value=old;}
    textSection.hidden=!texts.length;syncText();styleControls.set(isButton()?item()?.style||{}:selectedKey==='save'?read('button_settings').save?.style||{}:cfg.style||{...(cfg.backgroundColor?{backgroundColor:cfg.backgroundColor}:{}),...(cfg.radius!==undefined?{radius:cfg.radius}:{})});
