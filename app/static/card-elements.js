@@ -24,7 +24,7 @@
     if(tile){tile.dataset.elementId=item.id;buttonGrid.append(tile);}continue;
    }
    buttonGrid=null;
-   const row=node('article',{class:'card-element','data-element-id':item.id}),url=item.kind==='photo'?photoUrl(item.photoId):item.assetId?assetUrl(item.assetId):safe(item.url);
+   const row=node('article',{class:'card-element','data-element-id':item.id,'data-layout-element':item.id}),url=item.kind==='photo'?photoUrl(item.photoId):item.assetId?assetUrl(item.assetId):safe(item.url);
    if(item.kind==='image'||item.kind==='photo'){
     row.dataset.layoutElement=item.id;
     const action=item.action,img=node('img',{src:window.PhotoViewer?.previewUrl(url)||url,alt:item.label||'Фото',loading:'lazy',decoding:'async'});
@@ -60,7 +60,7 @@
  };
  // The builder later hides the form's original children in .builder-source.
  // A modal inside that hidden subtree blocks the page while remaining invisible.
- dialog.append(upload,file,button('Добавить элемент — ссылку',()=>{if((current()?.items||[]).length>=20){status.textContent='В блоке доступно до 20 элементов.';return;}change(b=>(b.items??=[]).push({id:uuid('item-'),kind:'link',label:'Ссылка',url:'https://example.com'}));draw();}),button('Удалить блок',()=>{dialog.close();api.remove(active);}),status);editor.append(dialog);file.hidden=true;
+ dialog.append(upload,file,button('Добавить элемент — ссылку',()=>{if((current()?.items||[]).length>=20){status.textContent='В блоке доступно до 20 элементов.';return;}change(b=>(b.items??=[]).push({id:uuid('item-'),kind:'link',label:'Ссылка',url:'https://example.com'}));draw();}),button('Создать копированием',()=>{dialog.close();api.duplicate(active);}),button('Удалить блок',()=>{dialog.close();api.remove(active);}),status);editor.append(dialog);file.hidden=true;
  function move(index,target){const item=current()?.items[index];if(item&&!transfer(item.id,target))status.textContent='Не удалось перенести элемент. В блоке доступно 20 элементов, в визитке — 20 блоков.';draw();}
  function reorder(from,to){change(b=>{if(to<0||to>=b.items.length)return;b.items.splice(to,0,b.items.splice(from,1)[0]);});draw();}
  function draw(){list.replaceChildren();const block=current();if(!block)return;
@@ -72,6 +72,7 @@
    if(item.kind==='button'){row.append(button('Изменить контакт и оформление',()=>{dialog.close();window.CardBuilder.choose('all',item.buttonIndex);}));}
    const label=node('input',{type:'text',maxlength:100,'aria-label':'Название элемента'});label.value=item.label;label.oninput=()=>change(b=>b.items[index].label=label.value);if(item.kind!=='button')row.append(label);
    if(['image','photo'].includes(item.kind))window.CardImageEditor?.controls(row,item,{blockId:active,index,form,editor,status,blocks,save,change,draw,open});
+   else if(item.kind!=='button')window.CardImageEditor?.appearance(row,item,{form,editor});
    if(item.kind==='link'){const input=node('input',{type:'url',maxlength:2048,placeholder:'https://example.com','aria-label':item.kind!=='link'?'Ссылка при нажатии на фото':'Адрес ссылки'});input.value=item.kind==='photo'?JSON.parse(form.elements.namedItem('media_links')?.value||'{}')[item.photoId]||'':item.kind==='image'?item.href||'':item.url||'';input.onchange=()=>{const value=input.value.trim(),url=safe(value);if(value&&!url){input.setCustomValidity('Введите ссылку на сайт.');input.reportValidity();return;}input.setCustomValidity('');if(item.kind==='photo'){const field=form.elements.namedItem('media_links'),data=JSON.parse(field.value||'{}');if(url)data[item.photoId]=url;else delete data[item.photoId];field.value=JSON.stringify(data);field.dispatchEvent(new Event('input',{bubbles:true}));refresh();return;}change(b=>{const key=item.kind==='image'?'href':'url';if(url)b.items[index][key]=url;else delete b.items[index][key];});};row.append(input);}
    const tools=node('div',{class:'element-actions'}),up=button('↑',()=>reorder(index,index-1)),down=button('↓',()=>reorder(index,index+1));up.disabled=index===0;down.disabled=index===block.items.length-1;
    const target=node('select',{'aria-label':'Куда перенести элемент'});target.append(node('option',{value:'new'},'В отдельный блок'));if(item.kind==='photo')target.append(node('option',{value:'carousel'},'В фотогалерею'));if(item.kind==='button')target.append(node('option',{value:'contacts'},'В Контакты'));for(const b of blocks().filter(b=>b.type==='elements'&&b.id!==active))target.append(node('option',{value:b.id},b.title));

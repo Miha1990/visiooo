@@ -12,7 +12,7 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
   dispatchEvent(event){for(const fn of this.events[event.type]||[])fn(event);}
   async fire(type){for(const fn of this.events[type]||[])await fn({type,target:this});}
   contains(el){return el===this||this.children.some(child=>child.contains(el));}
-  closest(selector){if(selector==='[data-layout-button],[data-layout-block]')return this.hasAttribute('data-layout-button')||this.hasAttribute('data-layout-block')?this:this.parentElement?.closest(selector)||null;return selector==='[hidden]'?(this.hidden?this:this.parentElement?.closest(selector)||null):null;}
+  closest(selector){if(selector.startsWith('[data-layout-button]'))return this.hasAttribute('data-layout-button')||this.hasAttribute('data-layout-block')||this.hasAttribute('data-layout-element')?this:this.parentElement?.closest(selector)||null;if(selector==='[data-layout-block]')return this.hasAttribute('data-layout-block')?this:this.parentElement?.closest(selector)||null;return selector==='[hidden]'?(this.hidden?this:this.parentElement?.closest(selector)||null):null;}
   all(){return this.children.flatMap(el=>[el,...el.all()]);}
   querySelectorAll(selector){return this.all().filter(el=>selector==='output'?el.tagName==='OUTPUT':selector.startsWith('[aria-label=')?el.attrs['aria-label']===selector.match(/"(.+)"/)[1]:false);}
   querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
@@ -49,6 +49,7 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  const mode=find('Раскладка');mode.value='grid';await mode.fire('change');assert.equal(layout.containers.contacts.columns,3);
  const columns=find('Количество колонок');columns.value='3';await columns.fire('input');
  window.CardInspector.select(undefined,0);
+ const transparency=find('Прозрачность фона');transparency.value='60';await transparency.fire('input');assert.equal(item.style.backgroundOpacity,40);
  const width=find('Адаптация ширины');width.value='fill';await width.fire('change');
  const offset=find('Смещение X, %');offset.value='12';await offset.fire('input');
  assert.equal(JSON.parse(fields.layout_data.value).buttons['0'].offsetX,12);assert.equal(layout.containers.contacts.columns,3);

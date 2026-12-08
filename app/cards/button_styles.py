@@ -5,14 +5,14 @@ from django.core.exceptions import ValidationError
 
 
 def clean_style(value):
-    if not isinstance(value, dict) or set(value)-{'variant','backgroundColor','textColor','borderColor','borderWidth','radius','padding','shadow','fontSize','textWrap','glassOpacity','glassBlur'}:
+    if not isinstance(value, dict) or set(value)-{'variant','backgroundColor','textColor','borderColor','borderWidth','radius','padding','shadow','fontSize','textWrap','glassOpacity','glassBlur','backgroundOpacity'}:
         raise ValidationError('Проверьте оформление кнопки.')
     if value.get('variant', 'filled') not in ('filled', 'outline', 'plain', 'glass'):
         raise ValidationError('Выберите вид кнопки.')
     for key in ('backgroundColor','textColor','borderColor'):
         if key in value and not (isinstance(value[key], str) and re.fullmatch(r'#[0-9a-fA-F]{6}', value[key])):
             raise ValidationError('Цвет кнопки должен быть в формате #RRGGBB.')
-    for key, minimum, maximum in [('borderWidth',0,8),('radius',0,180),('padding',0,40),('fontSize',8,48),('glassOpacity',0,100),('glassBlur',0,40)]:
+    for key, minimum, maximum in [('borderWidth',0,8),('radius',0,180),('padding',0,40),('fontSize',8,48),('glassOpacity',0,100),('glassBlur',0,40),('backgroundOpacity',0,100)]:
         if key in value and (type(value[key]) is not int or not minimum <= value[key] <= maximum):
             raise ValidationError('Недопустимый размер оформления кнопки.')
     if value.get('textWrap', 'auto') not in ('auto','nowrap','wrap'):

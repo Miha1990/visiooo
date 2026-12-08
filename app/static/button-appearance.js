@@ -1,14 +1,23 @@
 /* Shared appearance controls for contact buttons, save contact and the main action. */
 (function(root,factory){const api=factory();if(typeof module==='object')module.exports=api;else root.ButtonAppearance=api;})(typeof window==='object'?window:globalThis,function(){
  const names={backgroundColor:'background',textColor:'text',borderColor:'border',borderWidth:'border-width',radius:'radius',padding:'padding',fontSize:'font-size',glassOpacity:'glass-opacity',glassBlur:'glass-blur'};
+ function background(el,amount=100){
+  if(typeof getComputedStyle!=='function'||typeof el.classList?.add!=='function')return;
+  el.classList.remove('has-block-opacity','block-background-relative');el.style.removeProperty('--block-opacity');el.style.removeProperty('--block-background');
+  if(amount>=100)return;const style=getComputedStyle(el);
+  el.style.setProperty('--block-background',style.background);el.style.setProperty('--block-opacity',String(amount/100));el.classList.toggle('block-background-relative',style.position==='static');el.classList.add('has-block-opacity');
+ }
  function apply(el,style={}){
-  el.dataset.customButton=String(Object.keys(style).some(key=>!['fontSize','textWrap'].includes(key)));el.dataset.buttonVariant=style.variant||'filled';
+  const hadOpacity=el.dataset.backgroundOpacity!==undefined;
+  el.dataset.customButton=String(Object.keys(style).some(key=>!['fontSize','textWrap','backgroundOpacity'].includes(key)));el.dataset.buttonVariant=style.variant||'filled';
+  if(style.backgroundOpacity!==undefined)el.dataset.backgroundOpacity=String(style.backgroundOpacity);else delete el.dataset.backgroundOpacity;
   el.dataset.buttonTextWrap=style.textWrap||'auto';el.dataset.buttonFontSize=String(style.fontSize!==undefined);
   for(const [key,name]of Object.entries(names)){
    if(style[key]!==undefined)el.style.setProperty('--custom-button-'+name,style[key]+(['borderWidth','radius','padding','fontSize','glassBlur'].includes(key)?'px':key==='glassOpacity'?'%':''));
    else el.style.removeProperty('--custom-button-'+name);
   }
   if(style.shadow!==undefined)el.style.setProperty('--custom-button-shadow',style.shadow?'0 4px 16px #0002':'none');else el.style.removeProperty('--custom-button-shadow');
+  if(hadOpacity||style.backgroundOpacity!==undefined)background(el,style.backgroundOpacity??100);
  }
  function controls(onChange){
   const el=document.createElement('fieldset');el.className='button-appearance-controls';
@@ -21,6 +30,8 @@
   const label=node('label','Вид кнопки');label.append(variant);el.append(label);
   variant.addEventListener('change',()=>{if(variant.value)value.variant=variant.value;else delete value.variant;syncGlass();emit();});
   inputs.push(()=>variant.value=value.variant||'');
+  const transparencyLabel=node('label','Прозрачность фона'),transparency=node('input'),transparencyValue=node('output');transparency.type='range';transparency.min=0;transparency.max=100;transparency.step=1;transparency.setAttribute('aria-label','Прозрачность фона');transparencyLabel.append(transparency,transparencyValue);el.append(transparencyLabel);
+  transparency.addEventListener('input',()=>{value.backgroundOpacity=100-Number(transparency.value);transparencyValue.textContent=transparency.value+'%';emit();});inputs.push(()=>{transparency.value=100-(value.backgroundOpacity??100);transparencyValue.textContent=transparency.value+'%';});
   const glass=node('div');glass.className='button-glass-controls';el.append(glass);
   function syncGlass(){glass.hidden=value.variant!=='glass';}
   for(const [key,title,max,fallback,unit]of [['glassOpacity','Плотность стекла',100,18,'%'],['glassBlur','Размытие под стеклом',40,14,' px']]){
@@ -49,5 +60,5 @@
   function set(style={}){value={...style};inputs.forEach(update=>update());}
   set();return {element:el,set,get:()=>({...value})};
  }
- return {apply,controls};
+ return {apply,controls,background};
 });

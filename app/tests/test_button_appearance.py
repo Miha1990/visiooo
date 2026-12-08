@@ -27,7 +27,8 @@ class ButtonStyleValidationTests(SimpleTestCase):
         self.assertEqual(clean_buttons([{**base,'style':glass}])[0]['style'],glass)
         for style in ({'radius':181}, {'padding':-1}, {'borderWidth':True}, {'shadow':'yes'},
                       {'textColor':'red;position:fixed'}, {'backgroundImage':'url(https://example.test)'}, {'variant':'custom'},
-                      {'glassOpacity':101},{'glassBlur':-1},{'glassBlur':41},{'glassOpacity':True},{'glassBlur':'blur(8px)'}):
+                      {'glassOpacity':101},{'glassBlur':-1},{'glassBlur':41},{'glassOpacity':True},{'glassBlur':'blur(8px)'},
+                      {'backgroundOpacity':-1},{'backgroundOpacity':101},{'backgroundOpacity':True},{'backgroundOpacity':'50'}):
             with self.subTest(style=style), self.assertRaises(ValidationError):
                 clean_buttons([{**base,'style':style}])
         content={'schemaVersion':1,'name':'Анна','template':'classic','accent':'#2457db','links':[]}
@@ -46,7 +47,7 @@ class ActionButtonTests(TestCase):
         return data
 
     def test_glass_button_and_icon_survive_save_reload_and_publication(self):
-        style={'variant':'glass','glassOpacity':24,'glassBlur':18}
+        style={'variant':'glass','glassOpacity':24,'glassBlur':18,'backgroundOpacity':45}
         icon={'source':'auto','effect':'glass','colorMode':'text','size':30}
         data=self.payload({'save':{'style':style,'icon':icon}})
         data['button_items']=json.dumps([{'kind':'phone','label':'Позвонить','value':'+79289091817','style':style,'icon':icon}])
@@ -58,7 +59,7 @@ class ActionButtonTests(TestCase):
         publish_card(self.user,self.card.pk,self.card.draft_version)
         page=Client().get(f'/c/{self.card.public_id}')
         for text in ('data-button-variant="glass"','--custom-button-glass-opacity:24%','--custom-button-glass-blur:18px',
-                     'data-icon-effect="glass"','button-icon-glyph','tel:+79289091817'):
+                     'data-icon-effect="glass"','button-icon-glyph','tel:+79289091817','data-background-opacity="45"'):
             self.assertContains(page,text)
 
     def test_save_reload_publish_and_native_actions_keep_their_behavior(self):
@@ -100,7 +101,7 @@ class TemplateButtonTests(TestCase):
     customer=template_fixtures.FlexibleTemplateTests.customer
 
     def test_glass_appearance_is_preserved_in_customer_copy(self):
-        style={'variant':'glass','glassOpacity':12,'glassBlur':20}
+        style={'variant':'glass','glassOpacity':12,'glassBlur':20,'backgroundOpacity':70}
         icon={'source':'auto','effect':'glass'}
         self.card.draft['buttons']=[{'kind':'phone','label':'Звонок','value':'','style':style,'icon':icon}]
         self.card.draft['buttonLayout']='tiles'

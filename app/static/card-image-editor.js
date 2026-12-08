@@ -2,6 +2,10 @@
 (() => {
  const node=(tag,attrs={},text)=>{const el=document.createElement(tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);if(text!==undefined)el.textContent=text;return el;};
  const labels={bio:'О себе',save:'Сохранение контакта',contacts:'Контакты',socials:'Соцсети',carousel:'Галерея',video:'Видео',document:'PDF',map:'Адрес',booking:'Запись',business:'График работы',daisy:'Контакты по кругу'};
+ function addAppearance(row,item,{form,editor}){
+  if(!window.ButtonAppearance)return;const card=editor.querySelector('.contact-card'),section=node('details',{class:'element-appearance-section'});section.append(node('summary',{},'Оформление'));
+  const controls=window.ButtonAppearance.controls(style=>{const data=window.CardLayout.get(card);((data.elements??={})[item.id]??={}).style=style;window.CardLayout.set(card,data);const input=form.elements.namedItem('layout_data');input.value=JSON.stringify(data);input.dispatchEvent(new Event('input',{bubbles:true}));});controls.set(window.CardLayout.get(card).elements?.[item.id]?.style||{});section.append(controls.element);row.append(section);
+ }
  function controls(row,item,ctx){
   const {blockId,index,form,editor,status,blocks,save,change,draw,open}=ctx,card=editor.querySelector('.contact-card');
   const group=node('fieldset',{class:'image-element-controls'});group.append(node('legend',{},'Фотография / брендированная кнопка'));
@@ -41,6 +45,7 @@
   geometry('Ширина изображения, %','widthPercent',5,100,config().width||100);geometry('Высота изображения, px (0 — автоматически)','height',0,720,0);geometry('Скругление углов, px','radius',0,180,12);
   group.append(node('p',{class:'helptext'},'Размер также можно менять за края изображения на визитке. Название элемента используется как подпись для посетителей с экранным диктором.'));
   row.append(group);
+  addAppearance(row,item,ctx);
  }
- window.CardImageEditor={controls};
+ window.CardImageEditor={controls,appearance:addAppearance};
 })();
