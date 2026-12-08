@@ -1,4 +1,6 @@
-.contact-card .has-block-opacity{opacity:var(--block-opacity,1)!important}
+.contact-card [data-layout-block].has-block-opacity[style],.contact-card [data-layout-block] .has-block-opacity[style]{background:transparent!important;isolation:isolate}
+.contact-card .block-background-relative{position:relative}
+.contact-card .has-block-opacity::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:var(--block-background,transparent);opacity:var(--block-opacity,1)}
 .contact-card .block-disclosure-toggle{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px;border:0;border-radius:inherit;background:transparent;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer;grid-column:1/-1}
 .block-disclosure-toggle:focus-visible{outline:2px solid var(--accent,#2457db);outline-offset:2px}
 .block-disclosure-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px}

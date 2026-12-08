@@ -9,12 +9,21 @@
  const bindings=new Map();
  function apply(card){
   const settings=read(card);
+  // Read the original background after removing our override, including theme gradients.
+  card.querySelectorAll('.has-block-opacity').forEach(el=>el.classList.remove('has-block-opacity','block-background-relative'));
   const imageTargets=new Set([...card.querySelectorAll('[data-image-block-target]')].map(button=>button.dataset.imageBlockTarget));
   for(const block of card.querySelectorAll('[data-layout-block]')){
    const key=block.dataset.layoutBlock,config=settings[key]||{};
    block.classList.toggle('block-image-controlled',imageTargets.has(key));
-   block.style.setProperty('--block-opacity',String((config.opacity??100)/100));
-   block.classList.toggle('has-block-opacity',config.opacity!==undefined);
+   if(config.opacity!==undefined&&config.opacity<100){
+    for(const surface of [block,...block.querySelectorAll('[data-layout-button],.card-pdf-button')]){
+     const style=getComputedStyle(surface);
+     surface.style.setProperty('--block-background',style.background);
+     surface.style.setProperty('--block-opacity',String(config.opacity/100));
+     surface.classList.toggle('block-background-relative',style.position==='static');
+     surface.classList.add('has-block-opacity');
+    }
+   }
    let toggle=block.querySelector(':scope > [data-block-disclosure-toggle]');
    if(!config.collapsible&&!imageTargets.has(key)){toggle?.remove();block.classList.remove('block-collapsible','block-collapsed');continue;}
    if(!toggle){
@@ -39,7 +48,7 @@
   binding?.group.remove();const group=node('div',{class:'block-behaviour-settings'});binding={keys,group,rows:[]};bindings.set(host,binding);
   if(!keys)return;
   for(const key of keys.split(' ')){
-   const box=node('fieldset'),legend=node('legend',{},keys.includes(' ')?'Настройки: '+(labels[key]||key):'Настройки блока'),label=node('label'),check=node('input',{type:'checkbox'}),transparency=node('label',{},'Прозрачность блока '),range=node('input',{type:'range',min:0,max:100,step:1,'aria-label':'Прозрачность блока'}),output=node('output');
+   const box=node('fieldset'),legend=node('legend',{},keys.includes(' ')?'Настройки: '+(labels[key]||key):'Настройки блока'),label=node('label'),check=node('input',{type:'checkbox'}),transparency=node('label',{},'Прозрачность фона '),range=node('input',{type:'range',min:0,max:100,step:1,'aria-label':'Прозрачность фона'}),output=node('output');
    label.append(check,document.createTextNode(' Раскрывать по нажатию'));transparency.append(output,range);box.append(legend,label,transparency);group.append(box);
    const change=()=>{const settings=parse(source.value);settings[key]={...settings[key],collapsible:check.checked,opacity:100-Number(range.value)};source.value=JSON.stringify(settings);source.dispatchEvent(new Event('input',{bubbles:true}));};
    check.addEventListener('change',change);range.addEventListener('input',change);binding.rows.push({key,check,range,output});

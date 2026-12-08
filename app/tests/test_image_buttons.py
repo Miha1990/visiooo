@@ -28,7 +28,7 @@ class ImageButtonTests(TestCase):
         content = self.prepare()
         item = content['textBlocks'][0]['items'][0]
         item['label'] = 'Открыть каталог'
-        content['layout'] = {'elements': {item['id']: {'widthPercent': 55, 'widthMode': 'percent', 'height': 90, 'radius': 12}}}
+        content['layout'] = {'elements': {item['id']: {'widthPercent': 55, 'widthMode': 'percent', 'height': 90, 'radius': 12, 'photoStyle': 'circle-shadow'}}}
         for action, expected in [
             ({'kind': 'block', 'target': 'text-87654321'}, 'data-image-block-target="text-87654321"'),
             ({'kind': 'link', 'target': 'https://example.com/catalog'}, 'href="https://example.com/catalog"'),

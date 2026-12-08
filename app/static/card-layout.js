@@ -66,7 +66,7 @@
     el.style.setProperty('--size-radius',(config.shape==='circle'?999:config.radius??(button?14:el.hasAttribute('data-layout-element')?12:0))+'px');
     el.dataset.sizeShape=config.shape||'auto';
     el.dataset.sizeWidth=String(config.width|| (button?(Number(el.dataset.layoutButton)<2?50:33):100));
-    if(el.hasAttribute('data-layout-element')){el.style.setProperty('--image-element-width',config.widthMode==='fixed'?(config.widthPx||120)+'px':(config.widthPercent||config.width||100)+'%');}
+    if(el.hasAttribute('data-layout-element')){el.dataset.photoStyle=config.photoStyle||'';el.style.setProperty('--image-element-width',config.widthMode==='fixed'?(config.widthPx||120)+'px':(config.widthPercent||config.width||100)+'%');}
     if(button)el.style.setProperty('--button-span',String(config.width?span:Number(el.dataset.layoutButton)<2?6:4));
     if(el.dataset.layoutBlock==='map'){if(config.height)el.style.setProperty('--map-height',config.height+'px');else el.style.removeProperty('--map-height');}
     if(el.dataset.layoutBlock==='video'){

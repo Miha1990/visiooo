@@ -33,6 +33,10 @@
   edit.onclick=()=>{if(target.value.startsWith('text-')){const block=blocks().find(block=>block.id===target.value);if(block?.type==='elements')open(target.value);else window.CardTextBlocks?.open(target.value);}else{status.textContent='Закройте окно и измените выбранный блок на визитке.';}};
   visibility();
   const layout=()=>window.CardLayout.get(card),config=()=>layout().elements?.[item.id]||{};
+  const appearance=node('select',{'aria-label':'Оформление фотографии'});
+  for(const [value,title]of [['','Как в оформлении'],['plain','Без рамки и фона'],['circle-shadow','Круг с тенью']])appearance.append(node('option',{value},title));
+  appearance.value=config().photoStyle||'';label('Оформление фотографии',appearance);
+  appearance.onchange=()=>{const data=layout(),cfg=(data.elements??={})[item.id]??={};if(appearance.value)cfg.photoStyle=appearance.value;else delete cfg.photoStyle;window.CardLayout.set(card,data);const field=form.elements.namedItem('layout_data');field.value=JSON.stringify(data);field.dispatchEvent(new Event('input',{bubbles:true}));};
   function geometry(title,key,min,max,fallback){const control=node('input',{type:'number',min,max,step:1,'aria-label':title});control.value=config()[key]??fallback;label(title,control);control.oninput=()=>{if(!control.value||!control.checkValidity())return;const data=layout(),cfg=(data.elements??={})[item.id]??={};cfg[key]=Number(control.value);if(key==='widthPercent'){cfg.widthMode='percent';delete cfg.width;}window.CardLayout.set(card,data);const field=form.elements.namedItem('layout_data');field.value=JSON.stringify(data);field.dispatchEvent(new Event('input',{bubbles:true}));};}
   geometry('Ширина изображения, %','widthPercent',5,100,config().width||100);geometry('Высота изображения, px (0 — автоматически)','height',0,720,0);geometry('Скругление углов, px','radius',0,180,12);
   group.append(node('p',{class:'helptext'},'Размер также можно менять за края изображения на визитке. Название элемента используется как подпись для посетителей с экранным диктором.'));

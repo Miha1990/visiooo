@@ -15,6 +15,12 @@ def sizes():
 
 
 class LayoutSchemaTests(SimpleTestCase):
+    def test_photo_appearance_accepts_only_supported_presets(self):
+        base={'schemaVersion':1,'name':'Анна','template':'classic','accent':'#2457db','links':[]}
+        for value in ('plain','circle-shadow'):
+            self.assertFalse(list(VALIDATOR.iter_errors({**base,'layout':{'elements':{'item-1234abcd':{'photoStyle':value}}}})))
+        self.assertTrue(list(VALIDATOR.iter_errors({**base,'layout':{'elements':{'item-1234abcd':{'photoStyle':'arbitrary-css'}}}})))
+
     def test_rejects_arbitrary_css_coordinates_and_unbounded_sizes(self):
         base={'schemaVersion':1,'name':'Анна','template':'classic','accent':'#2457db','links':[]}
         self.assertFalse(list(VALIDATOR.iter_errors({**base,'layout':sizes()})))
