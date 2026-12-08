@@ -19,7 +19,7 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  }
  const document={createElement:tag=>new El(tag)},editor=new El(),form=new El('form'),card=new El(),stage=new El(),phone=new El(),contacts=new El(),button=new El('a'),label=new El('span');
  editor.dataset={adminEditor:'true',view:'edit',cardId:'example'};contacts.setAttribute('data-layout-block','contacts');button.setAttribute('data-layout-button','0');label.textContent='Позвонить';button.append(label);contacts.append(button);card.append(contacts);phone.append(card);
- const fields={};for(const name of ['layout_data','typography_data','button_settings','csrfmiddlewaretoken']){const el=new El('input');el.value=name==='csrfmiddlewaretoken'?'csrf':'{}';el.dispatchEvent=event=>form.dispatchEvent({type:event.type,target:el});fields[name]=el;}
+ const fields={};for(const name of ['layout_data','typography_data','button_settings','block_settings','csrfmiddlewaretoken']){const el=new El('input');el.value=name==='csrfmiddlewaretoken'?'csrf':'{}';el.dispatchEvent=event=>form.dispatchEvent({type:event.type,target:el});fields[name]=el;}
  form.elements={namedItem:name=>fields[name]};
  card.querySelector=selector=>selector==='[data-layout-button="0"]'?button:selector==='[data-layout-block="contacts"]'?contacts:null;
  card.querySelectorAll=selector=>selector==='.size-selected'?[contacts,button].filter(el=>el.classList.contains('size-selected')):selector.startsWith(':scope')?[contacts]:[contacts,button];
@@ -115,6 +115,9 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  window.CardTypography.nodes=()=>[{key:disclosure.id,el:disclosureBody}];
  window.CardBlockTitles={get:key=>key===disclosure.id?disclosure.title:'',set:(key,value)=>{if(key===disclosure.id)disclosure.title=value;}};
  window.CardInspector.select(disclosure.id);
+ disclosureBlock.classList.add('block-collapsible');
+ const disclosureAppearance=find('Вид элемента');disclosureAppearance.value='glass';await disclosureAppearance.fire('change');
+ assert.equal(JSON.parse(fields.block_settings.value)[disclosure.id].style.variant,'glass');
  const disclosureTitle=find('Заголовок блока');assert.equal(disclosureTitle.parentElement.hidden,false);assert.equal(disclosureTitle.value,'Что можно заказать?');
  disclosureTitle.value='Условия заказа';await disclosureTitle.fire('input');assert.equal(disclosure.title,'Условия заказа');
  text.value='Доставка по договорённости';await text.fire('input');assert.equal(disclosure.text,'Доставка по договорённости');assert.equal(disclosure.title,'Условия заказа');

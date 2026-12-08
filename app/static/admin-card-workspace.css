@@ -4,7 +4,7 @@
 .admin-docked-dialog[data-dock-covered=true]{display:none!important}
 @media(min-width:901px) and (hover:hover) and (pointer:fine){
  .admin-workspace.inspector-active.inline-builder[data-view=edit]>.builder-editor{position:fixed;inset:var(--admin-workspace-top,124px) 24px 16px;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(320px,380px);grid-template-rows:auto minmax(0,1fr);gap:12px 20px;min-height:0;padding:0;background:#f4f6f8;border-radius:14px}
- .admin-workspace[data-view=edit] .builder-editor>#editor-form{grid-column:1;grid-row:2;min-height:0;height:100%;overflow:hidden;margin:0}
+ .admin-workspace[data-view=edit] .builder-editor>#editor-form{grid-column:1;grid-row:2;min-height:0;height:100%;overflow:clip;margin:0}
  .admin-workspace[data-view=edit] .builder-editor>:not(#editor-form):not(.admin-preview-tools):not(.admin-card-inspector){display:none!important}
  .admin-workspace .admin-card-inspector{position:relative;grid-column:2;grid-row:1/3;top:auto;width:100%;height:100%;max-height:none;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
  .admin-workspace .admin-preview-tools{display:flex;grid-column:1;grid-row:1;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 16px;background:#fff;border:1px solid #dce3e9;border-radius:14px;color:#263342}
@@ -14,7 +14,7 @@
  .admin-workspace .admin-preview-tools .device-preview-controls p,.admin-workspace .admin-preview-tools .inspector-hint{display:none}
  .admin-preview-zoom input{width:100px;min-height:28px}.admin-preview-zoom output{min-width:36px;font:12px system-ui}
  .admin-workspace .admin-preview-tools>button{padding:5px 10px;min-height:32px;font-size:12px}.admin-preview-help{flex-basis:100%;margin:0;font:11px/1.5 system-ui;color:#64768a}
- .admin-workspace .inline-card-host{height:100%;min-height:0;overflow:hidden!important;border:0;border-radius:14px;position:relative}
+ .admin-workspace .inline-card-host{height:100%;min-height:0;overflow:clip!important;border:0;border-radius:14px;position:relative}
  .admin-workspace .inline-card-host>.inline-insert-toolbar,.admin-workspace .inline-card-host>.inline-media-actions,.admin-workspace .inline-card-host>.inline-order-status,.admin-workspace #editor-form>.builder-add-row{display:none!important}
  .admin-workspace .admin-preview-scroll{display:block;width:100%;height:100%;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:16px 20px;scrollbar-gutter:stable both-edges}
  .admin-workspace .admin-preview-scroll>.device-preview-frame{zoom:var(--admin-preview-zoom,1);margin:0 auto 16px}

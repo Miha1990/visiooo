@@ -12,7 +12,7 @@ class BlockSettingsTests(TestCase):
     setUp = fixtures.VisualEditorTests.setUp
 
     def test_settings_save_publish_and_survive_older_forms(self):
-        settings = {'carousel': {'collapsible': True, 'opacity': 65},
+        settings = {'carousel': {'collapsible': True, 'opacity': 65, 'style': {'variant': 'glass', 'glassBlur': 12, 'radius': 18, 'borderWidth': 2}},
                     'text-a1234567': {'collapsible': False, 'opacity': 0}}
         form = CardForm.for_card(self.card, {
             'draft_version': self.card.draft_version, 'name': 'Магазин',
@@ -38,7 +38,9 @@ class BlockSettingsTests(TestCase):
     def test_settings_reject_unknown_keys_and_invalid_values(self):
         for settings in ({'unknown': {}}, {'bio': {'opacity': -1}},
                          {'bio': {'opacity': 101}}, {'bio': {'opacity': '50'}},
-                         {'bio': {'collapsible': 'yes'}}, {'bio': {'html': '<script>'}}):
+                         {'bio': {'collapsible': 'yes'}}, {'bio': {'html': '<script>'}},
+                         {'bio': {'style': {'variant': 'script'}}}, {'bio': {'style': {'padding': -1}}},
+                         {'bio': {'style': {'backgroundColor': 'url(https://example.test)'}}}):
             content = deepcopy(self.card.draft)
             content['blockSettings'] = settings
             with self.subTest(settings=settings), self.assertRaises(ValidationError):

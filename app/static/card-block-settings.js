@@ -7,25 +7,23 @@
  const node=(tag,attrs={},text)=>{const el=document.createElement(tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);if(text!==undefined)el.textContent=text;return el;};
  const valid=key=>Object.hasOwn(labels,key)||/^text-[a-f0-9]{8}$/.test(key);
  const bindings=new Map();
+ const layout=card=>window.CardLayout?.get(card)||parse(card.querySelector('[data-card-layout] script')?.textContent);
+ const headerStyle=(card,key,config)=>({variant:'filled',...(config.style??layout(card).blocks?.[key]?.style??{})});
+ function opacity(surfaces,value){
+  if(value===undefined||value>=100)return;
+  for(const surface of surfaces){const style=getComputedStyle(surface);surface.style.setProperty('--block-background',style.background);surface.style.setProperty('--block-opacity',String(value/100));surface.classList.toggle('block-background-relative',style.position==='static');surface.classList.add('has-block-opacity');}
+ }
  function apply(card){
   const settings=read(card);
   // Read the original background after removing our override, including theme gradients.
-  card.querySelectorAll('.has-block-opacity').forEach(el=>el.classList.remove('has-block-opacity','block-background-relative'));
+  card.querySelectorAll('.has-block-opacity').forEach(el=>{el.classList.remove('has-block-opacity','block-background-relative');el.style.removeProperty('--block-opacity');el.style.removeProperty('--block-background');});
   const imageTargets=new Set([...card.querySelectorAll('[data-image-block-target]')].map(button=>button.dataset.imageBlockTarget));
   for(const block of card.querySelectorAll('[data-layout-block]')){
    const key=block.dataset.layoutBlock,config=settings[key]||{};
    block.classList.toggle('block-image-controlled',imageTargets.has(key));
-   if(config.opacity!==undefined&&config.opacity<100){
-    for(const surface of [block,...block.querySelectorAll('[data-layout-button],.card-pdf-button')]){
-     const style=getComputedStyle(surface);
-     surface.style.setProperty('--block-background',style.background);
-     surface.style.setProperty('--block-opacity',String(config.opacity/100));
-     surface.classList.toggle('block-background-relative',style.position==='static');
-     surface.classList.add('has-block-opacity');
-    }
-   }
+   const details=block.querySelector(':scope > [data-card-disclosure]');
    let toggle=block.querySelector(':scope > [data-block-disclosure-toggle]');
-   if(!config.collapsible&&!imageTargets.has(key)){toggle?.remove();block.classList.remove('block-collapsible','block-collapsed');continue;}
+   if(!config.collapsible&&!details&&!imageTargets.has(key)){if(toggle)window.ButtonAppearance?.apply(block,layout(card).blocks?.[key]?.style||{});toggle?.remove();block.classList.remove('block-collapsible','block-collapsed');opacity([block,...block.querySelectorAll('[data-layout-button],.card-pdf-button')],config.opacity);continue;}
    if(!toggle){
     toggle=node('button',{type:'button',class:'block-disclosure-toggle','data-block-disclosure-toggle':'','aria-expanded':'false'});
     const icon=node('span',{class:'block-disclosure-icon','aria-hidden':'true'},'▦'),caption=node('span',{'data-block-disclosure-caption':''}),arrow=node('span',{class:'block-disclosure-arrow','aria-hidden':'true'},'›');
@@ -33,25 +31,39 @@
     toggle.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const closed=block.classList.toggle('block-collapsed');toggle.setAttribute('aria-expanded',String(!closed));card.dispatchEvent(new CustomEvent('card:block-toggled',{bubbles:true}));});
    }
    block.classList.add('block-collapsible');
-   const details=block.querySelector(':scope > [data-card-disclosure]');if(details)details.open=true;
+   if(details){details.open=true;details.id||='disclosure-content-'+key;toggle.setAttribute('aria-controls',details.id);}
+   window.ButtonAppearance?.apply(block,{});
+   window.ButtonAppearance?.apply(toggle,headerStyle(card,key,config));
    const title=block.querySelector('[data-block-title]'),caption=toggle.querySelector('[data-block-disclosure-caption]');
    const text=title?.textContent.trim()||labels[key]||'Товары';if(caption.textContent!==text)caption.textContent=text;
    // Reuse the block's selected icon, including custom uploaded icons.
    const icon=block.querySelector(':scope > .block-panel-icon,:scope > .design-block-icon:not([hidden])')||card.querySelector(`[data-block-icon-bank] [data-icon-for="${key}"]`),slot=toggle.querySelector('.block-disclosure-icon');
    if(icon&&slot.dataset.signature!==icon.outerHTML){slot.replaceChildren(icon.cloneNode(true));slot.dataset.signature=icon.outerHTML;}
+   if(!icon&&slot.dataset.signature){slot.textContent='▦';delete slot.dataset.signature;}
+   slot.hidden=Boolean(icon&&!icon.matches('img,svg,.button-icon')&&!icon.querySelector('img,svg,.button-icon'));
+   opacity([toggle],config.opacity);
   }
  }
- function refresh(){document.querySelectorAll('.contact-card').forEach(apply);for(const [host,binding]of bindings){const data=source?parse(source.value):{};for(const row of binding.rows){const config=data[row.key]||{};const forced=Boolean(document.querySelector(`.contact-card [data-image-block-target="${row.key}"]`));row.check.checked=Boolean(config.collapsible)||forced;row.check.disabled=forced;row.check.title=forced?'Раскрытие управляется фотокнопкой. Чтобы отключить его, измените действие фотокнопки.':'';row.range.value=100-(config.opacity??100);row.output.textContent=row.range.value+'%';}}}
- function enhance(host,keys=''){
+ function refresh(){document.querySelectorAll('.contact-card').forEach(apply);for(const [host,binding]of bindings){const data=source?parse(source.value):{},card=document.querySelector('.phone-preview .contact-card');for(const row of binding.rows){const config=data[row.key]||{};const forced=Boolean(card?.querySelector(`[data-image-block-target="${row.key}"]`)),native=Boolean(card?.querySelector(`[data-layout-block="${row.key}"] > [data-card-disclosure]`));row.check.checked=Boolean(config.collapsible)||forced||native;row.check.disabled=forced||native;row.check.title=forced?'Раскрытие управляется фотокнопкой. Чтобы отключить его, измените действие фотокнопки.':native?'Этот блок — раскрывающийся список.':'';row.range.value=100-(config.opacity??100);row.output.textContent=row.range.value+'%';if(row.appearance){row.appearance.element.hidden=row.iconButton.hidden=!row.check.checked;row.appearance.set(headerStyle(card,row.key,config));}}}}
+ function enhance(host,keys='',options={}){
   if(!source||!host)return;keys=keys.split(' ').filter(valid).join(' ');
-  let binding=bindings.get(host);if(binding?.keys===keys)return;
-  binding?.group.remove();const group=node('div',{class:'block-behaviour-settings'});binding={keys,group,rows:[]};bindings.set(host,binding);
+  const withAppearance=options.appearance!==false;
+  let binding=bindings.get(host);if(binding?.keys===keys&&binding.withAppearance===withAppearance)return;
+  binding?.group.remove();const group=node('div',{class:'block-behaviour-settings'});binding={keys,withAppearance,group,rows:[]};bindings.set(host,binding);
   if(!keys)return;
   for(const key of keys.split(' ')){
    const box=node('fieldset'),legend=node('legend',{},keys.includes(' ')?'Настройки: '+(labels[key]||key):'Настройки блока'),label=node('label'),check=node('input',{type:'checkbox'}),transparency=node('label',{},'Прозрачность фона '),range=node('input',{type:'range',min:0,max:100,step:1,'aria-label':'Прозрачность фона'}),output=node('output');
    label.append(check,document.createTextNode(' Раскрывать по нажатию'));transparency.append(output,range);box.append(legend,label,transparency);group.append(box);
    const change=()=>{const settings=parse(source.value);settings[key]={...settings[key],collapsible:check.checked,opacity:100-Number(range.value)};source.value=JSON.stringify(settings);source.dispatchEvent(new Event('input',{bubbles:true}));};
-   check.addEventListener('change',change);range.addEventListener('input',change);binding.rows.push({key,check,range,output});
+   const row={key,check,range,output};
+   if(withAppearance&&window.ButtonAppearance){
+    row.appearance=window.ButtonAppearance.controls(style=>{const settings=parse(source.value);(settings[key]??={}).style=style;source.value=JSON.stringify(settings);source.dispatchEvent(new Event('input',{bubbles:true}));});
+    row.iconButton=node('button',{type:'button',class:'button secondary'},'Выбрать значок списка');box.append(row.iconButton,row.appearance.element);
+    row.iconButton.addEventListener('click',async()=>{const editor=form.closest('.editor'),icons=form.elements.namedItem('button_settings'),card=editor.querySelector('.contact-card'),fallback=new URL('icons/link.svg',document.querySelector('script[src*="card-block-settings."]').src).href;
+     try{await window.IconSettings.open({item:{kind:key,label:card.querySelector(`[data-layout-block="${key}"] [data-block-title]`)?.textContent||labels[key]||'Список',value:''},icon:parse(icons.value)[key]?.icon||{...window.ButtonIcon.defaults},fallback,uploadUrl:`/app/cards/${editor.dataset.cardId}/icons/upload`,csrf:form.elements.namedItem('csrfmiddlewaretoken').value,onChange:icon=>{const settings=parse(icons.value);(settings[key]??={}).icon=icon||{source:'none',enabled:false};icons.value=JSON.stringify(settings);window.CardResponsive.setBlockIcon(card,key,settings[key].icon,fallback);icons.dispatchEvent(new Event('input',{bubbles:true}));}});}catch{row.iconButton.textContent='Не удалось открыть значки. Повторить';}
+    });
+   }
+   check.addEventListener('change',change);range.addEventListener('input',change);binding.rows.push(row);
   }
   const head=host.querySelector('.builder-dialog-head');if(head)head.after(group);else host.append(group);refresh();
  }

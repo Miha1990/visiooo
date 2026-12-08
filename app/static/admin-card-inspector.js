@@ -141,7 +141,9 @@
  }
  const appearance=section('Оформление'),styleControls=window.ButtonAppearance.controls(style=>{
   if(isButton())window.CardBuilder.updateButton(Number(selectedKey.split(':')[1]),{style});
-  else if(selectedKey==='save'){const data=read('button_settings');(data[selectedKey]??={}).style=style;field('button_settings').value=JSON.stringify(data);emit('button_settings');}else persistLayout((layout,cfg)=>{cfg.style=style;delete cfg.backgroundColor;delete cfg.radius;});
+  else if(selectedKey==='save'){const data=read('button_settings');(data[selectedKey]??={}).style=style;field('button_settings').value=JSON.stringify(data);emit('button_settings');}
+  else if(element()?.classList.contains('block-collapsible')){const data=read('block_settings');(data[selectedKey]??={}).style=style;field('block_settings').value=JSON.stringify(data);emit('block_settings');}
+  else persistLayout((layout,cfg)=>{cfg.style=style;delete cfg.backgroundColor;delete cfg.radius;});
  });appearance.append(styleControls.element);body.append(flow);
  const actions=node('div',{class:'inspector-actions'});body.prepend(actions);
  action(actions,'Добавить блок',()=>window.CardBuilder.choose());
@@ -160,7 +162,7 @@
    if(selectionList.dataset.signature!==signature){selectionList.replaceChildren(node('option',{value:''},'Выделить элемент…'));for(const el of choices){const button=el.hasAttribute('data-layout-button'),key=button?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;selectionList.append(node('option',{value:key},button?'Кнопка '+(Number(el.dataset.layoutButton)+1):blockLabel(key)));}selectionList.dataset.signature=signature;}
    selectionList.value=selectedKey;if(!el){if(fileMedia?.parentElement===filePanel)fileParent.append(fileMedia);return;}card.querySelectorAll('.size-selected').forEach(node=>node.classList.remove('size-selected'));el.classList.add('size-selected');heading.textContent=isButton()?'Кнопка '+(Number(selectedKey.split(':')[1])+1):blockLabel(selectedKey);
    const layout=window.CardLayout.get(card),cfg=config(layout),container=layout.containers?.[containerName()]||{};
-   window.CardBlockSettings?.enhance(blockTitle.parentElement.parentElement,isButton()?'':selectedKey);blockTitle.parentElement.hidden=isButton();setValue(blockTitle,window.CardBlockTitles?.get(selectedKey)||'');
+   window.CardBlockSettings?.enhance(blockTitle.parentElement.parentElement,isButton()?'':selectedKey,{appearance:false});blockTitle.parentElement.hidden=isButton();setValue(blockTitle,window.CardBlockTitles?.get(selectedKey)||'');
    syncContent();deleteText.hidden=!isTextBlock();editContent.hidden=isButton()||isTextBlock()||selectedKey==='save';if(isButton()||isTextBlock()||selectedKey==='save')textSection.open=true;
    widthMode.value=cfg.widthMode||'';setRange(width,cfg.widthPercent||cfg.width||100);setRange(pixels,cfg.widthPx||120);setRange(height,cfg.height||0);shape.value=cfg.shape||'auto';setRange(x,cfg.offsetX||0);setRange(y,cfg.offsetY||0);shape.parentElement.hidden=!isButton();
    height.parentElement.hidden=selectedKey==='map';mapHeight.parentElement.hidden=selectedKey!=='map';setRange(mapHeight,cfg.height||320);
@@ -175,7 +177,7 @@
    iconPreview.replaceChildren();if(window.ButtonIcon.create){const sample=window.ButtonIcon.create({kind:isButton()?item().kind:selectedKey,value:item()?.value||'',icon},new URL('icons/link.svg',document.querySelector('script[src*="admin-card-inspector."]').src).href);if(sample)iconPreview.append(sample);else iconPreview.textContent='Без значка';}
    const texts=window.CardTypography.nodes(card).filter(entry=>el===entry.el||el.contains(entry.el));const old=textTarget.value;
    if(textTarget.dataset.keys!==texts.map(entry=>entry.key).join('|')){textTarget.replaceChildren();for(const entry of texts)textTarget.append(node('option',{value:entry.key},entry.el.textContent.slice(0,45)||entry.key));textTarget.dataset.keys=texts.map(entry=>entry.key).join('|');if(texts.some(entry=>entry.key===old))textTarget.value=old;}
-   textSection.hidden=!texts.length;syncText();styleControls.set(isButton()?item()?.style||{}:selectedKey==='save'?read('button_settings').save?.style||{}:cfg.style||{...(cfg.backgroundColor?{backgroundColor:cfg.backgroundColor}:{}),...(cfg.radius!==undefined?{radius:cfg.radius}:{})});
+   textSection.hidden=!texts.length;syncText();styleControls.set(isButton()?item()?.style||{}:selectedKey==='save'?read('button_settings').save?.style||{}:el.classList.contains('block-collapsible')?read('block_settings')[selectedKey]?.style??cfg.style??{variant:'filled'}:cfg.style||{...(cfg.backgroundColor?{backgroundColor:cfg.backgroundColor}:{}),...(cfg.radius!==undefined?{radius:cfg.radius}:{})});
   }finally{loading=false;}
  }
  function captureCanvasText(){
