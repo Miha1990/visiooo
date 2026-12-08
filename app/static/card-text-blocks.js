@@ -24,7 +24,7 @@
  function updateTitle(id,title){const blocks=read(),block=blocks.find(block=>block.id===id);if(!block)return;if(window.CardBlockTitles?.set){window.CardBlockTitles.set(id,title);return;}block.title=Array.from(title.replace(/[\x00-\x1f]/g,'')).slice(0,120).join('');persist(blocks);}
  function remove(id){
   const layout=structuredClone(window.CardLayout.get(card));if(layout.order)layout.order=layout.order.filter(key=>key!==id);if(layout.blocks)delete layout.blocks[id];
-  for(const name of ['typography_data','button_settings','block_titles']){const input=form.elements.namedItem(name);if(!input)continue;const data=object(name);if(name==='typography_data'){if(data.fields)delete data.fields[id];}else delete data[id];input.value=JSON.stringify(data);emit(input);}
+  for(const name of ['typography_data','button_settings','block_titles','block_settings']){const input=form.elements.namedItem(name);if(!input)continue;const data=object(name);if(name==='typography_data'){if(data.fields)delete data.fields[id];}else delete data[id];input.value=JSON.stringify(data);emit(input);}
   persist(read().filter(block=>block.id!==id));emit(form.elements.namedItem('button_items'));window.CardLayout.set(card,layout);const input=form.elements.namedItem('layout_data');input.value=JSON.stringify(layout);emit(input);
  }
  let dialog,active='',textInput,titleInput,dialogHeading,settings=[];
@@ -45,7 +45,7 @@
    control('font','Шрифт','select',Object.entries(window.CardTypography.fonts).map(([key,[label]])=>[key,label]),'default');control('fontSize','Размер текста, px','number',null,16);control('color','Цвет текста','color',null,'#263342');control('align','Выравнивание','select',[['left','Слева'],['center','По центру'],['right','Справа'],['justify','По ширине']],'left');control('fontWeight','Начертание','select',[['normal','Обычный'],['bold','Жирный']],'normal');control('fontStyle','Наклон','select',[['normal','Прямой'],['italic','Курсив']],'normal');
    const deletion=node('button',{type:'button',class:'builder-remove'},'Удалить блок');dialog.append(deletion);deletion.addEventListener('click',()=>{dialog.close();remove(active);});
   }
-  titleInput.parentElement.hidden=false;titleInput.value=window.CardBlockTitles?.get?window.CardBlockTitles.get(id,block.title||''):block.title||'';dialogHeading.textContent=block.type==='disclosure'?'Раскрывающийся список':'Текстовый блок';dialog.setAttribute('aria-label',dialogHeading.textContent);textInput.value=block.text;const style=object('typography_data').fields?.[id]||{};for(const {key,input,fallback}of settings)input.value=style[key]??fallback;dialog.showModal();
+  titleInput.parentElement.hidden=false;titleInput.value=window.CardBlockTitles?.get?window.CardBlockTitles.get(id,block.title||''):block.title||'';dialogHeading.textContent=block.type==='disclosure'?'Раскрывающийся список':'Текстовый блок';dialog.setAttribute('aria-label',dialogHeading.textContent);textInput.value=block.text;const style=object('typography_data').fields?.[id]||{};for(const {key,input,fallback}of settings)input.value=style[key]??fallback;window.CardBlockSettings?.enhance(dialog,active);dialog.showModal();
  }
  function add(type){
   const blocks=read();if(blocks.length>=20){let message=editor.querySelector('[data-text-block-limit]');if(!message){message=node('p',{'data-text-block-limit':'',role:'status'},'Можно добавить до 20 текстовых блоков и раскрывающихся списков.');form.prepend(message);}return null;}

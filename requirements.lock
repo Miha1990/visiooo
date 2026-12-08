@@ -21,6 +21,7 @@ jsonschema-specifications==2025.9.1
 jsonschema==4.26.0
 multidict==7.2.1
 pillow==13.0.0
+pillow-heif==1.1.1
 propcache==0.5.4
 psycopg-binary==3.3.9
 psycopg==3.3.9

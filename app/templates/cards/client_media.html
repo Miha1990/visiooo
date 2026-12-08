@@ -16,7 +16,7 @@
   <p class="micro" data-gallery-status role="status" aria-live="polite"></p>
   <form method="post" enctype="multipart/form-data" action="{% url 'card_content_media' card.pk %}" class="stack" data-gallery-upload>{% csrf_token %}
     <input type="hidden" name="draft_version" value="{{ card.draft_version }}"><input type="hidden" name="operation" value="gallery">
-    <label for="gallery-file">Фотографии JPEG, PNG или WebP, до 5 МБ каждая</label><input type="file" id="gallery-file" name="file" accept="image/jpeg,image/png,image/webp" multiple required>
+    <label for="gallery-file">Фотографии любого поддерживаемого формата, до 5 МБ каждая — преобразуем в WebP</label><input type="file" id="gallery-file" name="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.bmp" multiple required>
     <p class="helptext">Можно выбрать сразу несколько фотографий. Они добавятся в карусель в порядке выбора. Всего доступно до {{ gallery_limit }} фотографий.</p>
     <p class="micro" data-gallery-capacity role="status" aria-live="polite"></p>
     <button class="button">Добавить фотографии</button>

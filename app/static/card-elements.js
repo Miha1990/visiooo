@@ -36,7 +36,7 @@
  const save=data=>{api.set(data);form.elements.namedItem('button_items')?.dispatchEvent(new Event('input',{bubbles:true}));},change=fn=>{const data=blocks(),block=data.find(b=>b.id===active);if(!block)return;fn(block,data);save(data);};
  head.append(node('h2',{},'Блок и элементы'),button('Готово',()=>dialog.close()));dialog.append(head,node('label',{},'Название блока'),title,node('p',{class:'helptext'},'Добавляйте PDF, фотографии и ссылки. Меняйте порядок за ручку или стрелками. Любой элемент можно перенести в другой или отдельный блок.'),list);
  title.oninput=()=>{change(b=>b.title=title.value.trim()||'Документы');window.CardBlockTitles?.set?.(active,title.value);};
- const file=node('input',{type:'file',accept:'application/pdf,.pdf,image/jpeg,image/png,image/webp',multiple:'','aria-label':'Добавить PDF или фото'});
+ const file=node('input',{type:'file',accept:'application/pdf,.pdf,image/*,.heic,.heif,.avif,.tif,.tiff,.bmp',multiple:'','aria-label':'Добавить PDF или фото'});
  const upload=button('Добавить PDF или фото',()=>file.click());
  file.onchange=async()=>{
   if(!file.files.length)return;const id=active,files=[...file.files];dialog.inert=true;status.textContent='Сохраняем и загружаем файлы…';
@@ -68,7 +68,7 @@
    tools.append(up,down,target,button('Перенести',()=>move(index,target.value)),button(item.kind==='photo'?'Вернуть в галерею':'Удалить',()=>{if(item.kind==='button')window.CardBuilder.removeBlock(undefined,item.buttonIndex);else if(item.kind==='photo')transfer(item.id,'carousel');else change(b=>b.items.splice(index,1));draw();}));row.append(tools);list.append(row);
   }
  }
- function open(id){active=id;title.value=window.CardBlockTitles?.get?.(id,current()?.title)||current()?.title||'';status.textContent='';draw();if(!dialog.open)dialog.showModal();}
+ function open(id){active=id;title.value=window.CardBlockTitles?.get?.(id,current()?.title)||current()?.title||'';status.textContent='';draw();window.CardBlockSettings?.enhance(dialog,active);if(!dialog.open)dialog.showModal();}
  function groupedButtons(){return new Set(blocks().flatMap(b=>(b.items||[]).filter(i=>i.kind==='button').map(i=>i.buttonIndex)));}
  function transfer(itemId,target,{buttonIndex,photoId,targetItem,after=true,openEditor=false}={}){
   const data=blocks(),source=data.find(b=>(b.items||[]).some(i=>i.id===itemId||buttonIndex!==undefined&&i.kind==='button'&&i.buttonIndex===buttonIndex||photoId!==undefined&&i.kind==='photo'&&i.photoId===photoId));

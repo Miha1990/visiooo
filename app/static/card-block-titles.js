@@ -25,11 +25,12 @@
    if(key.startsWith('text-'))return blocks().find(block=>block.id===key)?.title||'';
    return title.dataset.titleDefault||'';
   }
-  function paint(){const titles=read();for(const title of slots()){const text=resolve(titles,title.dataset.blockTitle,fallback(title));if(title.textContent!==text)title.textContent=text;title.hidden=!text;}for(const binding of bindings)if(document.activeElement!==binding.input)binding.input.value=titleValue(binding.key);}
+  function paint(){const titles=read();for(const title of slots()){const text=resolve(titles,title.dataset.blockTitle,fallback(title));if(title.textContent!==text)title.textContent=text;title.hidden=!text;}for(const binding of bindings)if(document.activeElement!==binding.input)binding.input.value=titleValue(binding.key);window.CardBlockSettings?.refresh();}
   const bindings=[];
   const persist=titles=>{source.value=JSON.stringify(titles);source.dispatchEvent(new Event('input',{bubbles:true}));paint();};
   function titleValue(key){const title=slots().find(el=>el.dataset.blockTitle===key);return resolve(read(),key,title?fallback(title):'');}
   function enhance(host){
+   window.CardBlockSettings?.enhance(host,host.dataset.blockTitleEditor);
    const keys=(host.dataset.blockTitleEditor||'').split(' ').filter(valid);
    for(const [index,key]of keys.entries()){
     let binding=bindings.find(entry=>entry.host===host&&entry.index===index);

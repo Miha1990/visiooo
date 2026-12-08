@@ -209,7 +209,7 @@
   }
   function beginGesture(event,x,y,id,touch,fromGrip=false){
     if(editor.dataset.adminEditor==='true'&&!fromGrip&&event.target.closest('[data-text-key]'))return;
-    if(editor.dataset.view==='preview'||!fromGrip&&event.target.closest('.size-handle,.inline-edit-block,.inline-remove-block,.block-move-grip,input,textarea,select,[data-empty-contact],[data-inline-media]'))return;
+    if(editor.dataset.view==='preview'||!fromGrip&&event.target.closest('.size-handle,[data-block-disclosure-toggle],.inline-edit-block,.inline-remove-block,.block-move-grip,input,textarea,select,[data-empty-contact],[data-inline-media]'))return;
     const el=event.target.closest('[data-slide-id]')||event.target.closest('[data-element-id]')||event.target.closest('[data-layout-button],[data-layout-block]');if(!el||!peers(el).includes(el))return;endGesture();
     const g=gesture={el,photoId:el.dataset.slideId,elementItem:el.dataset.elementId,key:keyFor(el),startX:x,startY:y,x,y,id,touch,active:false,target:null};
     g.activate=()=>{if(gesture!==g||g.active||!el.isConnected)return;clearTimeout(g.timer);g.active=true;g.rect=el.getBoundingClientRect();g.cardTop=card.getBoundingClientRect().top;if(g.key==='avatar')g.photoRect=(el.querySelector('.contact-avatar:not(.avatar-photo)')||el).getBoundingClientRect();g.scrollRoot=scrollRoot(el);g.scrollY=scrollPosition(g);startContactPreview(g);layout.select(card,(g.elementItem||g.photoId)&&!el.hasAttribute('data-layout-button')?el.closest('[data-layout-block]'):el);if(!touch)card.setPointerCapture?.(id);el.classList.add('block-moving');card.classList.add('block-dragging');navigator.vibrate?.(15);status.textContent='Перетаскивайте блок на нужное место.';g.frame=requestAnimationFrame(dragFrame);};if(fromGrip)g.activate();else g.timer=setTimeout(g.activate,350);
@@ -229,7 +229,7 @@
   window.addEventListener('keydown',event=>{if(event.key==='Escape')endGesture();});
   card.addEventListener('contextmenu',event=>{if(editor.dataset.view!=='preview'&&event.target.closest('[data-layout-block],[data-layout-button]'))event.preventDefault();});
   card.addEventListener('dragstart',event=>{if(editor.dataset.view!=='preview')event.preventDefault();});
-  card.addEventListener('click',event=>{if(advanced()||editor.dataset.view==='preview'||event.target.closest('[data-inline-edit],[data-inline-media],.block-move-grip,.size-handle,input,textarea,select'))return;const block=event.target.closest('[data-layout-button],[data-layout-block]');if(!block)return;event.preventDefault();event.stopImmediatePropagation();edit(block.dataset.layoutBlock,block.dataset.layoutButton);},true);
+  card.addEventListener('click',event=>{if(advanced()||editor.dataset.view==='preview'||event.target.closest('[data-inline-edit],[data-inline-media],.block-move-grip,.size-handle,[data-block-disclosure-toggle],input,textarea,select'))return;const block=event.target.closest('[data-layout-button],[data-layout-block]');if(!block)return;event.preventDefault();event.stopImmediatePropagation();edit(block.dataset.layoutBlock,block.dataset.layoutButton);},true);
   // Suppress the synthetic click after a hold, before the layout click handler sees it.
   form.addEventListener('click',event=>{if(Date.now()<suppressClickUntil&&card.contains(event.target)){event.preventDefault();event.stopImmediatePropagation();}},true);
   function moveKeys(el){

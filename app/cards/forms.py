@@ -30,6 +30,7 @@ class WebLinkField(forms.URLField):
 class CardForm(forms.Form):
     booking_enabled = forms.BooleanField(required=False, widget=forms.HiddenInput)
     block_titles = forms.CharField(required=False, max_length=10000, widget=forms.HiddenInput)
+    block_settings = forms.CharField(required=False, max_length=10000, widget=forms.HiddenInput)
     text_blocks_data = forms.CharField(required=False, max_length=100000, widget=forms.HiddenInput)
     gallery_settings = forms.CharField(required=False, max_length=5000, widget=forms.HiddenInput)
     media_links = forms.CharField(required=False, max_length=250000, widget=forms.HiddenInput)
@@ -206,12 +207,12 @@ class CardForm(forms.Form):
             links.append({'label': label.strip(), 'url': url})
         content = {'schemaVersion': 1, 'links': links}
         # Older integrations may omit these optional fields: preserve their saved values.
-        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy', 'typography', 'buttonSettings', 'textBlocks', 'blockTitles', 'bookingEnabled', 'gallerySettings', 'mediaLinks'):
+        for key in ('business', 'primaryAction', 'motion', 'layout', 'daisy', 'typography', 'buttonSettings', 'textBlocks', 'blockTitles', 'blockSettings', 'bookingEnabled', 'gallerySettings', 'mediaLinks'):
             if self.card and key in self.card.draft:
                 content[key] = deepcopy(self.card.draft[key])
         if 'booking_enabled' in self.data:
             content['bookingEnabled'] = bool(data.get('booking_enabled'))
-        for field_name, key in [('layout_data','layout'), ('daisy_data','daisy'), ('typography_data','typography'), ('button_settings','buttonSettings'), ('block_titles','blockTitles'), ('gallery_settings','gallerySettings'), ('media_links','mediaLinks')]:
+        for field_name, key in [('layout_data','layout'), ('daisy_data','daisy'), ('typography_data','typography'), ('button_settings','buttonSettings'), ('block_titles','blockTitles'), ('block_settings','blockSettings'), ('gallery_settings','gallerySettings'), ('media_links','mediaLinks')]:
             if field_name not in self.data:
                 continue
             try:
@@ -356,6 +357,7 @@ class CardForm(forms.Form):
         initial['button_settings'] = json.dumps(card.draft.get('buttonSettings', {}), ensure_ascii=False)
         initial['booking_enabled'] = card.draft.get('bookingEnabled', False)
         initial['block_titles'] = json.dumps(card.draft.get('blockTitles', {}), ensure_ascii=False)
+        initial['block_settings'] = json.dumps(card.draft.get('blockSettings', {}), ensure_ascii=False)
         initial['typography_data'] = json.dumps(card.draft.get('typography', {}), ensure_ascii=False)
         initial['text_blocks_data'] = json.dumps(card.draft.get('textBlocks', []), ensure_ascii=False)
         initial['gallery_settings'] = json.dumps(card.draft.get('gallerySettings', {}))
@@ -396,7 +398,7 @@ class AvatarUploadForm(forms.Form):
     card_id = forms.UUIDField(widget=forms.HiddenInput)
     draft_version = forms.IntegerField(min_value=1, widget=forms.HiddenInput)
     image = forms.FileField(label='Фото', widget=forms.ClearableFileInput(attrs={
-        'accept': 'image/jpeg,image/png,image/webp'}),
-        help_text='JPEG, PNG или WebP. До 5 МБ и 20 мегапикселей. Метаданные удаляются.')
+        'accept': 'image/*,.heic,.heif,.avif,.tif,.tiff,.bmp'}),
+        help_text='JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP, TIFF и другие форматы. До 5 МБ и 20 мегапикселей. Преобразуем в WebP, удаляем метаданные. Для анимаций используем первый кадр.')
     target = forms.ChoiceField(choices=[('logo', 'Лого'), ('avatar', 'Фото'), ('background', 'Фон'), ('header', 'Шапка')],
                               required=False, initial='avatar', widget=forms.HiddenInput)

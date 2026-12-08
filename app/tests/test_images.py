@@ -99,7 +99,7 @@ class ImageTests(TestCase):
 
     def test_actual_format_validated_not_filename_or_mime(self):
         invalid = [SimpleUploadedFile('photo.png', b'<svg><script>alert(1)</script></svg>', content_type='image/png'),
-                   photo('GIF'), SimpleUploadedFile('broken.jpg', b'\xff\xd8\xffbroken', content_type='image/jpeg')]
+                   SimpleUploadedFile('broken.jpg', b'\xff\xd8\xffbroken', content_type='image/jpeg')]
         for upload in invalid:
             with self.subTest(name=upload.name), self.assertRaises(ValidationError):
                 normalize_image(upload)
@@ -123,12 +123,25 @@ class ImageTests(TestCase):
             self.assertEqual(image.size, (2000, 1000))
         self.assertEqual(Asset.objects.count(), 1)
 
-    def test_animation_rejected(self):
+    def test_animation_uses_first_frame(self):
         output = BytesIO()
         frames = [Image.new('RGB', (10, 10), color) for color in ('red', 'blue')]
         frames[0].save(output, 'WEBP', save_all=True, append_images=frames[1:], duration=100, loop=0)
-        with self.assertRaises(ValidationError):
-            normalize_image(SimpleUploadedFile('animation.webp', output.getvalue()))
+        data, width, height = normalize_image(SimpleUploadedFile('animation.webp', output.getvalue()))
+        with Image.open(BytesIO(data)) as image:
+            self.assertEqual(image.format, 'WEBP')
+            self.assertEqual(getattr(image, 'n_frames', 1), 1)
+            self.assertEqual((width, height), (10, 10))
+            self.assertGreater(image.getpixel((0, 0))[0], 200)
+
+    def test_raster_formats_convert_regardless_of_extension_or_mime(self):
+        for format in ('JPEG', 'PNG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'ICO', 'AVIF', 'HEIF'):
+            with self.subTest(format=format):
+                data, width, height = normalize_image(photo(format, size=(32, 32)))
+                with Image.open(BytesIO(data)) as image:
+                    self.assertEqual(image.format, 'WEBP')
+                    self.assertEqual((width, height), (32, 32))
+                    self.assertFalse(image.getexif())
 
     def test_snapshot_controls_photo_visibility_and_replacement(self):
         first = self.upload()

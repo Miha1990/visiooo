@@ -11,6 +11,6 @@
 <div class="visual-stage" data-stage><div class="visual-artboard" data-artboard><div class="visual-card">{% include 'cards/fragment.html' with preview=True %}</div><div class="visual-selection" data-selection hidden><button type="button" class="visual-move" data-drag-handle>Переместить</button>{% for handle in '12345678' %}<span class="visual-resize handle-{{ handle }}" data-resize="{{ handle }}" role="button" tabindex="-1" aria-label="Изменить размер"></span>{% endfor %}</div></div></div>
 <aside class="visual-inspector"><h2 data-selected-title>Выберите блок</h2><div data-inspector></div></aside>
 </div>
-<input type="file" accept="image/jpeg,image/png,image/webp" data-photo-file hidden multiple><input type="file" accept=".svg,image/svg+xml" data-icon-file hidden><input type="file" accept="application/pdf,.pdf" data-pdf-file hidden>
+<input type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff,.bmp" data-photo-file hidden multiple><input type="file" accept=".svg,image/svg+xml" data-icon-file hidden><input type="file" accept="application/pdf,.pdf" data-pdf-file hidden>
 </form>
 <noscript><p>Для визуального редактора включите JavaScript. Обычный редактор остаётся доступен по ссылке возврата.</p></noscript>

@@ -4,6 +4,7 @@ import uuid
 import warnings
 
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pillow_heif import register_heif_opener
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
@@ -19,6 +20,7 @@ from .services import own_card, workspace_for, active_subscription, save_card, C
 
 MAX_UPLOAD = 5 * 1024 * 1024
 MAX_PIXELS = 20_000_000
+register_heif_opener(thumbnails=False)
 
 
 def private_storage():
@@ -35,14 +37,14 @@ def normalize_image(upload):
         with warnings.catch_warnings():
             warnings.simplefilter('error', Image.DecompressionBombWarning)
             with Image.open(BytesIO(raw)) as source:
-                if source.format not in ('JPEG', 'PNG', 'WEBP'):
-                    raise ValidationError('Разрешены только JPEG, PNG и WebP.')
+                if source.format in ('EPS', 'PDF'):
+                    raise ValidationError('Выберите фотографию, а не документ EPS или PDF.')
                 if source.width * source.height > MAX_PIXELS:
                     raise ValidationError('Фото должно содержать не больше 20 мегапикселей.')
-                if getattr(source, 'n_frames', 1) != 1:
-                    raise ValidationError('Выберите статичное изображение без анимации.')
                 source.verify()
             with Image.open(BytesIO(raw)) as source:
+                # Animated images and multi-page files use their first frame.
+                source.seek(0)
                 source.load()
                 image = ImageOps.exif_transpose(source).convert('RGBA')
                 # Keep the uploaded resolution for full-size viewing; persist only WebP.
@@ -54,7 +56,7 @@ def normalize_image(upload):
                 return output.getvalue(), clean.width, clean.height
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError,
             Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
-        raise ValidationError('Не удалось прочитать фото. Загрузите исправный JPEG, PNG или WebP.') from error
+        raise ValidationError('Не удалось прочитать фото. Выберите исправное изображение (JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP или TIFF).') from error
 
 
 def upload_avatar(user, pk, version, upload, target='avatar'):
