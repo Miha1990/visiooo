@@ -36,9 +36,10 @@ class IconInputTests(SimpleTestCase):
         for fields in ({'size':True},{'size':49},{'size':11},{'gap':25},{'backgroundSize':81},
                        {'name':'lucide:../../private'},{'name':'https://evil.test/a.svg'},
                        {'name':'unknown:star'},{'color':'red;display:none'},{'enabled':'yes'},
-                       {'source':'custom'},{'source':'library'},{'unexpected':1}):
+                       {'source':'custom'},{'source':'library'},{'unexpected':1},{'effect':'url(https://evil.test)'}):
             with self.subTest(fields=fields),self.assertRaises(ValidationError):clean_icon(fields)
         self.assertEqual(clean_icon(DEFAULTS),DEFAULTS)
+        self.assertEqual(clean_icon({'source':'auto','effect':'glass'})['effect'],'glass')
 
     def test_svg_strips_scripts_events_external_resources_and_css(self):
         dirty=b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script><foreignObject/><image href="https://evil.test"/><path d="M0 0h20v20z" onclick="alert(1)" style="fill:url(https://evil.test)" fill="url(https://evil.test)"/><use href="//evil.test/a"/></svg>'

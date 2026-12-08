@@ -24,10 +24,10 @@ def present(item,context,libraries,assets):
                 src=f'/app/templates/{context["template_preview"].pk}/icons/{asset.pk}'
             mono=asset.monochrome;original=config['colorMode']=='brand'
     color={'text':'currentColor','theme':'var(--accent,#2457db)','custom':config['color'],'brand':brand}.get(config['colorMode'],'currentColor')
-    mask=mono and not original
+    mask=mono and not original or config['effect']=='glass' and (mono or config['source']=='auto')
     size=config['size'];background=max(size,config['backgroundSize']) if config['backgroundShape']!='none' else size
     radius={'none':0,'circle':999,'square':0,'rounded':8}[config['backgroundShape']]
-    return {'enabled':True,'src':src,'fallback':fallback,'mask':mask,'position':config['position'],'size':size,'background_shape':config['backgroundShape'],
+    return {'enabled':True,'src':src,'fallback':fallback,'mask':mask,'position':config['position'],'size':size,'background_shape':config['backgroundShape'],'effect':config['effect'],
             'style':f'--configured-icon-size:{size}px;--configured-icon-area:{background}px;--configured-icon-gap:{config["gap"]}px;--configured-icon-background-area:{config["backgroundSize"] if config["backgroundShape"]!="none" else 0}px',
             'icon_style':f'--icon-size:{size}px;--icon-area:{background}px;--icon-color:{color};--icon-bg:{config["backgroundColor"] or "transparent" if config["backgroundShape"]!="none" else "transparent"};--icon-radius:{radius}px',
             'name':name}

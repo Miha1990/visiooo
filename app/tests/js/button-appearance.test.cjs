@@ -9,6 +9,9 @@ test('changing button appearance clears obsolete properties on reset and preserv
  assert.equal(el.style.values['--custom-button-font-size'],'18px');assert.equal(el.dataset.buttonTextWrap,'nowrap');
  apply(el,{});assert.equal(el.dataset.customButton,'false');assert.deepEqual(el.style.values,{});
  apply(el,{fontSize:20,textWrap:'nowrap'});assert.equal(el.dataset.customButton,'false');assert.equal(el.dataset.buttonFontSize,'true');
+ apply(el,{variant:'glass',glassOpacity:24,glassBlur:18});
+ assert.equal(el.dataset.buttonVariant,'glass');assert.equal(el.style.values['--custom-button-glass-opacity'],'24%');assert.equal(el.style.values['--custom-button-glass-blur'],'18px');
+ apply(el,{});assert.deepEqual(el.style.values,{});assert.equal(el.href,'/c/example/contact.vcf');
 });
 
 test('the shared action editor opens, saves its label and accepts library icon changes',async()=>{
@@ -46,6 +49,9 @@ test('the shared action editor opens, saves its label and accepts library icon c
  assert.equal(picked.uploadUrl,'/app/cards/card-id/icons/upload');assert.equal(picked.csrf,'csrf');
  assert.equal(JSON.parse(source.value).save.icon.position,'top');
  const panel=dialog.children.find(el=>el.className==='button-appearance-controls');
+ const variant=panel.children[1].children[0],glass=panel.children.find(el=>el.className==='button-glass-controls');
+ assert.equal(glass.hidden,true);variant.value='glass';await variant.fire('change');assert.equal(glass.hidden,false);
+ const blur=glass.children[1].children[0];blur.value='20';await blur.fire('input');assert.equal(JSON.parse(source.value).save.style.glassBlur,20);
  const color=panel.children.find(el=>el.className==='button-appearance-color').children[1];
  color.value='#112233';await color.fire('input');
  assert.equal(JSON.parse(source.value).save.style.backgroundColor,'#112233');

@@ -1,4 +1,4 @@
-.contact-card [data-layout-block].has-block-opacity[style],.contact-card [data-layout-block] .has-block-opacity[style]{background:transparent!important;isolation:isolate}
+.contact-card [data-layout-block].has-block-opacity[style],.contact-card [data-layout-block] .has-block-opacity[style],.contact-card[data-button-layout] [data-layout-block] [data-layout-button].has-block-opacity[style]{background:transparent!important;isolation:isolate}
 .contact-card .block-background-relative{position:relative}
 .contact-card .has-block-opacity::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:var(--block-background,transparent);opacity:var(--block-opacity,1)}
 .contact-card .block-disclosure-toggle{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:12px;border:0;border-radius:inherit;background:transparent;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer;grid-column:1/-1}

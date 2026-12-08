@@ -1,11 +1,11 @@
 /* Shared appearance controls for contact buttons, save contact and the main action. */
 (function(root,factory){const api=factory();if(typeof module==='object')module.exports=api;else root.ButtonAppearance=api;})(typeof window==='object'?window:globalThis,function(){
- const names={backgroundColor:'background',textColor:'text',borderColor:'border',borderWidth:'border-width',radius:'radius',padding:'padding',fontSize:'font-size'};
+ const names={backgroundColor:'background',textColor:'text',borderColor:'border',borderWidth:'border-width',radius:'radius',padding:'padding',fontSize:'font-size',glassOpacity:'glass-opacity',glassBlur:'glass-blur'};
  function apply(el,style={}){
   el.dataset.customButton=String(Object.keys(style).some(key=>!['fontSize','textWrap'].includes(key)));el.dataset.buttonVariant=style.variant||'filled';
   el.dataset.buttonTextWrap=style.textWrap||'auto';el.dataset.buttonFontSize=String(style.fontSize!==undefined);
   for(const [key,name]of Object.entries(names)){
-   if(style[key]!==undefined)el.style.setProperty('--custom-button-'+name,style[key]+(['borderWidth','radius','padding','fontSize'].includes(key)?'px':''));
+   if(style[key]!==undefined)el.style.setProperty('--custom-button-'+name,style[key]+(['borderWidth','radius','padding','fontSize','glassBlur'].includes(key)?'px':key==='glassOpacity'?'%':''));
    else el.style.removeProperty('--custom-button-'+name);
   }
   if(style.shadow!==undefined)el.style.setProperty('--custom-button-shadow',style.shadow?'0 4px 16px #0002':'none');else el.style.removeProperty('--custom-button-shadow');
@@ -17,10 +17,17 @@
   let value={};const inputs=[];
   const emit=()=>onChange?.({...value});
   const variant=node('select');variant.setAttribute('aria-label','Вид кнопки');
-  for(const [key,text]of [['','Как в оформлении'],['filled','С заливкой'],['outline','Контурная'],['plain','Без фона и рамки']]){const o=node('option',text);o.value=key;variant.append(o);}
+  for(const [key,text]of [['','Как в оформлении'],['filled','С заливкой'],['outline','Контурная'],['plain','Без фона и рамки'],['glass','Стекло']]){const o=node('option',text);o.value=key;variant.append(o);}
   const label=node('label','Вид кнопки');label.append(variant);el.append(label);
-  variant.addEventListener('change',()=>{if(variant.value)value.variant=variant.value;else delete value.variant;emit();});
+  variant.addEventListener('change',()=>{if(variant.value)value.variant=variant.value;else delete value.variant;syncGlass();emit();});
   inputs.push(()=>variant.value=value.variant||'');
+  const glass=node('div');glass.className='button-glass-controls';el.append(glass);
+  function syncGlass(){glass.hidden=value.variant!=='glass';}
+  for(const [key,title,max,fallback,unit]of [['glassOpacity','Плотность стекла',100,18,'%'],['glassBlur','Размытие под стеклом',40,14,' px']]){
+   const row=node('label',title),input=node('input'),out=node('output');input.type='range';input.min=0;input.max=max;input.step=1;input.setAttribute('aria-label',title);row.append(input,out);glass.append(row);
+   input.addEventListener('input',()=>{value[key]=Number(input.value);out.textContent=input.value+unit;emit();});inputs.push(()=>{input.value=value[key]??fallback;out.textContent=input.value+unit;});
+  }
+  glass.append(node('p','Эффект стекла лучше виден поверх фотографии или цветного фона. Текст остаётся непрозрачным.'));inputs.push(syncGlass);
   const textWrap=node('select');textWrap.setAttribute('aria-label','Перенос текста');
   for(const [key,text]of [['auto','Автоматически'],['nowrap','В одну строку'],['wrap','С переносом']]){const option=node('option',text);option.value=key;textWrap.append(option);}
   const wrapLabel=node('label','Перенос текста');wrapLabel.append(textWrap);el.append(wrapLabel);

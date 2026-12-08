@@ -77,6 +77,7 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  const position=find('Положение значка');position.value='bottom';await position.fire('change');assert.equal(item.icon.position,'bottom');
  const iconSize=find('Размер значка, px');iconSize.value='36';await iconSize.fire('input');
  assert.equal(item.icon.size,36);assert.equal(layout.buttons['0'].iconSize,36);
+ const effect=find('Эффект значка');effect.value='glass';await effect.fire('change');assert.equal(item.icon.effect,'glass');
  assert.equal(iconSize.value,36);
  await chooseIcon.fire('click');assert.equal(iconOptions.icon.size,36);
  await panel.all().find(el=>el.tagName==='BUTTON'&&el.textContent==='Удалить значок').fire('click');

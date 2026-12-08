@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 CATALOG = json.loads(Path(__file__).with_name('icon_catalog.json').read_text(encoding='utf-8'))
 PREFIXES = frozenset(CATALOG['collections'])
 DEFAULTS = {'enabled':True, 'source':'auto', 'name':'', 'colorMode':'text', 'color':'#263342', 'size':22,
-            'position':'left', 'gap':8, 'backgroundColor':None, 'backgroundShape':'none', 'backgroundSize':32, 'customAssetId':None}
+            'position':'left', 'gap':8, 'backgroundColor':None, 'backgroundShape':'none', 'backgroundSize':32, 'customAssetId':None, 'effect':'none'}
 BRANDS = {
     't.me':('simple-icons:telegram','#26A5E4'), 'telegram.me':('simple-icons:telegram','#26A5E4'),
     'wa.me':('simple-icons:whatsapp','#25D366'), 'whatsapp.com':('simple-icons:whatsapp','#25D366'),
@@ -51,7 +51,7 @@ def detect(item):
 def clean_icon(value):
     if not isinstance(value,dict) or set(value)-set(DEFAULTS): raise ValidationError('Проверьте настройки иконки.')
     result=deepcopy(value)
-    for key,choices in {'source':('auto','library','custom','none'),'colorMode':('text','theme','brand','custom'),'position':('left','right','top','bottom','only'),'backgroundShape':('none','circle','square','rounded')}.items():
+    for key,choices in {'source':('auto','library','custom','none'),'colorMode':('text','theme','brand','custom'),'position':('left','right','top','bottom','only'),'backgroundShape':('none','circle','square','rounded'),'effect':('none','glass')}.items():
         if key in value and value[key] not in choices: raise ValidationError('Недопустимая настройка иконки: '+key)
     if 'enabled' in value and type(value['enabled']) is not bool: raise ValidationError('Проверьте видимость иконки.')
     for key,lo,hi in [('size',12,48),('gap',0,24),('backgroundSize',16,80)]:

@@ -1,6 +1,6 @@
 /* One renderer for cached library icons, private uploads, and legacy fallbacks. */
 (function(root,factory){const api=factory(root);if(typeof module==='object')module.exports=api;else root.ButtonIcon=api;})(typeof window==='object'?window:globalThis,function(root){
-  const defaults={enabled:true,source:'auto',name:'',colorMode:'text',color:'#263342',size:22,position:'left',gap:8,backgroundColor:null,backgroundShape:'none',backgroundSize:32,customAssetId:null};
+  const defaults={enabled:true,source:'auto',name:'',colorMode:'text',color:'#263342',size:22,position:'left',gap:8,backgroundColor:null,backgroundShape:'none',backgroundSize:32,customAssetId:null,effect:'none'};
   const brands={
     't.me':['simple-icons:telegram','#26A5E4'],'telegram.me':['simple-icons:telegram','#26A5E4'],
     'wa.me':['simple-icons:whatsapp','#25D366'],'whatsapp.com':['simple-icons:whatsapp','#25D366'],
@@ -30,7 +30,7 @@
   }
   function bindError(img){
     if(img.dataset.iconBound)return;img.dataset.iconBound='true';
-    img.addEventListener('error',()=>{const box=img.closest('.button-icon');box?.querySelector('.button-icon-glyph')?.remove();img.classList.remove('button-icon-probe');if(!img.dataset.fallbackTried&&img.dataset.iconFallback){img.dataset.fallbackTried='true';img.src=img.dataset.iconFallback;}else if(box)box.hidden=true;});
+    img.addEventListener('error',()=>{const box=img.closest('.button-icon'),glyph=box?.querySelector('.button-icon-glyph');if(!img.dataset.fallbackTried&&img.dataset.iconFallback){if(box?.dataset.iconEffect==='glass'&&glyph)glyph.style.setProperty('--icon-url',`url("${img.dataset.iconFallback}")`);else{glyph?.remove();img.classList.remove('button-icon-probe');}img.dataset.fallbackTried='true';img.src=img.dataset.iconFallback;}else if(box)box.hidden=true;});
   }
   function create(item,fallback){
     const config={...defaults,...item.icon};if(!config.enabled||config.source==='none')return null;
@@ -38,8 +38,8 @@
     const brand=config.source==='library'?(Object.values(brands).find(([icon])=>icon===name)?.[1]||'#000000'):detectedColor;
     const meta=metadata.get(config.source==='custom'?config.customAssetId:name);
     let src=config.source==='custom'?meta?.url||'/app/icon-assets/'+config.customAssetId:'/button-icons/'+name+'.svg';
-    const mono=meta?.monochrome??config.source!=='custom',mask=mono&&!(config.source==='custom'&&config.colorMode==='brand');
-    const box=document.createElement('i');box.className='button-icon';box.setAttribute('aria-hidden','true');box.dataset.backgroundShape=config.backgroundShape;
+    const mono=meta?.monochrome??config.source!=='custom',mask=mono&&(!(config.source==='custom'&&config.colorMode==='brand')||config.effect==='glass');
+    const box=document.createElement('i');box.className='button-icon';box.setAttribute('aria-hidden','true');box.dataset.backgroundShape=config.backgroundShape;box.dataset.iconEffect=config.effect;
     const area=config.backgroundShape==='none'?config.size:Math.max(config.size,config.backgroundSize);
     const color=config.colorMode==='theme'?'var(--accent,#2457db)':config.colorMode==='text'?'currentColor':config.colorMode==='custom'?config.color:brand;
     for(const [key,value]of Object.entries({'--icon-size':config.size+'px','--icon-area':area+'px','--icon-color':color,'--icon-bg':config.backgroundShape==='none'?'transparent':config.backgroundColor||'transparent','--icon-radius':({circle:999,rounded:8})[config.backgroundShape]+'px'}))box.style.setProperty(key,value==='undefinedpx'?'0px':value);
