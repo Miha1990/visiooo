@@ -1,0 +1,13 @@
+.contact-card .card-element[data-layout-element]{position:relative;box-sizing:border-box;min-width:0;max-width:100%;width:var(--image-element-width,100%);min-height:0;border-radius:var(--size-radius,12px);justify-self:start}
+.contact-card [data-layout-element]>.image-action{display:block;width:100%;padding:0;margin:0;border:0;border-radius:inherit;background:transparent;color:inherit;text-decoration:none;cursor:pointer;line-height:0;box-shadow:none}
+.contact-card [data-layout-element]>img,.contact-card [data-layout-element]>.image-action>img{display:block;width:100%;height:var(--size-height,auto);max-height:720px;object-fit:contain;border-radius:inherit}
+.contact-card [data-layout-element]>.image-action:focus-visible{outline:3px solid var(--accent,#2457db);outline-offset:3px}
+.contact-card [data-layout-element]>.image-action:disabled{cursor:default}
+.contact-card .block-image-controlled.block-collapsed{display:none!important}
+.contact-card .block-image-controlled>[data-block-disclosure-toggle]{display:none!important}
+.editor:not([data-view=preview]) .contact-card .block-image-controlled.block-collapsed{display:block!important}
+.editor:not([data-view=preview]) .contact-card .block-image-controlled>[data-block-disclosure-toggle]{display:flex!important}
+.size-editing [data-layout-element]{outline:1px dashed #7a95b6;outline-offset:-1px}
+.size-editing [data-layout-element].size-selected{outline:2px solid #2457db}
+.image-element-controls{display:grid;gap:10px;padding:12px;border:1px solid #dfe4df;border-radius:12px}
+.image-element-controls label{display:grid;gap:6px}.image-element-controls select,.image-element-controls input{width:100%;min-width:0}

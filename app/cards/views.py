@@ -130,13 +130,11 @@ def edit(request, pk):
     image_panels = []
     descriptions = {
         'logo': ('Лого', 'Отдельный логотип в левой части обложки.'),
-        'background': ('Фон', 'Фотография на фоне всей визитки. Текст останется на светлой подложке.'),
+        'background': ('Фон визитки', 'Фотография закреплена на экране: при прокрутке поверх неё двигаются только блоки визитки.'),
         'avatar': ('Фото', 'Ваш портрет или логотип в круглом блоке профиля.'),
         'header': ('Шапка', 'Отдельная фотография в верхней части визитки.'),
     }
     for target, field in IMAGE_FIELDS.items():
-        if target == 'background':
-            continue
         if target != 'background' and ('avatar' if target == 'avatar' else 'cover') not in form.blocks:
             continue
         label, description = descriptions[target]

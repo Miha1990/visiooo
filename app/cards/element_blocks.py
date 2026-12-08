@@ -29,7 +29,10 @@ def validate_elements(content):
     button_indices = set()
     element_ids = set()
     photo_ids = set()
+    action_edges = {}
     gallery = set(content.get('galleryAssetIds', content.get('design', {}).get('carousel', {}).get('photos', [])))
+    targets = {'bio', 'save', 'contacts', 'socials', 'carousel', 'video', 'document',
+               'map', 'booking', 'business', 'daisy'} | {block['id'] for block in content.get('textBlocks', [])}
     for block in content.get('textBlocks', []):
         items = block.get('items', [])
         if items and block.get('type') != 'elements':
@@ -63,6 +66,33 @@ def validate_elements(content):
                 raise ValidationError('Укажите ссылку элемента.')
             for key in ('url', 'href'):
                 if item.get(key): safe_link(item[key])
+            if 'action' in item:
+                if item['kind'] not in ('image', 'photo'):
+                    raise ValidationError('Действие фотокнопки можно назначить только изображению.')
+                action = item['action']
+                if action['kind'] == 'link':
+                    safe_link(action['target'])
+                elif action['kind'] == 'phone':
+                    import re
+                    if not re.fullmatch(r'\+[1-9][0-9]{7,14}', action['target']):
+                        raise ValidationError('Укажите телефон фотокнопки в международном формате, например +79991234567.')
+                elif action['target'] not in targets or action['target'] == block['id']:
+                    raise ValidationError('Выберите другой существующий блок для раскрытия фотокнопкой.')
+                if action['kind'] == 'block':
+                    action_edges.setdefault(block['id'], set()).add(action['target'])
+    visiting, visited = set(), set()
+    def visit(key):
+        if key in visiting:
+            raise ValidationError('Фотокнопки не могут раскрывать друг друга по кругу. Выберите другой блок.')
+        if key in visited:
+            return
+        visiting.add(key)
+        for target in action_edges.get(key, ()):
+            visit(target)
+        visiting.remove(key)
+        visited.add(key)
+    for key in action_edges:
+        visit(key)
     if total > 100:
         raise ValidationError('В визитке доступно до 100 элементов.')
     for key, url in content.get('mediaLinks', {}).items():

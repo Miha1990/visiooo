@@ -153,16 +153,16 @@ class ButtonBuilderTests(TestCase):
             self.assertNotIn('class="contact-detail"',html)
             self.assertIn('aria-label="Телефон"',html)
 
-    def test_background_control_and_customer_background_layer_are_removed(self):
+    def test_background_control_is_available_and_empty_cards_have_no_layer(self):
         response=self.client.get(f'/app/cards/{self.card.pk}/edit')
-        self.assertNotContains(response,'data-image-slot="background"')
-        self.assertEqual({panel['target'] for panel in response.context['image_panels']},{'logo','header','avatar'})
+        self.assertContains(response,'data-image-slot="background"')
+        self.assertEqual({panel['target'] for panel in response.context['image_panels']},{'logo','background','header','avatar'})
         design=deepcopy(DEFAULT)
         save_card(self.user,self.card.pk,1,{**self.card.draft,'design':design})
         response=self.client.get(f'/app/cards/{self.card.pk}/edit')
-        self.assertNotContains(response,'class="card-background"')
+        self.assertNotContains(response,'class="card-background-stage"')
         self.card.refresh_from_db();publish_card(self.user,self.card.pk,self.card.draft_version)
-        self.assertNotContains(Client().get(f'/c/{self.card.public_id}'),'class="card-background"')
+        self.assertNotContains(Client().get(f'/c/{self.card.public_id}'),'class="card-background-stage"')
 
     def test_save_and_close_saves_draft_and_returns_to_selected_card(self):
         data=self.payload([{'kind':'telegram','label':'Telegram','value':'t.me/person'}])

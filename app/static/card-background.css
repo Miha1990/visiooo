@@ -1,0 +1,10 @@
+/* A zero-height sticky layer sits beside the scrolling card, outside its layout. */
+.card-background-stage{position:sticky;top:0;z-index:0;height:0;min-height:0;width:100%;margin:0;padding:0;pointer-events:none;flex:none;grid-column:1/-1}
+.card-background-stage>.card-fixed-background{position:absolute;top:0;left:0;display:block;width:100%;height:var(--card-background-height,100svh);max-height:none;object-fit:cover;object-position:center;pointer-events:none;user-select:none}
+.public-page .card-background-stage>.card-fixed-background{position:fixed;left:var(--card-background-left,0px);width:var(--card-background-width,100%)}
+.card-background-stage+.contact-card.has-fixed-background{position:relative;z-index:1;background:transparent!important}
+.card-background-stage+.contact-card.has-fixed-background>.contact-body{background:transparent!important}
+/* clip keeps rounded edges without creating a second scroll container. */
+.public-page main:has(>.card-background-stage){overflow:clip}
+.public-page:has(.card-background-stage)>.public-legal,.public-page:has(.card-background-stage)>.owner-preview-nav{position:relative;z-index:1;background:var(--paper,#fff)}
+@supports not (height:100svh){.card-background-stage>.card-fixed-background{height:var(--card-background-height,100vh)}}

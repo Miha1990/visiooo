@@ -25,15 +25,24 @@
    }
    buttonGrid=null;
    const row=node('article',{class:'card-element','data-element-id':item.id}),url=item.kind==='photo'?photoUrl(item.photoId):item.assetId?assetUrl(item.assetId):safe(item.url);
-   if(item.kind==='image'||item.kind==='photo'){const img=node('img',{src:window.PhotoViewer?.previewUrl(url)||url,'data-photo-full':url,alt:item.label||'Фото',loading:'lazy',decoding:'async'}),href=safe(item.kind==='photo'?JSON.parse(form.elements.namedItem('media_links')?.value||'{}')[item.photoId]:item.href);if(href){const a=node('a',{href,target:'_blank',rel:'noopener noreferrer','data-photo-link':''});a.append(img);row.append(a);}else row.append(img);if(item.label)row.append(node('p',{},item.label));}
+   if(item.kind==='image'||item.kind==='photo'){
+    row.dataset.layoutElement=item.id;
+    const action=item.action,img=node('img',{src:window.PhotoViewer?.previewUrl(url)||url,alt:item.label||'Фото',loading:'lazy',decoding:'async'});
+    if(!action)img.dataset.photoFull=url;
+    const legacy=item.kind==='photo'?JSON.parse(form.elements.namedItem('media_links')?.value||'{}')[item.photoId]:item.href;
+    const href=action?.kind==='phone'?'tel:'+action.target:action?.kind==='link'?safe(action.target):action?'':safe(legacy);
+    if(action?.kind==='block'){const toggle=node('button',{type:'button',class:'image-action','data-photo-link':'','data-image-block-target':action.target,'aria-expanded':'false','aria-label':item.label||'Показать или скрыть блок'});toggle.append(img);row.append(toggle);}
+    else if(href){const a=node('a',{class:'image-action',href,...(action?.kind==='phone'?{}:{target:'_blank',rel:'noopener noreferrer'}),'data-photo-link':''});a.append(img);row.append(a);}else row.append(img);
+    if(item.label&&!action)row.append(node('p',{},item.label));
+   }
    else row.append(node('a',{class:'card-pdf-button',href:url,...(item.kind==='link'?{target:'_blank',rel:'noopener noreferrer'}:{})},item.label||'Открыть файл'));
    list.append(row);
   }
-  window.PhotoViewer?.refresh(el);
+  window.PhotoViewer?.refresh(el);window.CardBlockSettings?.refresh();window.CardImageActions?.refresh(editor.querySelector('.contact-card'));
  }
  const dialog=node('dialog',{class:'builder-dialog element-block-dialog','aria-label':'Блок и элементы'}),head=node('div',{class:'builder-dialog-head'}),title=node('input',{type:'text',maxlength:120,'aria-label':'Название блока'}),list=node('div',{class:'element-editor-list'}),status=node('p',{role:'status','aria-live':'polite'});
  let active='';const blocks=()=>api.get(),current=()=>blocks().find(b=>b.id===active);
- const save=data=>{api.set(data);form.elements.namedItem('button_items')?.dispatchEvent(new Event('input',{bubbles:true}));},change=fn=>{const data=blocks(),block=data.find(b=>b.id===active);if(!block)return;fn(block,data);save(data);};
+ const save=data=>{api.set(data);const card=editor.querySelector('.contact-card'),layout=window.CardLayout?.get(card);if(layout?.elements){const ids=new Set(data.flatMap(block=>(block.items||[]).map(item=>item.id)));for(const key of Object.keys(layout.elements))if(!ids.has(key))delete layout.elements[key];const field=form.elements.namedItem('layout_data');field.value=JSON.stringify(layout);window.CardLayout.set(card,layout);field.dispatchEvent(new Event('input',{bubbles:true}));}form.elements.namedItem('button_items')?.dispatchEvent(new Event('input',{bubbles:true}));},change=fn=>{const data=blocks(),block=data.find(b=>b.id===active);if(!block)return;fn(block,data);save(data);};
  head.append(node('h2',{},'Блок и элементы'),button('Готово',()=>dialog.close()));dialog.append(head,node('label',{},'Название блока'),title,node('p',{class:'helptext'},'Добавляйте PDF, фотографии и ссылки. Меняйте порядок за ручку или стрелками. Любой элемент можно перенести в другой или отдельный блок.'),list);
  title.oninput=()=>{change(b=>b.title=title.value.trim()||'Документы');window.CardBlockTitles?.set?.(active,title.value);};
  const file=node('input',{type:'file',accept:'application/pdf,.pdf,image/*,.heic,.heif,.avif,.tif,.tiff,.bmp',multiple:'','aria-label':'Добавить PDF или фото'});
@@ -47,7 +56,7 @@
     save(data.blocks);editor.querySelectorAll('input[name=draft_version]').forEach(i=>i.value=data.version);
    }
    status.textContent='Файлы добавлены. Опубликуйте визитку, чтобы показать их посетителям.';
-  }catch(e){status.textContent=e.message;}finally{file.value='';dialog.inert=false;draw();}
+  }catch(e){status.textContent=e.message;}finally{file.value='';file.accept='application/pdf,.pdf,image/*,.heic,.heif,.avif,.tif,.tiff,.bmp';dialog.inert=false;draw();}
  };
  // The builder later hides the form's original children in .builder-source.
  // A modal inside that hidden subtree blocks the page while remaining invisible.
@@ -62,7 +71,8 @@
    row.append(grip,node('strong',{},`${index+1}. ${item.kind==='pdf'?'PDF':['image','photo'].includes(item.kind)?'Фото':item.kind==='button'?'Контакт / значок':'Ссылка'}`));
    if(item.kind==='button'){row.append(button('Изменить контакт и оформление',()=>{dialog.close();window.CardBuilder.choose('all',item.buttonIndex);}));}
    const label=node('input',{type:'text',maxlength:100,'aria-label':'Название элемента'});label.value=item.label;label.oninput=()=>change(b=>b.items[index].label=label.value);if(item.kind!=='button')row.append(label);
-   if(['image','photo','link'].includes(item.kind)){const input=node('input',{type:'url',maxlength:2048,placeholder:'https://example.com','aria-label':item.kind!=='link'?'Ссылка при нажатии на фото':'Адрес ссылки'});input.value=item.kind==='photo'?JSON.parse(form.elements.namedItem('media_links')?.value||'{}')[item.photoId]||'':item.kind==='image'?item.href||'':item.url||'';input.onchange=()=>{const value=input.value.trim(),url=safe(value);if(value&&!url){input.setCustomValidity('Введите ссылку на сайт.');input.reportValidity();return;}input.setCustomValidity('');if(item.kind==='photo'){const field=form.elements.namedItem('media_links'),data=JSON.parse(field.value||'{}');if(url)data[item.photoId]=url;else delete data[item.photoId];field.value=JSON.stringify(data);field.dispatchEvent(new Event('input',{bubbles:true}));refresh();return;}change(b=>{const key=item.kind==='image'?'href':'url';if(url)b.items[index][key]=url;else delete b.items[index][key];});};row.append(input);}
+   if(['image','photo'].includes(item.kind))window.CardImageEditor?.controls(row,item,{blockId:active,index,form,editor,status,blocks,save,change,draw,open});
+   if(item.kind==='link'){const input=node('input',{type:'url',maxlength:2048,placeholder:'https://example.com','aria-label':item.kind!=='link'?'Ссылка при нажатии на фото':'Адрес ссылки'});input.value=item.kind==='photo'?JSON.parse(form.elements.namedItem('media_links')?.value||'{}')[item.photoId]||'':item.kind==='image'?item.href||'':item.url||'';input.onchange=()=>{const value=input.value.trim(),url=safe(value);if(value&&!url){input.setCustomValidity('Введите ссылку на сайт.');input.reportValidity();return;}input.setCustomValidity('');if(item.kind==='photo'){const field=form.elements.namedItem('media_links'),data=JSON.parse(field.value||'{}');if(url)data[item.photoId]=url;else delete data[item.photoId];field.value=JSON.stringify(data);field.dispatchEvent(new Event('input',{bubbles:true}));refresh();return;}change(b=>{const key=item.kind==='image'?'href':'url';if(url)b.items[index][key]=url;else delete b.items[index][key];});};row.append(input);}
    const tools=node('div',{class:'element-actions'}),up=button('↑',()=>reorder(index,index-1)),down=button('↓',()=>reorder(index,index+1));up.disabled=index===0;down.disabled=index===block.items.length-1;
    const target=node('select',{'aria-label':'Куда перенести элемент'});target.append(node('option',{value:'new'},'В отдельный блок'));if(item.kind==='photo')target.append(node('option',{value:'carousel'},'В фотогалерею'));if(item.kind==='button')target.append(node('option',{value:'contacts'},'В Контакты'));for(const b of blocks().filter(b=>b.type==='elements'&&b.id!==active))target.append(node('option',{value:b.id},b.title));
    tools.append(up,down,target,button('Перенести',()=>move(index,target.value)),button(item.kind==='photo'?'Вернуть в галерею':'Удалить',()=>{if(item.kind==='button')window.CardBuilder.removeBlock(undefined,item.buttonIndex);else if(item.kind==='photo')transfer(item.id,'carousel');else change(b=>b.items.splice(index,1));draw();}));row.append(tools);list.append(row);
@@ -95,5 +105,6 @@
  let previousPhotos=new Set(blocks().flatMap(b=>(b.items||[]).filter(i=>i.kind==='photo').map(i=>i.photoId)));
  function refreshGallery(){const card=editor.querySelector('.contact-card'),track=card?.querySelector('.carousel-track');if(!track)return;const grouped=new Set(blocks().flatMap(b=>(b.items||[]).filter(i=>i.kind==='photo').map(i=>i.photoId)));for(const p of gallery){if(p.url.startsWith('/app/cards/')&&editor.querySelector('[data-gallery-editor]')&&!editor.querySelector(`[data-gallery-editor] [data-gallery-id="${p.id}"]`))continue;let slide=track.querySelector(`[data-slide-id="${p.id}"]`);if(!slide&&previousPhotos.has(p.id)&&!grouped.has(p.id)){slide=node('figure',{class:'carousel-slide','data-slide-id':p.id});slide.append(node('img',{src:window.PhotoViewer?.previewUrl(p.url)||p.url,'data-photo-full':p.url,alt:'Фотография',loading:'lazy'}));track.append(slide);}if(slide){slide.hidden=grouped.has(p.id);const href=safe(JSON.parse(form.elements.namedItem('media_links')?.value||'{}')[p.id]),img=slide.querySelector('img');if(href&&img&&!img.closest('[data-photo-link]')){const a=node('a',{href,target:'_blank',rel:'noopener noreferrer','data-photo-link':''});img.before(a);a.append(img);}}}previousPhotos=grouped;window.PhotoViewer?.refresh(card);}
  function refresh(){for(const b of blocks()){const el=editor.querySelector(`[data-text-block="${b.id}"]`);if(el&&b.type==='elements')paint(el,b);}refreshGallery();}
- window.CardElements={paint,open,fromButton,transfer,groupedButtons,removeButton,refresh};api.set(api.get());
+ function addImageButton(){const id=api.add('elements');if(!id)return;change(b=>b.title='Кнопка из фото');window.CardBlockTitles?.set?.(id,'');open(id);file.accept='image/*,.heic,.heif,.avif,.tif,.tiff,.bmp';file.click();}
+ window.CardElements={paint,open,addImageButton,fromButton,transfer,groupedButtons,removeButton,refresh};api.set(api.get());
 })();

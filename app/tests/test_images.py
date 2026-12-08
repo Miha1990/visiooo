@@ -315,8 +315,10 @@ class ImageTests(TestCase):
             publish_card(self.user, self.card.pk, self.card.draft_version)
             response = self.client.get(reverse('public', args=[self.card.public_id]))
             self.assertContains(response, f'template-{template}')
-            self.assertNotContains(response, 'has-background')
-            self.assertNotContains(response, self.public_url(background))
+            self.assertContains(response, 'has-fixed-background')
+            self.assertContains(response, 'class="card-background-stage"', count=1)
+            self.assertContains(response, self.public_url(background))
+            self.assertContains(response, 'card-background.css')
 
     def test_background_cannot_reference_foreign_photo_or_bypass_expiry(self):
         from cards.validation import validate_content
@@ -365,10 +367,7 @@ class ImageTests(TestCase):
             response = self.client.get(reverse('public', args=[self.card.public_id]))
             self.assertContains(response, f'template-{template} has-header')
             for field, asset in images.items():
-                if field == 'backgroundAssetId':
-                    self.assertNotContains(response, self.public_url(asset))
-                else:
-                    self.assertContains(response, self.public_url(asset))
+                self.assertContains(response, self.public_url(asset))
             self.assertContains(response, 'class="cover-photo"')
             self.assertNotContains(response, 'class="card-background"')
             self.assertContains(response, 'class="contact-avatar avatar-photo"')
@@ -428,14 +427,42 @@ class ImageTests(TestCase):
         self.sub.save()
         self.assertEqual(self.client.get(self.public_url(asset)).status_code, 404)
 
-    def test_editor_has_three_ordered_controls_with_unique_field_ids(self):
+    def test_editor_has_four_ordered_controls_with_unique_field_ids(self):
         response = self.client.get(reverse('edit', args=[self.card.pk]))
-        self.assertNotContains(response, 'data-image-slot="background"')
+        self.assertContains(response, 'data-image-slot="background"')
         self.assertContains(response, 'data-image-slot="logo"')
         self.assertContains(response, 'data-image-slot="avatar"')
         self.assertContains(response, 'data-image-slot="header"')
         html = response.content.decode()
         self.assertLess(html.index('data-image-slot="logo"'), html.index('data-image-slot="avatar"'))
+        self.assertLess(html.index('data-image-slot="logo"'), html.index('data-image-slot="background"'))
+        self.assertLess(html.index('data-image-slot="background"'), html.index('data-image-slot="avatar"'))
         self.assertLess(html.index('data-image-slot="avatar"'), html.index('data-image-slot="header"'))
-        for target in ('logo', 'avatar', 'header'):
+        for target in ('logo', 'background', 'avatar', 'header'):
             self.assertContains(response, f'id="{target}_image"', count=1)
+
+    def test_designed_card_background_and_template_fallback_can_be_removed(self):
+        from copy import deepcopy
+        from cards.designs import DEFAULT, editor_design
+        from cards.models import TemplatePhoto
+        shared = TemplatePhoto.objects.create(name='Фон шаблона', image=b'photo')
+        content = deepcopy(self.card.draft)
+        content['design'] = editor_design(deepcopy(DEFAULT))
+        content['design']['images'] = {'background': str(shared.pk)}
+        save_card(self.user, self.card.pk, self.card.draft_version, content)
+        self.card.refresh_from_db()
+        edit_url = reverse('edit', args=[self.card.pk])
+        self.assertContains(self.client.get(edit_url), 'class="card-background-stage"', count=1)
+        asset = upload_avatar(self.user, self.card.pk, self.card.draft_version, photo(), target='background')
+        self.card.refresh_from_db()
+        publish_card(self.user, self.card.pk, self.card.draft_version)
+        public = reverse('public', args=[self.card.public_id])
+        self.assertContains(self.client.get(public), self.public_url(asset))
+        self.assertContains(self.client.get(public), 'designed-card has-fixed-background')
+        remove_avatar(self.user, self.card.pk, self.card.draft_version, target='background')
+        self.card.refresh_from_db()
+        self.assertNotContains(self.client.get(edit_url), 'class="card-background-stage"')
+        self.assertContains(self.client.get(public), self.public_url(asset))
+        publish_card(self.user, self.card.pk, self.card.draft_version)
+        self.assertNotContains(self.client.get(public), 'class="card-background-stage"')
+        self.assertNotContains(self.client.get(public), reverse('template_photo', args=[shared.pk]))

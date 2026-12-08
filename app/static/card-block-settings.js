@@ -9,12 +9,14 @@
  const bindings=new Map();
  function apply(card){
   const settings=read(card);
+  const imageTargets=new Set([...card.querySelectorAll('[data-image-block-target]')].map(button=>button.dataset.imageBlockTarget));
   for(const block of card.querySelectorAll('[data-layout-block]')){
    const key=block.dataset.layoutBlock,config=settings[key]||{};
+   block.classList.toggle('block-image-controlled',imageTargets.has(key));
    block.style.setProperty('--block-opacity',String((config.opacity??100)/100));
    block.classList.toggle('has-block-opacity',config.opacity!==undefined);
    let toggle=block.querySelector(':scope > [data-block-disclosure-toggle]');
-   if(!config.collapsible){toggle?.remove();block.classList.remove('block-collapsible','block-collapsed');continue;}
+   if(!config.collapsible&&!imageTargets.has(key)){toggle?.remove();block.classList.remove('block-collapsible','block-collapsed');continue;}
    if(!toggle){
     toggle=node('button',{type:'button',class:'block-disclosure-toggle','data-block-disclosure-toggle':'','aria-expanded':'false'});
     const icon=node('span',{class:'block-disclosure-icon','aria-hidden':'true'},'▦'),caption=node('span',{'data-block-disclosure-caption':''}),arrow=node('span',{class:'block-disclosure-arrow','aria-hidden':'true'},'›');
@@ -30,7 +32,7 @@
    if(icon&&slot.dataset.signature!==icon.outerHTML){slot.replaceChildren(icon.cloneNode(true));slot.dataset.signature=icon.outerHTML;}
   }
  }
- function refresh(){document.querySelectorAll('.contact-card').forEach(apply);for(const [host,binding]of bindings){const data=source?parse(source.value):{};for(const row of binding.rows){const config=data[row.key]||{};row.check.checked=Boolean(config.collapsible);row.range.value=100-(config.opacity??100);row.output.textContent=row.range.value+'%';}}}
+ function refresh(){document.querySelectorAll('.contact-card').forEach(apply);for(const [host,binding]of bindings){const data=source?parse(source.value):{};for(const row of binding.rows){const config=data[row.key]||{};const forced=Boolean(document.querySelector(`.contact-card [data-image-block-target="${row.key}"]`));row.check.checked=Boolean(config.collapsible)||forced;row.check.disabled=forced;row.check.title=forced?'Раскрытие управляется фотокнопкой. Чтобы отключить его, измените действие фотокнопки.':'';row.range.value=100-(config.opacity??100);row.output.textContent=row.range.value+'%';}}}
  function enhance(host,keys=''){
   if(!source||!host)return;keys=keys.split(' ').filter(valid).join(' ');
   let binding=bindings.get(host);if(binding?.keys===keys)return;
@@ -44,7 +46,7 @@
   }
   const head=host.querySelector('.builder-dialog-head');if(head)head.after(group);else host.append(group);refresh();
  }
- window.CardBlockSettings={enhance,refresh};
+ window.CardBlockSettings={enhance,refresh,toggle(card,key){if(!card||!/^(?:[a-zA-Z]+|text-[a-f0-9]{8})$/.test(key))return;apply(card);card.querySelector(`[data-layout-block="${key}"] > [data-block-disclosure-toggle]`)?.click();}};
  form?.addEventListener('input',()=>queueMicrotask(refresh));
  for(const card of document.querySelectorAll('.contact-card'))card.addEventListener('card:layout-applied',()=>apply(card));
  refresh();

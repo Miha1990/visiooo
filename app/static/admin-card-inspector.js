@@ -182,7 +182,7 @@
  card.addEventListener('pointerup',captureCanvasText);card.addEventListener('keyup',captureCanvasText);
  selectionList.addEventListener('change',()=>{selectedKey=selectionList.value;selectElement(element());});
  editor.querySelector('.phone-preview').addEventListener('click',event=>{if(editor.dataset.view==='preview'||event.target.closest('.size-handle,[data-inline-media],.inline-remove-block,.inline-add-contact,input,select,textarea'))return;const el=event.target.closest('[data-layout-button],[data-layout-block]');if(!el)return;event.preventDefault();event.stopPropagation();selectElement(el);const target=window.CardTypography.nodes(card).find(entry=>entry.el===event.target||entry.el.contains(event.target));if(target){textTarget.value=target.key;textSection.open=true;syncText();}captureCanvasText();},true);
- card.addEventListener('card:selection',event=>{const el=event.detail.element;selectedKey=el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;sync();});
+ card.addEventListener('card:selection',event=>{const el=event.detail.element;if(el.hasAttribute('data-layout-element'))return;selectedKey=el.hasAttribute('data-layout-button')?'button:'+el.dataset.layoutButton:el.dataset.layoutBlock;sync();});
  const schedule=()=>{if(queued)return;queued=true;queueMicrotask(()=>{queued=false;sync();});};form.addEventListener('input',schedule);card.addEventListener('card:layout-applied',schedule);form.addEventListener('card:editor-view',sync);
  window.CardInspector={select(key,index){selectElement(card.querySelector(index!==undefined?`[data-layout-button="${index}"]`:`[data-layout-block="${key}"]`));}};editor.querySelector('[data-edit-mode="advanced"]')?.click();sync();
 })();

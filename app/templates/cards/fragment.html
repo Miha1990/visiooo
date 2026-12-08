@@ -1,1 +1,1 @@
-{% if content.design %}{% include 'cards/designed_fragment.html' %}{% else %}{% include 'cards/legacy_fragment.html' %}{% endif %}
+{% load card_tags %}{% card_image 'background' as card_background_url %}{% if card_background_url and not visual_editor %}<div class="card-background-stage" aria-hidden="true"><img class="card-fixed-background" src="{{ card_background_url }}" alt="" decoding="async" draggable="false"></div>{% endif %}{% if content.design %}{% include 'cards/designed_fragment.html' %}{% else %}{% include 'cards/legacy_fragment.html' %}{% endif %}

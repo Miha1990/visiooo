@@ -7,6 +7,7 @@
   const node=(tag,attrs={},text)=>{const el=document.createElement(tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);if(text!==undefined)el.textContent=text;return el;};
   const host=node('section',{class:'inline-card-host','aria-label':'Редактирование блоков визитки'}),actions=node('div',{class:'inline-media-actions'}),status=node('p',{class:'inline-order-status',role:'status','aria-live':'polite'});
   const upload=slot=>editor.querySelector(`[data-image-slot="${slot}"] input[type=file],.builder-image-${slot} input[type=file]`);
+  if(upload('background')){const background=node('button',{type:'button','data-inline-media':'background','aria-label':'Настроить фон визитки'},'Фон');background.addEventListener('click',event=>{event.stopPropagation();api.openBackground?.();});actions.append(background);}
   for(const [slot,title]of [['logo','Лого'],['header','Обложка']]){if(!upload(slot))continue;const button=node('button',{type:'button','data-inline-media':slot,'aria-label':slot==='logo'?'Добавить или изменить логотип':'Добавить или изменить обложку'},'+ '+title);button.addEventListener('click',event=>{event.stopPropagation();upload(slot)?.click();});actions.append(button);}
   const cover=card.querySelector('.contact-cover'),coverBlock=cover?.closest('[data-layout-block="cover"]')||cover,photo=card.querySelector('.contact-avatar:not(.avatar-photo)'),avatarBlock=photo?.closest('[data-layout-block="avatar"]')||photo;
   const coverWasHidden=Boolean(coverBlock?.hidden),avatarWasHidden=Boolean(avatarBlock?.hidden);
@@ -33,7 +34,7 @@
   let syncing=false,pendingSync=false,pendingContact=null,selection=null,insertionAnchor=null;
   function rememberSelection(el){
     if(!el)return;
-    const button=el.hasAttribute('data-layout-button'),block=button?el.closest('[data-layout-block]'):el;
+    const button=el.hasAttribute('data-layout-button'),block=button||el.hasAttribute('data-layout-element')?el.closest('[data-layout-block]'):el;
     selection={block:block?.dataset.layoutBlock||(button?'contacts':''),button:button?Number(el.dataset.layoutButton):null};
   }
   card.addEventListener('card:selection',event=>rememberSelection(event.detail.element));
