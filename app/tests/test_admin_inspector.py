@@ -22,12 +22,15 @@ class AdminInspectorTests(TestCase):
         page=self.client.get(f'/app/cards/{self.card.pk}/edit')
         self.assertContains(page,'data-admin-editor="true"')
         self.assertContains(page,'admin-card-inspector.js')
+        self.assertContains(page,'admin-card-workspace.js')
+        self.assertContains(page,'admin-card-workspace.css')
         user,workspace=self.customer()
         from cards.services import create_card
         card=create_card(user)
         page=self.client.get(f'/app/cards/{card.pk}/edit')
         self.assertContains(page,'data-admin-editor="false"')
         self.assertNotContains(page,'admin-card-inspector.js')
+        self.assertNotContains(page,'admin-card-workspace.js')
         self.assertContains(page,'card-responsive.js')
 
     def test_grid_text_and_block_icons_survive_save_and_template_copy(self):
