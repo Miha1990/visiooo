@@ -57,5 +57,5 @@ class BuiltinTemplateTests(TestCase):
         self.card.refresh_from_db()
         self.assertEqual(self.card.draft['name'], original['name'])
         self.assertEqual(self.card.draft['design']['sourceId'], pk)
-        self.assertNotIn('layout', self.card.draft)
+        self.assertEqual(self.card.draft['layout'], original['layout'])
         self.assertNotIn('example', str(self.card.draft))

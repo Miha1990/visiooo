@@ -1,0 +1,11 @@
+.header .site-menu-toggle{display:none}
+@media(max-width:780px){
+  .header.site-navigation-ready{position:relative;flex-wrap:nowrap;gap:12px;z-index:100}
+  .header.site-navigation-ready .site-menu-toggle{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:44px;height:44px;padding:10px;border:1px solid var(--line,#dce2e8);border-radius:12px;background:#fff;color:inherit;cursor:pointer}
+  .header .site-menu-toggle:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+  .header.site-navigation-ready nav{display:none;position:absolute;top:calc(100% + 8px);right:0;width:min(320px,100%);max-height:calc(100dvh - 110px);overflow-y:auto;flex-direction:column;align-items:stretch;gap:4px;padding:12px;border:1px solid var(--line,#dce2e8);border-radius:16px;background:#fff;box-shadow:0 12px 36px #172b4d24;font-size:14px}
+  .header.site-navigation-ready.site-menu-open nav{display:flex}
+  .header.site-navigation-ready nav>a,.header.site-navigation-ready nav .text-button{display:flex;align-items:center;justify-content:flex-start;min-height:44px;width:100%;padding:10px 12px;border-radius:8px;font-size:14px;text-align:left}
+  .header.site-navigation-ready nav>a:hover,.header.site-navigation-ready nav .text-button:hover{background:#f0f3f6}
+  .header.site-navigation-ready nav>.button{display:flex;justify-content:center}
+}

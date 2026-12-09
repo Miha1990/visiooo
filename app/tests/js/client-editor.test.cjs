@@ -26,6 +26,16 @@ test('a later submit cancellation keeps the unsaved-changes guard active',async(
  const event={defaultPrevented:false};f.events.submit(event);event.defaultPrevented=true;await Promise.resolve();
  let blocked=false;f.windowEvents.beforeunload({preventDefault(){blocked=true;}});assert.equal(blocked,true);
 });
+
+test('editor exit detects changed, reverted and pending builder data',async()=>{
+ const f=setup(()=>({ok:true,json:async()=>({version:2})}));
+ const original=f.name.value;
+ assert.equal(f.form.hasUnsavedChanges(),false);
+ f.name.value='Updated name';assert.equal(f.form.hasUnsavedChanges(),true);
+ f.name.value=original;assert.equal(f.form.hasUnsavedChanges(),false);
+ f.form.dataset={pendingBuilder:'true'};assert.equal(f.form.hasUnsavedChanges(),true);
+ await f.form.saveForPublication();assert.equal(f.form.hasUnsavedChanges(),false);
+});
 test('save without leaving reports pending, saving and saved states',async()=>{
  let resolve;const f=setup(()=>new Promise(r=>resolve=r));
  assert.equal(f.status.dataset.state,'saved');assert.equal(f.saveButton.disabled,true);

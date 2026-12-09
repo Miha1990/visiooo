@@ -51,7 +51,8 @@ class PremiumTemplateTests(TestCase):
     def test_customer_receives_layout_and_empty_slots_without_fictional_data(self):
         self.install()
         response=self.client.get(f'/app/cards/{self.card.pk}/templates')
-        self.assertContains(response,'Тихая роскошь');self.assertContains(response,'premium-example.pdf')
+        self.assertContains(response,'Тихая роскошь')
+        self.assertContains(self.client.get(f'/templates/{PREMIUM_ID}/preview'),'premium-example.pdf')
         response=self.client.post(f'/app/cards/{self.card.pk}/templates',{'template_id':PREMIUM_ID,'draft_version':1})
         self.assertEqual(response.status_code,303)
         self.card.refresh_from_db()

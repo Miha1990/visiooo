@@ -253,17 +253,104 @@ class FlexibleTemplateTests(TestCase):
         target = create_card(user)
         content = deepcopy(target.draft)
         content.update(name='Моё имя',buttonLayout='tiles',buttons=[{'kind':'phone','label':'Мой телефон','value':'+79991234567',
-            'style':{'variant':'outline'}}],typography={'font':'oswald'},blockSettings={'bio':{'opacity':10}})
+            'style':{'variant':'outline'}}],typography={'font':'oswald'},blockSettings={'bio':{'opacity':10}},
+            textBlocks=[{'id':'text-abcdef12','type':'disclosure','title':'Мои условия','text':'Моё содержимое'}],
+            blockTitles={'contacts':'Связаться со мной'})
         save_card(user,target.pk,target.draft_version,content)
         target.refresh_from_db()
         response = self.client.post(f'/app/cards/{target.pk}/templates', {'template_id':self.item.pk,'draft_version':target.draft_version})
         self.assertEqual(response.status_code,303)
         target.refresh_from_db()
-        for key in ('blockSettings','blockTitles','typography','textBlocks'):
-            self.assertEqual(target.draft[key],self.item.published_content[key])
+        self.assertEqual(target.draft['textBlocks'],content['textBlocks'])
+        self.assertEqual(target.draft['blockTitles'],content['blockTitles'])
+        self.assertEqual(target.draft['typography'],self.item.published_content['typography'])
+        self.assertEqual(target.draft['blockSettings']['text-abcdef12'],self.item.published_content['blockSettings']['text-1234abcd'])
+        self.assertNotIn('text-1234abcd',target.draft['blockSettings'])
         self.assertEqual(target.draft['buttons'][0]['style'],self.item.published_content['buttons'][0]['style'])
         self.assertEqual(target.draft['buttons'][0]['value'],'+79991234567')
         self.assertEqual(target.draft['name'],'Моё имя')
+
+    def test_restyling_preserves_media_content_groups_actions_and_button_kinds(self):
+        self.save_buttons([
+            {'kind':'phone','label':'Sample phone','value':'+79001234567','style':{'radius':26}},
+            {'kind':'telegram','label':'Sample social','value':'https://t.me/template_sample','style':{'variant':'glass','backgroundOpacity':45}}],
+            {'buttons':{'0':{'shape':'circle'},'1':{'shape':'rounded'}}})
+        self.card.draft.update(
+            textBlocks=[{'id':'text-11111111','type':'disclosure','title':'SAMPLE ONLY','text':'TEMPLATE CONTENT ONLY'},
+                        {'id':'text-22222222','type':'elements','title':'SAMPLE FILES','text':'','items':[
+                            {'id':'item-11111111','kind':'link','label':'Sample link','url':'https://example.com/template'}]}],
+            blockSettings={'text-11111111':{'style':{'variant':'glass','fontSize':30}}},
+            buttonSettings={'save':{'label':'SAMPLE LABEL','style':{'variant':'glass'}}},
+            primaryAction={'kind':'phone','label':'SAMPLE ACTION','target':'+79001234567'},
+            daisy={'label':'SAMPLE DAISY','items':[]})
+        self.card.save();self.send()
+        user,workspace=self.customer();target=create_card(user)
+        images={key:str(Asset.objects.create(workspace=workspace,object_key=key+'.webp',kind='image',bytes=100,width=80,height=80).pk)
+                for key in ('backgroundAssetId','avatarAssetId','headerAssetId')}
+        image=images['avatarAssetId']
+        content=deepcopy(target.draft)
+        content.update(**images,name='My name',buttonLayout='tiles',buttons=[
+            {'kind':'telegram','label':'My Telegram','value':'https://t.me/my_account'},
+            {'kind':'phone','label':'My phone','value':'+79991234567','extension':'123'}],
+            galleryAssetIds=[image],mediaLinks={image:'https://example.com/my-photo'},
+            textBlocks=[{'id':'text-aaaaaaaa','type':'disclosure','title':'My terms','text':'My own terms'},
+                        {'id':'text-bbbbbbbb','type':'elements','title':'My group','text':'','items':[
+                            {'id':'item-aaaaaaaa','kind':'button','buttonIndex':1,'label':''},
+                            {'id':'item-bbbbbbbb','kind':'image','assetId':image,'label':'My photo','action':{'kind':'block','target':'text-aaaaaaaa'}},
+                            {'id':'item-cccccccc','kind':'link','label':'My link','url':'https://example.com/my-link'}]}],
+            blockSettings={'text-aaaaaaaa':{'collapsible':True},'text-bbbbbbbb':{'collapsible':False}},
+            buttonSettings={'save':{'label':'MY SAVE LABEL'}},
+            primaryAction={'kind':'phone','label':'My action','target':'+79997654321'},
+            layout={'order':['contacts','text-bbbbbbbb','text-aaaaaaaa'],
+                    'avatarCrop':{'x':20,'y':70,'zoom':2},'coverPosition':{'x':25,'y':40}},
+            typography={'fields':{'text-aaaaaaaa':{'runs':[{'start':0,'end':2,'href':'https://example.com/my-terms'}]}}})
+        save_card(user,target.pk,target.draft_version,content);target.refresh_from_db()
+        assets=Asset.objects.filter(workspace=workspace).count()
+        response=self.client.post(f'/app/cards/{target.pk}/templates',{'template_id':self.item.pk,'draft_version':target.draft_version})
+        self.assertEqual(response.status_code,303);target.refresh_from_db()
+        for key in (*images,'name','galleryAssetIds','mediaLinks','textBlocks','primaryAction'):
+            self.assertEqual(target.draft[key],content[key],key)
+        self.assertNotIn('daisy',target.draft)
+        self.assertEqual(target.draft['buttonSettings']['save']['label'],'MY SAVE LABEL')
+        self.assertEqual(target.draft['buttonSettings']['save']['style'],{'variant':'glass'})
+        self.assertEqual(target.draft['buttons'][0]['style'],self.item.published_content['buttons'][1]['style'])
+        self.assertEqual(target.draft['buttons'][1]['style'],self.item.published_content['buttons'][0]['style'])
+        for before,after in zip(content['buttons'],target.draft['buttons']):
+            for key in ('kind','label','value','extension'):
+                self.assertEqual(before.get(key),after.get(key))
+        self.assertEqual(target.draft['layout']['buttons']['0']['shape'],'rounded')
+        for key in ('order','avatarCrop','coverPosition'):
+            self.assertEqual(target.draft['layout'][key],content['layout'][key])
+        self.assertEqual(target.draft['blockSettings']['text-aaaaaaaa']['style'],{'variant':'glass','fontSize':30})
+        self.assertFalse(target.draft['blockSettings']['text-bbbbbbbb']['collapsible'])
+        self.assertNotIn('text-11111111',target.draft['blockSettings'])
+        self.assertEqual(target.draft['typography']['fields']['text-aaaaaaaa']['runs'],content['typography']['fields']['text-aaaaaaaa']['runs'])
+        self.assertEqual(Asset.objects.filter(workspace=workspace).count(),assets)
+        page=self.client.get(f'/app/cards/{target.pk}/edit')
+        self.assertContains(page,'My own terms')
+        self.assertNotContains(page,'TEMPLATE CONTENT ONLY')
+
+    def test_restyling_empty_card_does_not_import_sample_elements_or_shared_photos(self):
+        self.save_buttons([{'kind':'phone','label':'Sample','value':'+79001234567'}])
+        self.card.draft.update(textBlocks=[{'id':'text-11111111','type':'disclosure','title':'Example','text':'Example text'}],
+            daisy={'label':'Example','items':[]})
+        self.card.save();self.send()
+        from cards.models import TemplatePhoto
+        shared=TemplatePhoto.objects.create(name='Existing photo',image=b'preserved-photo')
+        user,workspace=self.customer();target=create_card(user)
+        # Images inherited from a previous template also belong to this card's content.
+        content=deepcopy(target.draft)
+        content['design']=deepcopy(DEFAULT)
+        content['design']['images']={'avatar':str(shared.pk),'background':str(shared.pk)}
+        content['design']['carousel']={'photos':[str(shared.pk)],'visible':1,'height':240,'autoplay':False,'interval':3}
+        save_card(user,target.pk,target.draft_version,content);target.refresh_from_db()
+        self.client.post(f'/app/cards/{target.pk}/templates',{'template_id':self.item.pk,'draft_version':target.draft_version})
+        target.refresh_from_db()
+        self.assertNotIn('buttons',target.draft)
+        self.assertNotIn('textBlocks',target.draft)
+        self.assertNotIn('daisy',target.draft)
+        self.assertEqual(target.draft['design']['images'],content['design']['images'])
+        self.assertEqual(target.draft['design']['carousel']['photos'],[str(shared.pk)])
 
     def test_failed_icon_copy_rolls_back_document_and_card(self):
         from cards.blocks import upload_pdf

@@ -7,8 +7,14 @@
   const node=(tag,attrs={},text)=>{const el=document.createElement(tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,v);if(text!==undefined)el.textContent=text;return el;};
   const host=node('section',{class:'inline-card-host','aria-label':'Редактирование блоков визитки'}),actions=node('div',{class:'inline-media-actions'}),status=node('p',{class:'inline-order-status',role:'status','aria-live':'polite'});
   const upload=slot=>editor.querySelector(`[data-image-slot="${slot}"] input[type=file],.builder-image-${slot} input[type=file]`);
-  if(upload('background')){const background=node('button',{type:'button','data-inline-media':'background','aria-label':'Настроить фон визитки'},'Фон');background.addEventListener('click',event=>{event.stopPropagation();api.openBackground?.();});actions.append(background);}
-  for(const [slot,title]of [['logo','Лого'],['header','Обложка']]){if(!upload(slot))continue;const button=node('button',{type:'button','data-inline-media':slot,'aria-label':slot==='logo'?'Добавить или изменить логотип':'Добавить или изменить обложку'},'+ '+title);button.addEventListener('click',event=>{event.stopPropagation();upload(slot)?.click();});actions.append(button);}
+  if(upload('logo')){const logo=node('button',{type:'button','data-inline-media':'logo','aria-label':'Добавить или изменить логотип'},'+ Лого');logo.addEventListener('click',()=>upload('logo')?.click());actions.append(logo);}
+  const mediaMenu=node('details',{class:'inline-media-menu'}),mediaToggle=node('summary',{'aria-label':'Фон и обложка'},'+');mediaMenu.append(mediaToggle);
+  const mediaOptions=node('div',{class:'inline-media-options'});mediaMenu.append(mediaOptions);
+  if(upload('background')){const background=node('button',{type:'button','data-inline-media':'background'},'Фон');background.addEventListener('click',()=>{mediaMenu.open=false;api.openBackground?.();});mediaOptions.append(background);}
+  if(upload('header')){const header=node('button',{type:'button','data-inline-media':'header'},'Обложка');header.addEventListener('click',()=>{mediaMenu.open=false;upload('header')?.click();});mediaOptions.append(header);}
+  if(mediaOptions.children.length)actions.append(mediaMenu);
+  window.addEventListener('click',event=>{if(!mediaMenu.contains(event.target))mediaMenu.open=false;});
+  mediaMenu.addEventListener('keydown',event=>{if(event.key==='Escape'){mediaMenu.open=false;mediaToggle.focus();}});
   const cover=card.querySelector('.contact-cover'),coverBlock=cover?.closest('[data-layout-block="cover"]')||cover,photo=card.querySelector('.contact-avatar:not(.avatar-photo)'),avatarBlock=photo?.closest('[data-layout-block="avatar"]')||photo;
   const coverWasHidden=Boolean(coverBlock?.hidden),avatarWasHidden=Boolean(avatarBlock?.hidden);
   const photoEdit=node('button',{type:'button',class:'inline-avatar-edit','data-inline-media':'avatar','aria-label':'Изменить фото',title:'Изменить фото'});
@@ -30,7 +36,8 @@
   editor.dataset.editMode='simple';
   const advanced=()=>editor.dataset.editMode==='advanced';
   for(const [mode,label]of [['simple','Простой'],['advanced','Продвинутый']]){const button=node('button',{type:'button','data-edit-mode':mode,'aria-pressed':String(mode==='simple')},label);button.addEventListener('click',()=>{endGesture();suppressClickUntil=0;editor.dataset.editMode=mode;status.textContent='';sync();});modes.append(button);}
-  host.append(modes,actions);if(tools)host.append(tools);host.append(preview,status);form.prepend(host);editor.classList.add('inline-builder');
+  if(api.settingsPanel)api.settingsPanel.append(modes);else host.append(modes);
+  host.append(actions);if(tools)host.append(tools);host.append(preview,status);form.prepend(host);editor.classList.add('inline-builder');
   let syncing=false,pendingSync=false,pendingContact=null,selection=null,insertionAnchor=null;
   function rememberSelection(el){
     if(!el)return;
@@ -44,6 +51,9 @@
   });
   const insertion=node('div',{class:'inline-insert-toolbar'}),insertionButton=node('button',{type:'button'},'+ Добавить блок / элемент');
   insertion.append(insertionButton);host.prepend(insertion);insertionButton.addEventListener('click',()=>api.choose());
+  const mobileAdd=node('button',{type:'button',class:'builder-mobile-add'},'+ Добавить блок / элемент');
+  mobileAdd.addEventListener('click',()=>api.choose());
+  editor.querySelector(':scope>.builder-toolbar')?.prepend(mobileAdd);
   const input=name=>form.elements.namedItem(name),value=name=>input(name)?.value.trim()||'';
   function hasContent(key){if(key==='booking')return /^(true|1|on)$/i.test(value('booking_enabled'));if(api.isRemoved(key))return false;if(key==='carousel')return [...card.querySelectorAll('.carousel-slide')].some(slide=>!slide.hidden);if(key==='video')return Boolean(window.CardVideos?.fromForm(form).length);if(key==='business')return Boolean(value('work_status')||Array.from({length:7},(_,day)=>value(`work_${day}_open`)&&value(`work_${day}_close`)).some(Boolean));if(key==='map')return Boolean(value('map_address'));if(key==='daisy'){try{return (JSON.parse(input('daisy_data').value||'{}').items||[]).length>0;}catch{return false;}}return true;}
   function persist(){const source=input('layout_data');source.value=JSON.stringify(layout.get(card));source.dispatchEvent(new Event('input',{bubbles:true}));}

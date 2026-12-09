@@ -36,6 +36,19 @@ class CardAddressTests(TestCase):
             save_card(self.user,other.pk,1,other.draft,address='permanent-name',address_confirmed=True)
         other.refresh_from_db();self.assertEqual(other.draft_version,1)
 
+    def test_each_card_has_an_independent_link_and_dashboard_settings_target(self):
+        other=create_card(self.user)
+        self.assertNotEqual(self.card.public_id,other.public_id)
+        save_card(self.user,self.card.pk,1,self.card.draft,address='first-business',address_confirmed=True)
+        save_card(self.user,other.pk,1,other.draft,address='second-business',address_confirmed=True)
+        self.card.refresh_from_db();other.refresh_from_db()
+        for card,address in [(self.card,'first-business'),(other,'second-business')]:
+            page=self.client.get('/app/cards',{'card':card.pk})
+            self.assertTrue(page.context['public_url'].endswith('/c/'+address))
+            self.assertContains(page,f'/app/cards/{card.pk}/edit?link=1')
+        save_card(self.user,other.pk,other.draft_version,other.draft,address='second-new-address',address_confirmed=True)
+        self.card.refresh_from_db();self.assertEqual(self.card.public_id,'first-business')
+
     def test_availability_is_owner_only_and_checks_format_and_existing_cards(self):
         url=f'/app/cards/{self.card.pk}/address'
         self.assertEqual(Client().get(url,{'address':'free-name'}).status_code,302)

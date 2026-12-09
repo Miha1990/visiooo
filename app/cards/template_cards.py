@@ -112,7 +112,6 @@ def send_to_catalog(user, pk, version, metadata):
 
 def customer_content(item, content, workspace, saved_keys, *, complete=False):
     """Clone published cards completely on creation; retain data on restyling."""
-    from .button_builder import initial_buttons
     from .button_icons import all_buttons
     from .images import private_storage
     from .validation import validate_content
@@ -127,57 +126,13 @@ def customer_content(item, content, workspace, saved_keys, *, complete=False):
         # references in the design instead of the author's private image IDs.
         for field in [*IMAGE_FIELDS.values(), 'galleryAssetIds']:
             content.pop(field, None)
-    else:
-        # Appearance belongs to the selected template, even when the customer
-        # already has typography or disclosure settings in their card.
-        for key in ('blockSettings', 'blockTitles', 'gallerySettings', 'buttonSettings'):
-            if key in blueprint:
-                content[key] = deepcopy(blueprint[key])
-            else:
-                content.pop(key, None)
-        if blueprint.get('buttonLayout'):
-            content['buttonLayout'] = blueprint['buttonLayout']
-        pairs = [*zip(content.get('buttons', []), blueprint.get('buttons', [])),
-                 *zip(content.get('daisy', {}).get('items', []), blueprint.get('daisy', {}).get('items', []))]
-        for current, sample in pairs:
-            for key in ('style', 'icon', 'appearance'):
-                if key in sample:
-                    current[key] = deepcopy(sample[key])
-                else:
-                    current.pop(key, None)
-        if blueprint.get('textBlocks'):
-            content['textBlocks'] = deepcopy(blueprint['textBlocks'])
-        if blueprint.get('layout'):
-            content['layout'] = deepcopy(blueprint['layout'])
-        if not initial_buttons(content):
-            content.update(buttonLayout='tiles', buttons=deepcopy(blueprint.get('buttons', [])))
-            for button in content['buttons']:
-                button['value'] = ''
-                button.pop('extension', None)
-        if blueprint.get('daisy') and not content.get('daisy'):
-            content['daisy'] = deepcopy(blueprint['daisy'])
-            for button in content['daisy']['items']:
-                button['value'] = ''
-                button.pop('extension', None)
-        if blueprint.get('typography'):
-            from .typography import text_for
-            content['typography'] = deepcopy(blueprint['typography'])
-            for key, style in content['typography'].get('fields', {}).items():
-                if text_for(content, key) != text_for(blueprint, key):
-                    style.pop('runs', None)
-        else:
-            content.pop('typography', None)
-    if not complete:
-        gallery = set(content.get('galleryAssetIds', content.get('design', {}).get('carousel', {}).get('photos', [])))
-        for block in content.get('textBlocks', []):
-            if 'items' in block:
-                block['items'] = [element for element in block['items'] if (element.get('kind') != 'button' or element.get('buttonIndex', -1) < len(content.get('buttons', []))) and (element.get('kind') != 'photo' or element.get('photoId') in gallery)]
     # Copy private uploads into the customer's workspace, once per source icon.
     copied = {}
     storage = private_storage()
     editor = item.editing_card
     from .element_blocks import copy_element_assets
-    copy_element_assets(content, workspace, editor.workspace, saved_keys)
+    if complete:
+        copy_element_assets(content, workspace, editor.workspace, saved_keys)
     if complete and content.get('document', {}).get('assetId'):
         from django.db.models import Sum
         from .services import active_subscription

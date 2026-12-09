@@ -246,13 +246,21 @@
   }
   window.CardTypography?.mount(editor,form,palette);
   const address=field('card_address'),addressSection=node('section',{class:'builder-address'}),availability=node('p',{'aria-live':'polite',class:'builder-address-status'});
+  let addressDialog,linkInput;
+  const openAddress=()=>{if(addressDialog){linkInput.value=document.getElementById('public-url').value;addressDialog.showModal();}};
   let checkTimer,checkSerial=0;
   addressSection.append(node('h2',{},'Назначить ссылку'));
   addressSection.hidden=templateMode;
   if(address&&!templateMode){const prefix=new URL(document.getElementById('public-url').value);prefix.pathname=prefix.pathname.slice(0,prefix.pathname.lastIndexOf('/')+1);
+    addressDialog=dialog('Ссылка визитки',form);addressDialog.classList.add('builder-link-dialog');
+    linkInput=node('input',{id:'card-link-url',readonly:'','aria-label':'Ссылка этой визитки',value:document.getElementById('public-url').value});
+    const copyLink=button('Копировать ссылку',async()=>{try{await navigator.clipboard.writeText(linkInput.value);availability.textContent='Ссылка скопирована.';}catch{linkInput.focus();linkInput.select();availability.textContent='Скопируйте выделенную ссылку.';}},'button secondary');
+    addressDialog.append(node('p',{},'У каждой визитки своя индивидуальная ссылка. Вы можете оставить этот адрес или выбрать свой.'),node('label',{for:linkInput.id},'Текущая ссылка'),linkInput,copyLink);
     address.placeholder='ivan-petrov';
     addressSection.append(node('label',{for:address.id},'Адрес визитки'),node('p',{class:'builder-address-prefix'},prefix.href),address,node('p',{},'Для нового адреса: 3–40 латинских букв, цифр или дефисов. Например, ivan-petrov.'),availability,
       node('p',{class:'builder-address-warning'},'Ссылка постоянная: изменение контактов не меняет её и QR-код. При смене адреса QR-код изменится, старая ссылка перестанет работать. Сменить адрес опубликованной визитки можно только с подтверждением.'));
+    addressDialog.append(addressSection,button('Сохранить ссылку',async()=>{if(await form.saveForPublication?.())addressDialog.close();else if(!form.saveForPublication)form.requestSubmit();},'button'));
+    form.addEventListener('card:saved',event=>{linkInput.value=event.detail.public_url;});
     address.addEventListener('input',()=>{field('address_confirmed').value='';delete form.dataset.approvedAddress;clearTimeout(checkTimer);const serial=++checkSerial;availability.textContent='Проверяем адрес…';
       checkTimer=setTimeout(async()=>{try{const url=new URL(editor.dataset.addressCheck,location.origin);url.searchParams.set('address',address.value.trim());const response=await fetch(url,{headers:{Accept:'application/json'}});if(!response.ok)throw Error();const result=await response.json();if(serial!==checkSerial)return;availability.textContent=result.message;availability.dataset.available=String(result.available);}catch{if(serial===checkSerial)availability.textContent='Проверим адрес при сохранении.';}},350);
     });
@@ -262,7 +270,9 @@
     };
     form.addEventListener('card:saved',event=>{editor.dataset.currentAddress=event.detail.address;address.value=event.detail.address;field('address_confirmed').value='';delete form.dataset.approvedAddress;const publicInput=document.getElementById('public-url');publicInput.value=event.detail.public_url;editor.querySelectorAll('img[data-avatar-qr],.share-row img').forEach(img=>{if(img.hasAttribute('src'))img.src=img.src.split('?')[0]+'?v='+event.detail.version;});});
   }
-  form.append(palette,addressSection);
+  const themeSettings=dialog('Цвета и текст',form);themeSettings.append(palette,daisySection);
+  settings.append(button('Цвета и текст',()=>{settings.close();themeSettings.showModal();},'builder-content-row'));
+  if(templateMode)themeSettings.append(addressSection);
   function draw(){
     drawDaisy();
     identity.replaceChildren();
@@ -292,14 +302,17 @@
   form.addEventListener('input',draw);
   form.addEventListener('submit',event=>{if(!form.checkValidity()){event.preventDefault();const invalid=form.querySelector(':invalid');const d=invalid?.closest('dialog');if(d&&!d.open)d.showModal();invalid?.reportValidity();}else if(form.confirmAddress&&!form.confirmAddress())event.preventDefault();});
   const saveChoices=dialog('Сохранить визитку');saveChoices.classList.add('builder-save-choices');
-  const saveDraft=node('button',{type:'submit',form:form.id,name:'save_and_close',value:'yes',class:'button'},'Сохранить черновик');
+  const saveDraft=node('button',{type:'submit',form:form.id,name:'save_and_close',value:'yes',class:'button'},'Сохранить как черновик');
   saveChoices.append(node('p',{},templateMode?'Черновик скрыт от пользователей. Отправьте готовую визитку в каталог шаблонов.':'Черновик виден только вам. Публикация обновит визитку для посетителей, включая удаление фотографий.'),saveDraft,button(templateMode?'Отправить в шаблоны':'Опубликовать',()=>{saveChoices.close();publish.showModal();},'button'));
   saveDraft.addEventListener('click',()=>saveChoices.close());
-  const topbar=node('nav',{class:'builder-topbar','aria-label':'Редактирование визитки'}),back=node('a',{href:templateMode?'/control/templates':'/app/cards','aria-label':templateMode?'К шаблонам':'На главную'},'← На главную'),save=button('Сохранить и закрыть',()=>saveChoices.showModal());
-  topbar.append(back,save);editor.prepend(topbar);
+  settings.append(button('Сохранение и публикация',()=>{settings.close();saveChoices.showModal();},'builder-content-row'));
+  const topbar=node('nav',{class:'builder-topbar','aria-label':'Редактирование визитки'}),back=node('a',{href:templateMode?'/control/templates':'/app/cards','aria-label':'Назад'},'← Назад');
+  back.addEventListener('click',event=>{if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;if(form.hasUnsavedChanges?.()??form.dataset.pendingBuilder==='true'){event.preventDefault();saveChoices.showModal();}});
+  topbar.append(back);editor.prepend(topbar);
   const saveTools=node('div',{class:'editor-save-tools'});
   saveTools.append(node('button',{type:'button','data-editor-undo':'',disabled:'','aria-label':'Отменить последнее действие',title:'Отменить (Ctrl+Z)'},'↶'),node('button',{type:'button','data-editor-redo':'',disabled:'','aria-label':'Повторить действие',title:'Повторить (Ctrl+Shift+Z)'},'↷'),node('span',{'data-save-status':'',role:'status','aria-live':'polite'},'Черновик сохранён'),node('button',{type:'button','data-save-draft':''},'Сохранить'));
-  topbar.append(saveTools);
+  settings.append(saveTools);
+  if(addressDialog){const linkButton=button('Ссылка',openAddress);linkButton.setAttribute('aria-label','Ссылка визитки');linkButton.title='Ссылка визитки';saveTools.append(linkButton);}
   const toolbar=node('div',{class:'builder-toolbar'}),addField=button('+ Добавить блок',()=>choose(),'builder-add-row'),preview=button('Предпросмотр',()=>setView(editor.dataset.view==='preview'?'edit':'preview'));
   toolbar.append(preview);editor.append(toolbar);form.append(addField);
   function setView(view){editor.dataset.view=view;preview.textContent=view==='preview'?'Редактировать':'Предпросмотр';form.dispatchEvent(new CustomEvent('card:editor-view',{detail:{view}}));}
@@ -362,5 +375,6 @@
     if(!items[index])return null;
     return window.CardElements?.fromButton(structuredClone(items[index]),{...options,index});
   }
-  window.CardBuilder={duplicateButtons(indices){if(items.length+indices.length>30||indices.some(index=>!items[index]))return null;const result=indices.map(index=>{const next=items.length;items.push(structuredClone(items[index]));return next;});persist();return result;},openSettings:()=>settings.showModal(),openActionSettings:()=>featureSettings.showModal(),openBackground:()=>background?.showModal(),detachFileButton,addAt(){choose();},getButton:index=>structuredClone(items[index]),updateButton(index,patch){if(!items[index])return;items[index]={...items[index],...patch};lastStyled.button=index;persist();},choose,openMedia,editBlock:key=>{const d=blockEditors.get(key);if(d){window.CardBlockTitles?.enhance(d);d.showModal();}},setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
+  window.CardBuilder={settingsPanel:settings,openAddress,duplicateButtons(indices){if(items.length+indices.length>30||indices.some(index=>!items[index]))return null;const result=indices.map(index=>{const next=items.length;items.push(structuredClone(items[index]));return next;});persist();return result;},openSettings:()=>settings.showModal(),openActionSettings:()=>featureSettings.showModal(),openBackground:()=>background?.showModal(),detachFileButton,addAt(){choose();},getButton:index=>structuredClone(items[index]),updateButton(index,patch){if(!items[index])return;items[index]={...items[index],...patch};lastStyled.button=index;persist();},choose,openMedia,editBlock:key=>{const d=blockEditors.get(key);if(d){window.CardBlockTitles?.enhance(d);d.showModal();}},setView,removeBlock,isRemoved:key=>removed.has(key),profile:()=>profile.showModal(),daisy:()=>daisySettings.showModal(),features:()=>features.showModal()};
+  if(!templateMode&&new URLSearchParams(location.search).get('link')==='1')requestAnimationFrame(openAddress);
 })();

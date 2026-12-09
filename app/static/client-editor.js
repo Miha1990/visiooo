@@ -6,6 +6,7 @@
   const editor=form.closest('.editor'),status=editor.querySelector('[data-save-status]'),saveButton=editor.querySelector('[data-save-draft]');
   let failed=false;
   const dirty=()=>fingerprint()!==saved||form.dataset?.pendingBuilder==='true';
+  form.hasUnsavedChanges=dirty;
   const paintStatus=()=>{const unsaved=dirty();if(status){status.textContent=busy?'Сохраняем…':failed?'Не сохранено':unsaved?'Есть изменения':'Черновик сохранён';status.dataset.state=busy?'saving':failed?'error':unsaved?'dirty':'saved';}if(saveButton)saveButton.disabled=busy||!unsaved;};
   let statusQueued=false;
   const changed=()=>{leaving=false;failed=false;if(statusQueued)return;statusQueued=true;queueMicrotask(()=>{statusQueued=false;paintStatus();});};

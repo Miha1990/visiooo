@@ -194,14 +194,35 @@ def icon(request, pk):
 
 def template_content(item, content, *, complete=False):
     definition = deepcopy(validate_design(item.published))
-    from .premium import PREMIUM_ID
-    if str(item.pk) == PREMIUM_ID and not complete:
-        # Portfolio photos are examples, never the customer's own work.
-        definition.get('carousel', {})['photos'] = []
+    if not complete:
+        original = from_content(content)
+        definition['blocks'] = deepcopy(original['blocks'])
+        media = {'avatar': content.get('avatarAssetId'), 'cover': content.get('headerAssetId'),
+                 'carousel': content.get('galleryAssetIds'), 'video': content.get('videos') or content.get('video'),
+                 'document': content.get('document'), 'map': content.get('map')}
+        for role, value in media.items():
+            if value and role not in definition['blocks']:
+                definition['blocks'].append(role)
+        definition['hidden'] = [key for key in original.get('hidden', []) if key in definition['blocks']]
+        definition['images'] = deepcopy(original.get('images', {}))
+        if definition.get('carousel') or original.get('carousel'):
+            definition['carousel'] = {**deepcopy(original.get('carousel', {})), **definition.get('carousel', {}),
+                                      'photos': deepcopy(original.get('carousel', {}).get('photos', []))}
+        for key in ('caption', 'saveLabel', 'phoneLabel', 'emailLabel', 'socialLabel'):
+            definition[key] = original.get(key, DEFAULT[key])
+        if not content.get('design'):
+            definition['caption'] = ''
+        # A sample's absolute canvas must not hide or overlap existing content.
+        if definition.get('canvas'):
+            definition['canvas']['enabled'] = False
     definition.update(sourceId=str(item.pk), sourceVersion=item.published_version, sourceName=item.name)
     content = deepcopy(content)
     content.update(design=definition, accent=definition['accent'])
-    content.pop('layout', None)
+    if complete:
+        content.pop('layout', None)
+    else:
+        from .template_theme import apply_theme
+        content = apply_theme(content, item.published_content or {})
     return content
 
 

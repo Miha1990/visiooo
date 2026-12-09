@@ -28,6 +28,7 @@
 {% if not user.email_verified_at %}<div class="notice"><span>Подтвердите электронную почту перед публикацией.</span><form action="/accounts/resend" method="post">{% csrf_token %}<button class="text-button">Отправить ещё раз</button></form></div>{% endif %}
 {% if card.status != 'published' or not active_pro or card.blocked %}<p class="client-hint">QR-код и ссылка станут доступны посетителям после публикации с активной подпиской.</p>{% endif %}
 <p class="client-hint"><a href="{% url 'qr' card.pk %}" download="vizitka-qr.png">Скачать QR-код</a></p>
+<p class="client-hint"><a href="{% url 'edit' card.pk %}?link=1">Ссылка визитки — посмотреть или изменить</a></p>
 <p class="client-hint"><a href="{% url 'template_catalog_create' %}">Создать визитку по шаблону</a></p>
 <p class="client-hint"><a href="{% url 'delete' card.pk %}">Удалить визитку</a></p>
 <dialog class="client-dialog" data-share-dialog aria-labelledby="share-dialog-title"><form method="dialog"><button class="client-dialog-close" aria-label="Закрыть">Закрыть</button></form><h2 id="share-dialog-title">Отправить визитку</h2><p>Скопируйте ссылку и отправьте её получателю.</p><label for="client-share-url">Ссылка на визитку</label><input id="client-share-url" value="{{ public_url }}" readonly></dialog>

@@ -19,6 +19,7 @@
  tools.append(node('p',{class:'admin-preview-help'},'Прокручивайте визитку внутри экрана. Масштаб меняет только просмотр.'));
  const menu=node('section',{class:'admin-card-menu','aria-label':'Настройки визитки'});menu.append(node('h2',{},'Визитка'));
  for(const [text,fn]of [['Добавить блок / элемент',()=>window.CardBuilder.choose()],['Имя и описание',()=>window.CardBuilder.profile()],['Фон визитки',()=>window.CardBuilder.openBackground()],['Оформление и настройки',()=>window.CardBuilder.openSettings()],['График работы',()=>window.CardBuilder.features()],['Главная кнопка и анимация',()=>window.CardBuilder.openActionSettings()]])action(menu,text,fn);
+ if(editor.dataset.templateMode!=='true')action(menu,'Ссылка визитки',()=>window.CardBuilder.openAddress());
  action(menu,'Предпросмотр визитки',()=>window.CardBuilder.setView('preview'));
  panel.prepend(menu);
  function syncDock(){
