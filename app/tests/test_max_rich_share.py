@@ -13,7 +13,7 @@ from django.test import Client, TestCase, SimpleTestCase, override_settings
 from django.utils import timezone
 from PIL import Image
 
-from cards.max_bot import MaxError, send_card, verified_user
+from cards.max_bot import MaxError, send_card, verified_user, response_error
 from cards.max_preview import artwork
 from cards.services import publish_card, save_card
 from tests import test_visual_editor as fixtures
@@ -43,6 +43,29 @@ class MaxIdentityTests(SimpleTestCase):
                       signed_data(user_id='123'), signed_data(user_id=-1), 'x' * 17000]:
             with self.subTest(value=str(value)[:50]), self.assertRaises(MaxError):
                 verified_user(value)
+
+    def test_missing_dialog_offers_start_but_missing_app_retains_actual_error(self):
+        for code in ('chat.not.found', 'user.not.found', 'recipient.not.found'):
+            error = HTTPError('https://api', 404, 'not found', {}, BytesIO(json.dumps({'code': code}).encode()))
+            result = response_error(error)
+            self.assertEqual(result.code, 'start_bot')
+            self.assertIn('«Начать»', str(result))
+        error = HTTPError('https://api', 404, 'not found', {}, BytesIO(b'{"code":"app.not.found"}'))
+        result = response_error(error)
+        self.assertEqual(result.code, 'max_http_404')
+        self.assertIn('app.not.found', str(result))
+
+    def test_response_body_and_credentials_are_never_logged_or_shown(self):
+        for code in (TOKEN, 'bad\ncode', None, 'x' * 81):
+            raw = json.dumps({'code': code, 'message': TOKEN, 'Authorization': TOKEN}).encode()
+            error = HTTPError('https://api', 404, TOKEN, {}, BytesIO(raw))
+            with self.assertLogs('cards.max_bot', level='WARNING') as logs:
+                result = response_error(error)
+            self.assertNotIn(TOKEN, str(result))
+            self.assertNotIn(TOKEN, '\n'.join(logs.output))
+        for raw in (b'<html>not found</html>', b'x' * 8193, b'[]'):
+            error = HTTPError('https://api', 404, 'not found', {}, BytesIO(raw))
+            self.assertEqual(response_error(error).code, 'max_http_404')
 
 
 @override_settings(MAX_BOT_USERNAME='VisioooTestBot', MAX_BOT_TOKEN=TOKEN,
@@ -134,8 +157,11 @@ class MaxRichShareTests(TestCase):
         self.assertEqual(request.get_header('Authorization'), TOKEN)
         self.assertNotIn(TOKEN, request.full_url)
         self.assertNotIn('Secret draft', request.data.decode())
-        self.assertEqual(payload['attachments'][0]['type'], 'image')
-        self.assertIn(f'/max/cards/{self.card.pk}/preview.png', payload['attachments'][0]['payload']['url'])
+        self.assertEqual(payload['attachments'][0]['type'], 'share')
+        self.assertNotIn('https://', payload['text'])
+        self.assertNotIn('max.ru', payload['text'])
+        self.assertIn(f'/max/share/{self.card.pk}?revision=', payload['attachments'][0]['payload']['url'])
+        self.assertNotIn('"type": "image"', request.data.decode())
         self.assertEqual(payload['attachments'][1]['payload']['buttons'], [[{
             'type': 'open_app', 'text': 'Открыть визитку', 'web_app': 'VisioooTestBot', 'payload': f'card_{self.card.pk.hex}'}]])
 
@@ -188,4 +214,34 @@ class MaxRichShareTests(TestCase):
         page = Client().get(f'/max/cards/{self.card.pk}')
         self.assertContains(page, 'Подготовить карточку')
         self.assertContains(page, 'data-max-prepare=')
+        self.assertNotContains(page, 'Отправить ссылкой')
+        self.assertNotContains(page, 'max.ru/:share')
         self.assertNotContains(page, TOKEN)
+
+    def test_clickable_preview_has_published_metadata_and_fixed_mini_app_target(self):
+        self.card.draft['name'] = 'Анна <дизайнер>'
+        self.card.save(update_fields=['draft'])
+        self.publish()
+        path = f'/max/share/{self.card.pk}'
+        draft = {**self.card.draft, 'name': 'НЕОПУБЛИКОВАННОЕ ИМЯ'}
+        save_card(self.user, self.card.pk, self.card.draft_version, draft)
+        response = Client().get(path, {'url': 'https://evil.test'}, HTTP_USER_AGENT='MAX link preview')
+        self.assertContains(response, 'property="og:title" content="Анна &lt;дизайнер&gt;"')
+        self.assertContains(response, f'property="og:image" content="https://visiooo.ru/max/cards/{self.card.pk}/preview.png?revision=')
+        self.assertContains(response, f'href="https://max.ru/VisioooTestBot?startapp=card_{self.card.pk.hex}"')
+        self.assertContains(response, 'max-share-preview.js')
+        self.assertNotContains(response, 'НЕОПУБЛИКОВАННОЕ ИМЯ')
+        self.assertNotContains(response, 'evil.test')
+        self.assertEqual(response['X-Robots-Tag'], 'noindex, nofollow')
+        self.assertIn('no-store', response['Cache-Control'])
+        self.card.blocked = True; self.card.save(update_fields=['blocked'])
+        self.assertEqual(Client().get(path).status_code, 404)
+
+    @patch('cards.max_bot.send_card', return_value='mid.new-clickable-preview')
+    def test_old_cached_photo_is_not_reused_for_new_preview_format(self, send):
+        from django.utils.crypto import salted_hmac
+        url = self.publish()
+        old_identity = salted_hmac('max-share-message', f'123:{self.card.published_revision_id}:VisioooTestBot:{TOKEN}').hexdigest()
+        cache.set('max-message:' + old_identity, 'mid.old-photo', 300)
+        self.assertEqual(self.post(url).json()['mid'], 'mid.new-clickable-preview')
+        send.assert_called_once()

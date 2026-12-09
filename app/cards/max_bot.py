@@ -4,6 +4,7 @@ import hmac
 import json
 import logging
 from pathlib import Path
+import re
 import socket
 import ssl
 import time
@@ -84,14 +85,52 @@ def network_error(error):
     return MaxError('Нет соединения с MAX. Повторите попытку позже.', status=503, code='max_connection')
 
 
+def api_error_code(error):
+    """Keep only a short machine code; never expose upstream messages or bodies."""
+    try:
+        raw = error.read(8193)
+        if len(raw) > 8192:
+            return 'unknown'
+        data = json.loads(raw)
+        code = data.get('code') if isinstance(data, dict) else None
+        if not isinstance(code, str) or not re.fullmatch(r'[a-z][a-z0-9_.-]{0,79}', code):
+            return 'unknown'
+        if settings.MAX_BOT_TOKEN and settings.MAX_BOT_TOKEN in code:
+            return 'unknown'
+        return code
+    except (OSError, ValueError, TypeError, AttributeError):
+        return 'unknown'
+
+
+def response_error(error):
+    code = api_error_code(error)
+    logger.warning('MAX API rejected card preparation: HTTP %s, code=%s', error.code, code)
+    # A missing personal dialog can be reported as 404, as well as a denied
+    # dialog as 403. Do not equate every 404 (e.g. a missing app) with this case.
+    if error.code == 403 or (error.code == 404 and code in {
+            'chat.not.found', 'user.not.found', 'recipient.not.found', 'chat.denied'}):
+        return MaxError('Откройте чат с ботом, нажмите «Начать», затем вернитесь к визитке и повторите подготовку.',
+                        status=409, code='start_bot')
+    if error.code == 401:
+        return MaxError('Токен бота MAX недействителен. Обратитесь к владельцу сервиса.', status=503, code='bot_auth')
+    if error.code == 429:
+        return MaxError('MAX ограничил частоту отправки. Повторите через минуту.', status=429, code='max_rate_limit')
+    if code == 'attachment.not.ready':
+        return MaxError('MAX ещё обрабатывает картинку. Повторите подготовку через несколько секунд.', code='max_image_pending')
+    detail = f', {code}' if code != 'unknown' else ''
+    return MaxError(f'MAX отклонил подготовку карточки (HTTP {error.code}{detail}). Обратитесь к владельцу сервиса.',
+                    code=f'max_http_{error.code}')
+
+
 def send_card(user_id, card):
     """Prepare in the authenticated user's bot dialog, never in an arbitrary chat."""
     content = card.published_revision.content
+    preview_url = f'{settings.PUBLIC_BASE_URL}/max/share/{card.pk}?revision={card.published_revision_id}'
     button = {'type': 'open_app', 'text': 'Открыть визитку',
               'web_app': settings.MAX_BOT_USERNAME, 'payload': f'card_{card.pk.hex}'}
     payload = {'text': str(content.get('name') or 'Визитка'), 'notify': False,
                'attachments': [
-                   {'type': 'image', 'payload': {'url': f'{settings.PUBLIC_BASE_URL}/max/cards/{card.pk}/preview.png?revision={card.published_revision_id}'}},
+                   {'type': 'share', 'payload': {'url': preview_url}},
                    {'type': 'inline_keyboard', 'payload': {'buttons': [[button]]}},
                ]}
     request = Request('https://platform-api2.max.ru/messages?' + urlencode({'user_id': user_id}),
@@ -110,15 +149,7 @@ def send_card(user_id, card):
         return mid
     except HTTPError as error:
         # Never log Authorization, response bodies, initData or raw exception text.
-        logger.warning('MAX API rejected card preparation: HTTP %s', error.code)
-        if error.code == 403:
-            raise MaxError('Откройте бота, нажмите «Начать», затем вернитесь к визитке и повторите подготовку.',
-                           status=409, code='start_bot') from None
-        if error.code == 401:
-            raise MaxError('Токен бота MAX недействителен. Обратитесь к владельцу сервиса.', status=503, code='bot_auth') from None
-        if error.code == 429:
-            raise MaxError('MAX ограничил частоту отправки. Повторите через минуту.', status=429, code='max_rate_limit') from None
-        raise MaxError(f'MAX отклонил подготовку карточки (HTTP {error.code}). Обратитесь к владельцу сервиса.', code=f'max_http_{error.code}') from None
+        raise response_error(error) from None
     except (URLError, OSError) as error:
         raise network_error(error) from None
     except (ValueError, KeyError, TypeError):

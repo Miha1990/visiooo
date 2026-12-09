@@ -1,6 +1,6 @@
 """One MAX mini-app for every published card; launch parameters grant no access."""
 import json
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.cache import cache, caches
@@ -27,12 +27,13 @@ def card_links(card, title='Визитка'):
     if not settings.MAX_BOT_USERNAME:
         return {}
     launch = f'https://max.ru/{settings.MAX_BOT_USERNAME}?startapp=card_{card.pk.hex}'
+    preview_link = f'{settings.PUBLIC_BASE_URL}/max/share/{card.pk}'
     title = str(title or 'Визитка')
     rich = bool(settings.MAX_BOT_TOKEN)
-    return {'launch': launch, 'compose': f'https://max.ru/{settings.MAX_BOT_USERNAME}?startapp=share_{card.pk.hex}',
+    return {'launch': launch, 'preview_link': preview_link,
+            'compose': f'https://max.ru/{settings.MAX_BOT_USERNAME}?startapp=share_{card.pk.hex}',
             'rich': rich, 'prepare': f'/max/cards/{card.pk}/share',
             'image': f'{settings.PUBLIC_BASE_URL}/max/cards/{card.pk}/preview.png',
-            'share': 'https://max.ru/:share?' + urlencode({'text': title + '\n' + launch}),
             'title': title}
 
 
@@ -60,6 +61,29 @@ def published_card(pk):
     from .services import public_card
     item = get_object_or_404(Card.objects.only('public_id'), pk=pk, template__isnull=True)
     return public_card(item.public_id)
+
+
+@never_cache
+@require_GET
+def share_preview(request, pk):
+    """HTML metadata for MAX's crawler and a fixed mini-app handoff for readers."""
+    from .views import public_url
+    item = published_card(pk)
+    if not settings.MAX_BOT_USERNAME:
+        from django.shortcuts import redirect
+        return redirect(public_url(item))
+    content = item.published_revision.content
+    links = card_links(item, content.get('name'))
+    image = links['image'] + f'?revision={item.published_revision_id}'
+    description = ' · '.join(str(content.get(key) or '') for key in ('title', 'company') if content.get(key))
+    response = render(request, 'cards/max_share_preview.html', {
+        'max_links': links, 'max_browser_url': public_url(item), 'max_preview_image': image,
+        'seo': {'title': links['title'], 'description': description or 'Открыть визитку в MAX',
+                'url': links['preview_link'] + f'?revision={item.published_revision_id}', 'image': image, 'image_alt': links['title'],
+                'indexable': False, 'default_image': False},
+    })
+    response['X-Robots-Tag'] = 'noindex, nofollow'
+    return response
 
 
 @never_cache
@@ -105,7 +129,7 @@ def prepare_share(request, pk):
             item = published_card(pk)
         except Http404:
             return JsonResponse({'error': 'Визитка недоступна.'}, status=404)
-        identity = salted_hmac('max-share-message', f'{user_id}:{item.published_revision_id}:{settings.MAX_BOT_USERNAME}:{settings.MAX_BOT_TOKEN}').hexdigest()
+        identity = salted_hmac('max-share-preview-v2', f'{user_id}:{item.published_revision_id}:{settings.MAX_BOT_USERNAME}:{settings.MAX_BOT_TOKEN}').hexdigest()
         key = 'max-message:' + identity
         mid = cache.get(key)
         if mid:

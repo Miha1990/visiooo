@@ -2,46 +2,73 @@
 ((root,factory)=>{const api=factory();if(typeof module==='object')module.exports=api;else{root.VisioooMax=api;api.init(root,document);}})(typeof window==='object'?window:globalThis,()=>{
  function cardId(value){const match=/^(?:card|share)_([a-f0-9]{32})$/i.exec(value||'');if(!match)return '';return match[1].toLowerCase().replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');}
  function launchParam(app){return typeof app?.initDataUnsafe?.start_param==='string'?app.initDataUnsafe.start_param:'';}
+ const pendingKey='visiooo:max:pending-share';
+ function pendingShare(win,app){
+  try{
+   const saved=JSON.parse(win.localStorage?.getItem(pendingKey)||'null'),remaining=saved?.expires-Date.now();
+   if(saved?.user===String(app?.initDataUnsafe?.user?.id||'')&&remaining>0&&remaining<=900000&&cardId('share_'+saved.card))return 'share_'+saved.card;
+  }catch{/* Storage is optional in embedded browsers. */}
+  return '';
+ }
+ function rememberShare(win,app,link,clear=false){
+  try{
+   const path=new URL(link.dataset.maxPrepare,win.location.href).pathname,match=/^\/max\/cards\/([a-f0-9-]{36})\/share$/i.exec(path);
+   const id=match?.[1].replace(/-/g,'');if(!id||!cardId('share_'+id))return;
+   if(clear){const saved=JSON.parse(win.localStorage?.getItem(pendingKey)||'null');if(saved?.card===id)win.localStorage?.removeItem(pendingKey);}
+   else win.localStorage?.setItem(pendingKey,JSON.stringify({card:id,user:String(app?.initDataUnsafe?.user?.id||''),expires:Date.now()+900000}));
+  }catch{/* The direct card link remains usable when storage is disabled. */}
+ }
  function init(win,doc){
   const entry=doc.querySelector('[data-max-entry]'),app=win.WebApp;
-  if(entry){const id=cardId(launchParam(app)),status=entry.querySelector('[data-max-entry-status]');
-   if(id){const base=new URL(entry.dataset.maxCardBase,win.location.href);base.pathname=base.pathname.replace(/\/app\/?$/,'/cards/'+id);base.search=launchParam(app).startsWith('share_')?'?share=1':'';base.hash=win.location.hash;status.textContent='Открываем визитку…';win.location.replace(base.href);}
+  if(entry){const param=launchParam(app)||(app?.initData?pendingShare(win,app):''),id=cardId(param),status=entry.querySelector('[data-max-entry-status]');
+   if(id){const base=new URL(entry.dataset.maxCardBase,win.location.href);base.pathname=base.pathname.replace(/\/app\/?$/,'/cards/'+id);base.search=param.startsWith('share_')?'?share=1':'';base.hash=win.location.hash;status.textContent='Открываем визитку…';win.location.replace(base.href);}
    else if(launchParam(app))status.textContent='Ссылка на визитку некорректна. Попросите владельца отправить её ещё раз.';
   }
   if(!app?.initData)return;
   if(new URL(win.location.href).searchParams.get('share')==='1')doc.querySelector('[data-max-rich-share]')?.scrollIntoView({block:'center'});
   doc.querySelectorAll('[data-max-share]').forEach(link=>{
-   let prepared=null,busy=false;
+   let prepared=null,busy=false,openedBot=false;
    link.addEventListener('click',async event=>{
-    const rich=!!link.dataset.maxPrepare;
-    if(typeof app.shareMaxContent!=='function'&&!rich)return;
+    if(!link.dataset.maxPrepare)return;
     event.preventDefault();if(busy)return;
-    const status=doc.querySelector('[data-max-share-status]'),fallback=doc.querySelector('[data-max-share-fallback]'),start=doc.querySelector('[data-max-start-bot]');
-    if(status)status.hidden=true;if(fallback)fallback.hidden=true;if(start)start.hidden=true;
+    const status=doc.querySelector('[data-max-share-status]'),start=doc.querySelector('[data-max-start-bot]');
+    if(status)status.hidden=true;if(start)start.hidden=true;
     const notify=message=>{if(status){status.textContent=message;status.hidden=false;}};
-    if(typeof app.shareMaxContent!=='function'){notify('Эта версия MAX не поддерживает отправку картинки. Обновите MAX или отправьте ссылкой.');if(fallback)fallback.hidden=false;return;}
+    if(typeof app.shareMaxContent!=='function'){notify('Эта версия MAX не поддерживает отправку карточки. Обновите MAX и повторите попытку.');return;}
     busy=true;link.setAttribute?.('aria-disabled','true');
     try{
-     if(rich&&!prepared){
+     if(!prepared){
       link.textContent='Готовим карточку…';
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
       try{
        const response=await win.fetch(link.dataset.maxPrepare,{method:'POST',credentials:'omit',mode:'same-origin',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:app.initData}),signal:controller.signal});
        let result;try{result=await response.json();}catch{throw Error('Не удалось подготовить карточку. Повторите попытку.');}
-       if(!response.ok){if(start&&result.code==='start_bot')start.hidden=false;throw Error(result.error||'Не удалось подготовить карточку.');}
+       if(!response.ok){
+        if(start&&result.code==='start_bot'){
+         start.hidden=false;link.textContent='Продолжить отправку';
+         notify('В чате с ботом нажмите «Начать». Затем вернитесь сюда и нажмите «Продолжить отправку».');
+         if(!openedBot){
+          openedBot=true;
+          rememberShare(win,app,link);
+          try{if(typeof app.openMaxLink==='function')app.openMaxLink(start.href);else win.location.href=start.href;}catch{/* The visible bot link remains usable. */}
+         }
+         return;
+        }
+        throw Error(result.error||'Не удалось подготовить карточку.');
+       }
        if(typeof result.mid!=='string'||!result.mid||result.chatType!=='DIALOG')throw Error('Не удалось подготовить карточку.');
        prepared={mid:result.mid,chatType:'DIALOG'};
+       rememberShare(win,app,link,true);
       }finally{clearTimeout(timer);}
-      link.textContent='Выбрать получателя';notify('Карточка готова. Нажмите «Выбрать получателя», чтобы отправить картинку с кнопкой.');
+      link.textContent='Выбрать получателя';notify('Карточка готова. Нажмите «Выбрать получателя», чтобы отправить превью со ссылкой на визитку.');
       // MAX requires a user gesture: forwarding happens on the next click,
       // rather than after an asynchronous server request.
       return;
      }
-     await app.shareMaxContent(prepared||{text:link.dataset.maxTitle,link:link.dataset.maxLink});
+     await app.shareMaxContent(prepared);
     }catch(error){
-     if(rich&&!prepared)link.textContent='Подготовить карточку';
-     notify(rich?(error.name==='AbortError'?'Подготовка заняла слишком много времени. Повторите попытку.':error.message):'Не удалось открыть отправку. Попробуйте отправить ссылкой.');
-     if(fallback)fallback.hidden=false;
+     if(!prepared)link.textContent='Подготовить карточку';
+     notify(error.name==='AbortError'?'Подготовка заняла слишком много времени. Повторите попытку.':error.message);
     }finally{busy=false;link.removeAttribute?.('aria-disabled');}
    });
   });

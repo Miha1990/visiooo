@@ -28,6 +28,7 @@ from workspaces import booking_views as booking
 
 urlpatterns = [
     path('max/app', max_app.entry, name='max_app_entry'),
+    path('max/share/<uuid:pk>', max_app.share_preview, name='max_share_preview'),
     path('max/cards/<uuid:pk>', max_app.card, name='max_app_card'),
     path('max/cards/<uuid:pk>/preview.png', max_app.preview, name='max_app_preview'),
     path('max/cards/<uuid:pk>/share', max_app.prepare_share, name='max_app_share'),

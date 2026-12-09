@@ -1,5 +1,4 @@
 from datetime import timedelta
-from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from django.core.cache import caches
@@ -12,7 +11,7 @@ from cards.services import publish_card, save_card
 from tests import test_visual_editor as fixtures
 
 
-@override_settings(MAX_BOT_USERNAME='VisioooTestBot', PUBLIC_BASE_URL='https://visiooo.ru')
+@override_settings(MAX_BOT_USERNAME='VisioooTestBot', MAX_BOT_TOKEN='test-only-max-token', PUBLIC_BASE_URL='https://visiooo.ru')
 class MaxAppTests(TestCase):
     setUp = fixtures.VisualEditorTests.setUp
 
@@ -26,7 +25,8 @@ class MaxAppTests(TestCase):
         links = card_links(self.card, title)
         launch = f'https://max.ru/VisioooTestBot?startapp=card_{self.card.pk.hex}'
         self.assertEqual(links['launch'], launch)
-        self.assertEqual(parse_qs(urlsplit(links['share']).query)['text'], [title + '\n' + launch])
+        self.assertEqual(links['preview_link'], f'https://visiooo.ru/max/share/{self.card.pk}')
+        self.assertNotIn('share', links)
         self.card.public_id = 'new-address'
         self.card.save(update_fields=['public_id'])
         self.assertEqual(card_links(self.card, title), links)
@@ -38,6 +38,9 @@ class MaxAppTests(TestCase):
             self.assertNotContains(self.client.get('/app/cards'), 'Отправить<br>в MAX')
             self.assertNotContains(Client().get(path), 'data-max-share ')
             self.assertContains(Client().get('/max/app'), 'data-max-entry')
+        with override_settings(MAX_BOT_TOKEN=''):
+            self.assertNotContains(self.client.get('/app/cards'), 'Отправить<br>в MAX')
+            self.assertNotContains(Client().get(path), 'data-max-share ')
 
     def test_entry_is_public_and_can_be_embedded_only_by_max(self):
         response = Client().get('/max/app')

@@ -7,16 +7,17 @@ function fixture({payload='',native=true,entry=true}={}){
  const status={textContent:'',hidden:true},fallback={hidden:true},listeners={};
  const share={dataset:{maxTitle:'Анна',maxLink:'https://max.ru/TestBot?startapp=card_'+id},addEventListener:(type,fn)=>listeners.share=fn};
  const browser={href:'https://visiooo.ru/c/anna',addEventListener:(type,fn)=>listeners.browser=fn};
+ const start={href:'https://max.ru/TestBot',hidden:true,addEventListener:(type,fn)=>listeners.start=fn};
  const download={href:'https://visiooo.ru/c/anna/vcard',hasAttribute:key=>key==='data-save-contact',addEventListener:(type,fn)=>listeners.download=fn};
  const calls=[],app={initData:native?'signed-data':'',initDataUnsafe:{start_param:payload},
   shareMaxContent:async data=>{calls.push(['share',data]);return {status:'shared'};},
-  openLink:url=>calls.push(['open',url]),downloadFile:async(...args)=>{calls.push(['download',...args]);return {status:'downloading'};}};
+  openLink:url=>calls.push(['open',url]),openMaxLink:url=>calls.push(['start-bot',url]),downloadFile:async(...args)=>{calls.push(['download',...args]);return {status:'downloading'};}};
  const win={WebApp:app,location:{href:'https://visiooo.ru/max/app?ignored=1#WebAppData=test',hash:'#WebAppData=test',replace:url=>calls.push(['replace',url])}};
  const doc={querySelector:key=>({'[data-max-entry]':entry?{dataset:{maxCardBase:'/max/app'},querySelector:()=>status}:null,
-  '[data-max-share-status]':status,'[data-max-share-fallback]':fallback})[key],
-  querySelectorAll:key=>({'[data-max-share]':[share],'[data-max-browser]':[browser],'a[data-save-contact],a[download]':[download]})[key]||[]};
+  '[data-max-share-status]':status,'[data-max-share-fallback]':fallback,'[data-max-start-bot]':start})[key],
+  querySelectorAll:key=>({'[data-max-share]':[share],'[data-max-browser]':[browser],'[data-max-start-bot]':[start],'a[data-save-contact],a[download]':[download]})[key]||[]};
  const click=async key=>{let prevented=false;await listeners[key]?.({preventDefault:()=>prevented=true});return prevented;};
- return {win,doc,app,calls,listeners,status,fallback,download,share,click};
+ return {win,doc,app,calls,listeners,status,fallback,download,share,start,click};
 }
 
 test('launch opens the selected stable card and preserves Bridge data without query data',()=>{
@@ -34,16 +35,16 @@ test('ordinary browsers keep working native links without invoking MAX',()=>{
  const f=fixture({native:false,entry:false});init(f.win,f.doc);assert.deepEqual(f.listeners,{});
 });
 
-test('native sharing passes selected card and title on click; cancel is silent',async()=>{
+test('legacy markup never sends a bare text URL through the native API',async()=>{
  const f=fixture({entry:false});init(f.win,f.doc);assert.deepEqual(f.calls,[]);
- assert.equal(await f.click('share'),true);
- assert.deepEqual(f.calls,[['share',{text:'Анна',link:'https://max.ru/TestBot?startapp=card_'+id}]]);
- f.app.shareMaxContent=async()=>({status:'cancelled'});await f.click('share');assert.equal(f.status.hidden,true);
+ assert.equal(await f.click('share'),false);assert.deepEqual(f.calls,[]);
 });
 
-test('failed native sharing offers explicit link fallback without sending again',async()=>{
- const f=fixture({entry:false});f.app.shareMaxContent=()=>{throw Error('unsupported');};init(f.win,f.doc);
- await f.click('share');assert.equal(f.status.hidden,false);assert.equal(f.fallback.hidden,false);assert.deepEqual(f.calls,[]);
+test('failed preview forwarding offers retry without sending a bare URL',async()=>{
+ const f=fixture({entry:false});f.share.dataset.maxPrepare='/max/cards/id/share';
+ f.win.fetch=async()=>({ok:true,json:async()=>({mid:'mid.preview',chatType:'DIALOG'})});
+ f.app.shareMaxContent=()=>{throw Error('unsupported');};init(f.win,f.doc);
+ await f.click('share');await f.click('share');assert.equal(f.status.hidden,false);assert.equal(f.fallback.hidden,true);assert.deepEqual(f.calls,[]);
 });
 
 test('missing native sharing API leaves share URL usable',async()=>{
@@ -91,15 +92,52 @@ test('double clicks during image preparation do not duplicate API requests',asyn
  finish({ok:true,json:async()=>({mid:'mid.one',chatType:'DIALOG'})});await pending;assert.deepEqual(f.calls,[]);
 });
 
-test('rich share errors show a retry and explicit text fallback without silent text sending',async()=>{
+test('preview preparation errors show a retry without exposing text URL fallback',async()=>{
  const f=fixture({entry:false});f.share.dataset.maxPrepare='/max/cards/id/share';
- f.win.fetch=async()=>({ok:false,json:async()=>({error:'Откройте бота',code:'start_bot'})});init(f.win,f.doc);
- await f.click('share');assert.equal(f.status.textContent,'Откройте бота');assert.equal(f.fallback.hidden,false);
+ f.win.fetch=async()=>({ok:false,json:async()=>({error:'Ошибка MAX',code:'max_http_502'})});init(f.win,f.doc);
+ await f.click('share');assert.equal(f.status.textContent,'Ошибка MAX');assert.equal(f.fallback.hidden,true);
  assert.equal(f.share.textContent,'Подготовить карточку');assert.deepEqual(f.calls,[]);
 });
 
-test('old MAX without image sharing offers link fallback without preparing a message',async()=>{
+test('first missing dialog opens bot automatically once, then preparation resumes after Start',async()=>{
+ const f=fixture({entry:false});f.share.dataset.maxPrepare='/max/cards/id/share';
+ let started=false;
+ f.win.fetch=async()=>started?{ok:true,json:async()=>({mid:'mid.clickable',chatType:'DIALOG'})}:{ok:false,json:async()=>({code:'start_bot'})};
+ init(f.win,f.doc);await f.click('share');
+ assert.deepEqual(f.calls,[['start-bot','https://max.ru/TestBot']]);assert.equal(f.start.hidden,false);
+ assert.equal(f.share.textContent,'Продолжить отправку');
+ await f.click('share');assert.equal(f.calls.length,1,'does not repeatedly pull the user out of the card');
+ started=true;await f.click('share');assert.equal(f.share.textContent,'Выбрать получателя');
+ await f.click('share');assert.deepEqual(f.calls[1],['share',{mid:'mid.clickable',chatType:'DIALOG'}]);
+});
+
+test('failed automatic bot opening leaves a direct bot link usable',async()=>{
+ const f=fixture({entry:false});f.share.dataset.maxPrepare='/max/cards/id/share';
+ f.app.openMaxLink=()=>{throw Error('unsupported');};
+ f.win.fetch=async()=>({ok:false,json:async()=>({code:'start_bot'})});init(f.win,f.doc);
+ await f.click('share');assert.equal(f.start.hidden,false);assert.equal(f.share.textContent,'Продолжить отправку');
+});
+
+test('opening app from bot after Start restores pending card without storing signed data',async()=>{
+ const f=fixture({entry:false}),values=new Map();
+ const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ f.win.localStorage=storage;f.share.dataset.maxPrepare='/max/cards/c20ba373-ab78-46a7-b487-8b9b66f407ee/share';
+ f.win.fetch=async()=>({ok:false,json:async()=>({code:'start_bot'})});init(f.win,f.doc);await f.click('share');
+ assert.equal(values.size,1);assert.ok(![...values.values()][0].includes('signed-data'));
+ const reopened=fixture();reopened.win.localStorage=storage;init(reopened.win,reopened.doc);
+ assert.deepEqual(reopened.calls,[['replace','https://visiooo.ru/max/cards/c20ba373-ab78-46a7-b487-8b9b66f407ee?share=1#WebAppData=test']]);
+ f.win.fetch=async()=>({ok:true,json:async()=>({mid:'mid.prepared',chatType:'DIALOG'})});await f.click('share');assert.equal(values.size,0);
+});
+
+test('expired pending card, another MAX user or malformed saved data never redirects',()=>{
+ for(const saved of [{card:id,expires:Date.now()-1,user:''},{card:id,expires:Date.now()+60000,user:'another-user'},
+  {card:'https://evil.test',expires:Date.now()+60000,user:''}]){
+  const f=fixture();f.win.localStorage={getItem:()=>JSON.stringify(saved)};init(f.win,f.doc);assert.deepEqual(f.calls,[]);
+ }
+});
+
+test('old MAX without preview sharing asks for update without sending a bare URL',async()=>{
  const f=fixture({entry:false});f.share.dataset.maxPrepare='/max/cards/id/share';delete f.app.shareMaxContent;
  f.win.fetch=()=>assert.fail('Must not prepare an unshareable message');init(f.win,f.doc);
- await f.click('share');assert.equal(f.status.hidden,false);assert.equal(f.fallback.hidden,false);
+ await f.click('share');assert.equal(f.status.hidden,false);assert.equal(f.fallback.hidden,true);
 });
