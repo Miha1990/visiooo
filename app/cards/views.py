@@ -277,6 +277,7 @@ def public(request, public_id, max_app=False):
     response = render_public(request, card, {'card': card, 'content': content,
                       'owner_view': not max_app and request.user.is_authenticated and card.workspace.owner_id == request.user.pk,
                       'max_app': max_app, 'max_browser_url': public_url(card),
+                      'max_bot_username': settings.MAX_BOT_USERNAME,
                       'max_links': SimpleLazyObject(lambda: card_links(card, card.published_revision.content.get('name'))),
                       'seo': SimpleLazyObject(lambda: card_metadata(request, card)),
                       'publication_conditions': card.published_revision.publication_conditions})

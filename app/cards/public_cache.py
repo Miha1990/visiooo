@@ -19,7 +19,7 @@ def render_public(request, card, context):
     identity = [str(revision), card.public_id, str(card.workspace_id),
                 request.build_absolute_uri(request.path), settings.PUBLIC_BASE_URL,
                 settings.APP_BUILD_REVISION, card.workspace.chat_available, settings.MAX_BOT_USERNAME,
-                bool(context.get('max_app'))]
+                bool(context.get('max_app')), bool(settings.MAX_BOT_TOKEN)]
     key = 'public-html:' + hashlib.sha256(json.dumps(identity).encode()).hexdigest()
     cache = caches['content']
     try:

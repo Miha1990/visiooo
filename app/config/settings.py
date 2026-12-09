@@ -19,6 +19,9 @@ ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',
 PUBLIC_BASE_URL = os.getenv('PUBLIC_BASE_URL', 'http://127.0.0.1:8000').rstrip('/')
 # One shared MAX bot; an empty username keeps MAX sharing hidden until connected.
 MAX_BOT_USERNAME = os.getenv('MAX_BOT_USERNAME', '').strip().lstrip('@')
+MAX_BOT_TOKEN = os.getenv('MAX_BOT_TOKEN', '').strip()
+# Optional PEM bundle if the MAX API certificate is not in the host trust store.
+MAX_API_CA_BUNDLE = os.getenv('MAX_API_CA_BUNDLE', '').strip() or None
 if MAX_BOT_USERNAME:
     import re
     if not re.fullmatch(r'[A-Za-z0-9_]{1,128}', MAX_BOT_USERNAME):

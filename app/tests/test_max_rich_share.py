@@ -1,0 +1,191 @@
+from datetime import timedelta
+import hashlib
+import hmac
+from io import BytesIO
+import json
+import time
+from unittest.mock import patch, MagicMock
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+
+from django.core.cache import cache, caches
+from django.test import Client, TestCase, SimpleTestCase, override_settings
+from django.utils import timezone
+from PIL import Image
+
+from cards.max_bot import MaxError, send_card, verified_user
+from cards.max_preview import artwork
+from cards.services import publish_card, save_card
+from tests import test_visual_editor as fixtures
+
+TOKEN = 'test-token-never-used-with-real-max'
+
+
+def signed_data(*, user_id=123, timestamp=None, token=TOKEN, **extra):
+    values = {'user': json.dumps({'id': user_id}, separators=(',', ':')),
+              'auth_date': str(int(time.time()) if timestamp is None else timestamp), **extra}
+    check = '\n'.join(f'{key}={value}' for key, value in sorted(values.items()))
+    secret = hmac.new(b'WebAppData', token.encode(), hashlib.sha256).digest()
+    signature = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    return urlencode({**values, 'hash': signature})
+
+
+@override_settings(MAX_BOT_TOKEN=TOKEN)
+class MaxIdentityTests(SimpleTestCase):
+    def test_valid_signature_identifies_only_signed_user(self):
+        self.assertEqual(verified_user(signed_data(user_id=876)), 876)
+
+    def test_forgery_wrong_bot_duplicates_expiry_and_bad_ids_are_rejected(self):
+        raw = signed_data()
+        for value in [None, '', raw.replace('123', '456'), raw + '&hash=evil', raw + '&user=x',
+                      signed_data(token='another-bot'), signed_data(timestamp=int(time.time()) - 3601),
+                      signed_data(timestamp=int(time.time()) + 120), signed_data(user_id=True),
+                      signed_data(user_id='123'), signed_data(user_id=-1), 'x' * 17000]:
+            with self.subTest(value=str(value)[:50]), self.assertRaises(MaxError):
+                verified_user(value)
+
+
+@override_settings(MAX_BOT_USERNAME='VisioooTestBot', MAX_BOT_TOKEN=TOKEN,
+                   PUBLIC_BASE_URL='https://visiooo.ru')
+class MaxRichShareTests(TestCase):
+    setUp = fixtures.VisualEditorTests.setUp
+
+    def publish(self):
+        publish_card(self.user, self.card.pk, self.card.draft_version)
+        self.card.refresh_from_db()
+        cache.clear()
+        caches['content'].clear()
+        self.addCleanup(cache.clear)
+        self.addCleanup(caches['content'].clear)
+        return f'/max/cards/{self.card.pk}/share'
+
+    def post(self, url, data=None):
+        return Client(enforce_csrf_checks=True).post(url, data=json.dumps(data or {'initData': signed_data()}), content_type='application/json')
+
+    @patch('cards.max_bot.send_card', return_value='mid.prepared')
+    def test_prepare_sends_only_to_signed_user_and_reuses_message(self, send):
+        url = self.publish()
+        response = self.post(url, {'initData': signed_data(user_id=456), 'user_id': 999, 'chat_id': 888})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'mid': 'mid.prepared', 'chatType': 'DIALOG'})
+        self.assertEqual(send.call_args.args[0], 456)
+        self.assertEqual(send.call_args.args[1].pk, self.card.pk)
+        self.assertIn('no-store', response['Cache-Control'])
+        self.assertEqual(self.post(url, {'initData': signed_data(user_id=456)}).status_code, 200)
+        send.assert_called_once()
+        self.assertEqual(Client().get(url).status_code, 405)
+
+    @patch('cards.max_bot.send_card')
+    def test_untrusted_session_and_private_cards_never_send(self, send):
+        url = self.publish()
+        self.assertEqual(self.post(url, {'initData': 'user=123&hash=forged'}).status_code, 403)
+        for field, value in [('blocked', True), ('status', 'draft')]:
+            original = getattr(self.card, field)
+            setattr(self.card, field, value); self.card.save(update_fields=[field])
+            self.assertEqual(self.post(url).status_code, 404)
+            setattr(self.card, field, original); self.card.save(update_fields=[field])
+        self.sub.paid_until = timezone.now() - timedelta(days=1); self.sub.save()
+        self.assertEqual(self.post(url).status_code, 404)
+        send.assert_not_called()
+
+    @patch('cards.max_bot.send_card', return_value='mid.first')
+    def test_cached_message_does_not_bypass_publication_or_leak_between_users(self, send):
+        url = self.publish()
+        self.assertEqual(self.post(url).status_code, 200)
+        self.assertEqual(self.post(url, {'initData': signed_data(user_id=456)}).status_code, 200)
+        self.assertEqual(send.call_count, 2)
+        self.card.blocked = True; self.card.save(update_fields=['blocked'])
+        self.assertEqual(self.post(url).status_code, 404)
+        self.assertEqual(send.call_count, 2)
+
+    @patch('cards.max_bot.send_card')
+    def test_unconfigured_and_non_https_service_do_not_send(self, send):
+        url = self.publish()
+        for config in [dict(MAX_BOT_TOKEN=''), dict(PUBLIC_BASE_URL='http://localhost:8000')]:
+            with override_settings(**config):
+                self.assertEqual(self.post(url).status_code, 503)
+        self.assertEqual(Client().post(url).status_code, 400)
+        self.assertEqual(Client().post(url, '[]', content_type='application/json').status_code, 400)
+        self.assertEqual(Client().post(url, 'x' * 32769, content_type='application/json').status_code, 400)
+        send.assert_not_called()
+
+    @patch('cards.max_bot.send_card')
+    def test_concurrent_requests_and_rate_limits_do_not_send(self, send):
+        url = self.publish()
+        cache.add('max-share-lock:123', True, 30)
+        self.assertEqual(self.post(url).status_code, 429)
+        cache.delete('max-share-lock:123')
+        cache.set('max-share-limit:123', 10, 60)
+        self.assertEqual(self.post(url).status_code, 429)
+        send.assert_not_called()
+
+    @patch('cards.max_bot.build_opener')
+    def test_api_payload_contains_published_image_and_open_app_button(self, opener):
+        self.publish()
+        self.card.draft['name'] = 'Secret draft'
+        save_card(self.user, self.card.pk, self.card.draft_version, self.card.draft)
+        response = MagicMock()
+        response.read.return_value = b'{"message":{"body":{"mid":"mid.real"}}}'
+        opener.return_value.open.return_value.__enter__.return_value = response
+        self.assertEqual(send_card(123, self.card), 'mid.real')
+        request = opener.return_value.open.call_args.args[0]
+        payload = json.loads(request.data)
+        self.assertEqual(request.full_url, 'https://platform-api2.max.ru/messages?user_id=123')
+        self.assertEqual(request.get_header('Authorization'), TOKEN)
+        self.assertNotIn(TOKEN, request.full_url)
+        self.assertNotIn('Secret draft', request.data.decode())
+        self.assertEqual(payload['attachments'][0]['type'], 'image')
+        self.assertIn(f'/max/cards/{self.card.pk}/preview.png', payload['attachments'][0]['payload']['url'])
+        self.assertEqual(payload['attachments'][1]['payload']['buttons'], [[{
+            'type': 'open_app', 'text': 'Открыть визитку', 'web_app': 'VisioooTestBot', 'payload': f'card_{self.card.pk.hex}'}]])
+
+    @patch('cards.max_bot.build_opener')
+    def test_api_errors_are_localized_without_exposing_credentials(self, opener):
+        self.publish()
+        for error, code in [(HTTPError('https://api', 403, 'forbidden', {}, None), 'start_bot'),
+                            (HTTPError('https://api', 401, TOKEN, {}, None), 'unavailable'),
+                            (URLError(TOKEN), 'unavailable')]:
+            opener.return_value.open.side_effect = error
+            with self.assertRaises(MaxError) as caught:
+                send_card(123, self.card)
+            self.assertEqual(caught.exception.code, code)
+            self.assertNotIn(TOKEN, str(caught.exception))
+
+    def test_preview_uses_snapshot_and_rechecks_access_after_caching(self):
+        self.card.draft['name'] = 'Анна Дизайнер'
+        self.card.save(update_fields=['draft'])
+        self.publish()
+        path = f'/max/cards/{self.card.pk}/preview.png'
+        first = Client().get(path)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first['Content-Type'], 'image/png')
+        with Image.open(BytesIO(first.content)) as image:
+            self.assertEqual(image.size, (1200, 630))
+        draft = {**self.card.draft, 'name': 'НЕОПУБЛИКОВАННОЕ ИМЯ'}
+        save_card(self.user, self.card.pk, self.card.draft_version, draft)
+        caches['content'].clear()
+        self.assertEqual(Client().get(path).content, first.content)
+        self.card.blocked = True; self.card.save(update_fields=['blocked'])
+        self.assertEqual(Client().get(path).status_code, 404)
+
+    def test_preview_loads_published_photo_and_handles_long_cyrillic_names(self):
+        from cards.images import upload_avatar
+        from tests.test_images import photo
+        upload_avatar(self.user, self.card.pk, self.card.draft_version, photo())
+        self.card.refresh_from_db()
+        self.publish()
+        image = artwork(self.card)
+        self.card.published_revision.content['name'] = 'Оченьдлинноеимябезпробелов' * 8
+        changed = artwork(self.card)
+        self.assertNotEqual(image, changed)
+        with Image.open(BytesIO(changed)) as result:
+            self.assertEqual(result.size, (1200, 630))
+
+    def test_ui_routes_browser_sharing_into_max_and_keeps_secret_off_page(self):
+        self.publish()
+        launch = f'https://max.ru/VisioooTestBot?startapp=share_{self.card.pk.hex}'
+        self.assertContains(self.client.get('/app/cards'), launch)
+        page = Client().get(f'/max/cards/{self.card.pk}')
+        self.assertContains(page, 'Подготовить карточку')
+        self.assertContains(page, 'data-max-prepare=')
+        self.assertNotContains(page, TOKEN)

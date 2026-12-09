@@ -16,7 +16,7 @@ function fixture({payload='',native=true,entry=true}={}){
   '[data-max-share-status]':status,'[data-max-share-fallback]':fallback})[key],
   querySelectorAll:key=>({'[data-max-share]':[share],'[data-max-browser]':[browser],'a[data-save-contact],a[download]':[download]})[key]||[]};
  const click=async key=>{let prevented=false;await listeners[key]?.({preventDefault:()=>prevented=true});return prevented;};
- return {win,doc,app,calls,listeners,status,fallback,download,click};
+ return {win,doc,app,calls,listeners,status,fallback,download,share,click};
 }
 
 test('launch opens the selected stable card and preserves Bridge data without query data',()=>{
@@ -65,4 +65,41 @@ test('download failure falls back to original public URL, cancellation does not 
 test('HTTP development download uses regular browser handling',async()=>{
  const f=fixture({entry:false});f.download.href='http://localhost/c/anna/vcard';init(f.win,f.doc);
  assert.equal(await f.click('download'),false);assert.deepEqual(f.calls,[]);
+});
+
+test('share link opens preparation view while preserving MAX session fragment',()=>{
+ const f=fixture({payload:'share_'+id});init(f.win,f.doc);
+ assert.deepEqual(f.calls,[['replace','https://visiooo.ru/max/cards/c20ba373-ab78-46a7-b487-8b9b66f407ee?share=1#WebAppData=test']]);
+});
+
+test('rich preparation sends signed data only; second user click forwards image message',async()=>{
+ const f=fixture({entry:false});f.share.dataset.maxPrepare='/max/cards/id/share';
+ let request;
+ f.win.fetch=async(url,options)=>{request={url,options};return {ok:true,json:async()=>({mid:'mid.image-with-button',chatType:'DIALOG'})};};
+ init(f.win,f.doc);assert.equal(request,undefined);
+ await f.click('share');assert.deepEqual(f.calls,[]);
+ assert.equal(request.url,'/max/cards/id/share');assert.equal(request.options.credentials,'omit');
+ assert.deepEqual(JSON.parse(request.options.body),{initData:'signed-data'});
+ assert.equal(f.share.textContent,'Выбрать получателя');
+ await f.click('share');assert.deepEqual(f.calls,[['share',{mid:'mid.image-with-button',chatType:'DIALOG'}]]);
+});
+
+test('double clicks during image preparation do not duplicate API requests',async()=>{
+ const f=fixture({entry:false});f.share.dataset.maxPrepare='/max/cards/id/share';
+ let finish,count=0;f.win.fetch=()=>{count++;return new Promise(resolve=>finish=resolve);};
+ init(f.win,f.doc);const pending=f.click('share');await f.click('share');assert.equal(count,1);
+ finish({ok:true,json:async()=>({mid:'mid.one',chatType:'DIALOG'})});await pending;assert.deepEqual(f.calls,[]);
+});
+
+test('rich share errors show a retry and explicit text fallback without silent text sending',async()=>{
+ const f=fixture({entry:false});f.share.dataset.maxPrepare='/max/cards/id/share';
+ f.win.fetch=async()=>({ok:false,json:async()=>({error:'Откройте бота',code:'start_bot'})});init(f.win,f.doc);
+ await f.click('share');assert.equal(f.status.textContent,'Откройте бота');assert.equal(f.fallback.hidden,false);
+ assert.equal(f.share.textContent,'Подготовить карточку');assert.deepEqual(f.calls,[]);
+});
+
+test('old MAX without image sharing offers link fallback without preparing a message',async()=>{
+ const f=fixture({entry:false});f.share.dataset.maxPrepare='/max/cards/id/share';delete f.app.shareMaxContent;
+ f.win.fetch=()=>assert.fail('Must not prepare an unshareable message');init(f.win,f.doc);
+ await f.click('share');assert.equal(f.status.hidden,false);assert.equal(f.fallback.hidden,false);
 });
