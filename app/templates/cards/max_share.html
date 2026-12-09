@@ -1,5 +1,6 @@
 {% if max_links.rich %}<div class="max-share-actions" data-max-rich-share>
-<figure class="max-share-preview"><img src="{{ max_links.image }}" width="840" loading="lazy" alt="Карточка {{ max_links.title }} для отправки в MAX"><figcaption>Фото и кликабельная подпись «Открыть визитку»</figcaption></figure>
 <a class="max-share-button" href="{{ max_links.compose }}" target="_blank" rel="noopener noreferrer" data-max-share{% if max_app %} data-max-prepare="{{ max_links.prepare }}"{% endif %}>{% if max_app %}Подготовить карточку{% else %}Отправить в MAX{% endif %}</a>
-{% if max_app %}<a href="{{ max_browser_url }}" target="_blank" rel="noopener noreferrer" data-max-browser>Открыть в браузере</a><p role="status" data-max-share-status hidden></p><a href="https://max.ru/{{ max_bot_username }}" data-max-start-bot hidden>Открыть бота</a>{% endif %}
+{% if max_app %}<p role="status" data-max-share-status hidden></p>{% endif %}
+<figure class="max-share-preview"><img src="{{ max_links.image }}" width="840" loading="lazy" alt="Карточка {{ max_links.title }} для отправки в MAX"><figcaption>Фото и кликабельная подпись «Открыть визитку»</figcaption></figure>
+{% if max_app %}<a href="{{ max_browser_url }}" target="_blank" rel="noopener noreferrer" data-max-browser>Открыть в браузере</a><a href="https://max.ru/{{ max_bot_username }}" data-max-start-bot hidden>Открыть бота</a>{% endif %}
 </div>{% endif %}

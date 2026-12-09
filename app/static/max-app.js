@@ -25,7 +25,7 @@
    else if(launchParam(app))status.textContent='Ссылка на визитку некорректна. Попросите владельца отправить её ещё раз.';
   }
   if(!app?.initData)return;
-  if(new URL(win.location.href).searchParams.get('share')==='1')doc.querySelector('[data-max-rich-share]')?.scrollIntoView({block:'center'});
+  if(new URL(win.location.href).searchParams.get('share')==='1')doc.querySelector('[data-max-share]')?.scrollIntoView({block:'center'});
   doc.querySelectorAll('[data-max-share]').forEach(link=>{
    let prepared=null,busy=false,openedBot=false;
    link.addEventListener('click',async event=>{
@@ -60,15 +60,26 @@
        prepared={mid:result.mid,chatType:'DIALOG'};
        rememberShare(win,app,link,true);
       }finally{clearTimeout(timer);}
-      link.textContent='Выбрать получателя';notify('Карточка готова. Получателю придут фото и кликабельная подпись «Открыть визитку».');
+      link.textContent='Отправить карточку';notify('Карточка готова. Нажмите «Отправить карточку» — MAX откроет выбор получателя.');
+      link.scrollIntoView?.({block:'center',behavior:'smooth'});
+      link.focus?.({preventScroll:true});
       // MAX requires a user gesture: forwarding happens on the next click,
       // rather than after an asynchronous server request.
       return;
      }
-     await app.shareMaxContent(prepared);
+     // Invoke the Bridge directly in this click, before any asynchronous work.
+     const sharing=app.shareMaxContent(prepared);
+     link.textContent='Выберите получателя в MAX';
+     let timer;
+     try{
+      const result=await Promise.race([sharing,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('MAX не подтвердил отправку. Если окно выбора не открылось, нажмите «Отправить карточку» ещё раз.')),60000);})]);
+      if(result?.status==='shared')notify('Карточка отправлена.');
+      else if(result?.status==='cancelled')notify('Отправка отменена. Можно выбрать получателя ещё раз.');
+      else notify('Выберите получателя в открывшемся окне MAX.');
+     }finally{clearTimeout(timer);link.textContent='Отправить карточку';}
     }catch(error){
      if(!prepared)link.textContent='Подготовить карточку';
-     notify(error.name==='AbortError'?'Подготовка заняла слишком много времени. Повторите попытку.':error.message);
+     notify(error?.name==='AbortError'?'Подготовка заняла слишком много времени. Повторите попытку.':error?.message||'MAX не смог открыть отправку. Нажмите «Отправить карточку» ещё раз.');
     }finally{busy=false;link.removeAttribute?.('aria-disabled');}
    });
   });

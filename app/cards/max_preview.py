@@ -22,7 +22,7 @@ from PIL import Image
 from .images import private_storage
 from .models import Asset, TemplatePhoto
 
-VERSION = 'profile-v2'
+VERSION = 'profile-v3'
 WIDTH = 420
 CSS = ('app.css', 'card-typography.css', 'designs.css', 'mobile.css',
        'card-layout.css', 'catalogue-cards.css', 'card-responsive.css',
@@ -89,6 +89,9 @@ def document(card):
 html,body.public-page{margin:0!important;padding:0!important;display:block!important;width:420px!important;min-height:0!important}
 body.public-page>main{margin:0!important;padding:0!important;width:100%!important}
 .contact-card{margin:0!important;max-width:100%!important;box-shadow:none!important}
+[data-design-block="identity"],[data-layout-block="identity"]{width:100%!important;max-width:100%!important;box-sizing:border-box;text-align:center!important;--text-align:center}
+.contact-card[data-canvas-enabled="true"] [data-design-block="identity"]{left:0!important;padding-inline:16px}
+[data-preview="name"],[data-preview="title"]{text-align:center!important;--text-align:center!important}
 *,*::before,*::after{animation:none!important;transition:none!important}
 </style></head><body class="public-page"><main>''' + fragment + '''</main>
 <script>
