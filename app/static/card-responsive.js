@@ -1,6 +1,6 @@
 /* Responsive constraints are shared by the editor and published cards. */
 (function(root,factory){const api=factory(root);if(typeof module==='object')module.exports=api;else root.CardResponsive=api;})(typeof window==='object'?window:globalThis,function(root){
- const banks=new WeakMap(),tileObservers=new WeakMap(),tileSettings=new WeakMap();
+ const banks=new WeakMap(),tileObservers=new WeakMap(),tileSettings=new WeakMap(),contentObservers=new WeakMap();
  const GRID=Object.freeze({cell:64,gap:10,maxColumns:16,maxRows:8});
  const integer=(value,min,max)=>Math.max(min,Math.min(max,Math.round(Number.isFinite(Number(value))?Number(value):min)));
  const pixels=(count,cell=GRID.cell,gap=GRID.gap)=>count*cell+(count-1)*gap;
@@ -79,6 +79,36 @@
   else if(!height&&config.shape==='icon')height=(config.iconSize||28)+'px';
   return {width,height:height||'auto',aspect:height||config.shape==='auto'?'auto':'1',minHeight:height||config.shape==='icon'?'0px':'44px'};
  }
+ // Saved icon positions used to force every tile into a row, even empty tiles.
+ // Use the rendered box so resizing and scaled editor previews share one layout.
+ function buttonContentMode({width,height,hasIcon=true,hasText=true,iconOnly=false,iconHeight=22,lineHeight=16,gap=8,padding=16}){
+  if(!hasText||iconOnly)return 'icon';
+  if(!hasIcon)return 'text';
+  if(!(width>0&&height>0))return 'stack';
+  const fitsStack=height>=iconHeight+lineHeight+gap+padding;
+  return width>=height*1.6||(!fitsStack&&width>height*1.15)?'row':'stack';
+ }
+ function paintButtonContent(button){
+  if(!button.querySelector)return;
+  const edge=Math.min(button.clientWidth||100,button.clientHeight||100),padding=Math.max(6,Math.min(12,edge*.08)).toFixed(2)+'px';
+  if(button.style?.getPropertyValue('--button-content-padding')!==padding)button.style?.setProperty('--button-content-padding',padding);
+  const label=button.querySelector(':scope>[data-text-key],:scope>span:not(.size-handle):not(.block-move-grip)'),icon=button.querySelector(':scope>.button-icon,:scope>img,:scope>svg');
+  const style=root.getComputedStyle?.(button),textStyle=label&&root.getComputedStyle?.(label),iconStyle=icon&&root.getComputedStyle?.(icon);
+  const mode=buttonContentMode({width:button.clientWidth,height:button.clientHeight,hasText:Boolean(label&&!label.hidden&&label.textContent.trim()),hasIcon:Boolean(icon&&!icon.hidden&&iconStyle?.display!=='none'),iconOnly:button.dataset.iconPosition==='only'||button.dataset.sizeShape==='icon'||button.dataset.buttonAppearance==='plain',iconHeight:icon?.offsetHeight||22,lineHeight:parseFloat(textStyle?.lineHeight)||parseFloat(textStyle?.fontSize)*1.3||16,gap:parseFloat(style?.gap)||8,padding:(parseFloat(style?.paddingTop)||0)+(parseFloat(style?.paddingBottom)||0)});
+  if(button.dataset.buttonContent!==mode)button.dataset.buttonContent=mode;
+ }
+ function refreshButtonContent(card){
+  const buttons=[...card.querySelectorAll('.builder-contact-buttons>[data-layout-button]')].filter(button=>button.querySelector);
+  for(const button of buttons)paintButtonContent(button);
+  if(!root.ResizeObserver)return;
+  let state=contentObservers.get(card);
+  if(!state&&!buttons.length)return;
+  if(!state){state={buttons:new Set(),observer:new root.ResizeObserver(entries=>{for(const entry of entries)paintButtonContent(entry.target);})};contentObservers.set(card,state);}
+  const current=new Set(buttons);
+  for(const button of state.buttons)if(!current.has(button))state.observer.unobserve(button);
+  for(const button of current)if(!state.buttons.has(button))state.observer.observe(button);
+  state.buttons=current;
+ }
  function measureTiles(el){const config=tileSettings.get(el);if(config?.mode!=='tiles')return;const width=el.clientWidth||el.getBoundingClientRect?.().width||0;if(width)el.style.setProperty('--responsive-cell',cellWidth(width,config)+'px');}
  function bank(card){if(!banks.has(card)){const map=new Map();card.querySelectorAll('[data-block-icon-bank]>[data-icon-for]').forEach(el=>map.set(el.dataset.iconFor,el.cloneNode(true)));banks.set(card,map);}return banks.get(card);}
  function paintIcon(card,role,template){
@@ -114,6 +144,7 @@
   });
   for(const contacts of card.querySelectorAll('.builder-contact-buttons')){measureTiles(contacts);renderCells(contacts,layout);tileSettings.set(contacts,{...tileSettings.get(contacts),layout});if(root.ResizeObserver&&!tileObservers.has(contacts)){let width=innerWidth(contacts);const observer=new root.ResizeObserver(()=>{const next=innerWidth(contacts);if(next===width)return;width=next;const settings=tileSettings.get(contacts);measureTiles(contacts);if(settings?.layout)renderCells(contacts,settings.layout);});observer.observe(contacts);tileObservers.set(contacts,observer);}}
   for(const [role,template]of bank(card))paintIcon(card,role,template);
+  refreshButtonContent(card);
  }
- return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,resizeButton,setBlockIcon,GRID,pixels,innerWidth,gridColumns,gridMetrics,snap,pack,placements,enableCells,commitCells,cellPosition,moveCell,emptyCell,refreshCells:renderCells};
+ return {apply,columns,cellWidth,gridPlacement,tileSize,buttonSize,buttonContentMode,paintButtonContent,refreshButtonContent,resizeButton,setBlockIcon,GRID,pixels,innerWidth,gridColumns,gridMetrics,snap,pack,placements,enableCells,commitCells,cellPosition,moveCell,emptyCell,refreshCells:renderCells};
 });

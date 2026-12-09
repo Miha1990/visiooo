@@ -1,6 +1,42 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const responsive=require('../../static/card-responsive.js');
 
+test('button content follows its geometry instead of a legacy left or right icon setting',()=>{
+ for(const [width,height,expected]of [[64,64,'stack'],[120,120,'stack'],[100,160,'stack'],[160,120,'stack'],[300,56,'row'],[240,80,'row'],[160,64,'row'],[80,48,'row']]){
+  assert.equal(responsive.buttonContentMode({width,height}),expected,`${width} x ${height}`);
+ }
+ assert.equal(responsive.buttonContentMode({width:0,height:0}),'stack');
+});
+
+test('unlabelled and icon-only tiles always centre just the icon at every aspect ratio',()=>{
+ for(const [width,height]of [[64,64],[320,56],[80,160]]){
+  assert.equal(responsive.buttonContentMode({width,height,hasText:false}),'icon');
+  assert.equal(responsive.buttonContentMode({width,height,iconOnly:true}),'icon');
+  assert.equal(responsive.buttonContentMode({width,height,hasIcon:false}),'text');
+ }
+});
+
+test('rendered content switches after resize and ignores empty, hidden and missing labels',()=>{
+ const label={textContent:'Telegram',hidden:false},icon={offsetHeight:24},button={dataset:{iconPosition:'left'},clientWidth:100,clientHeight:100,querySelector:s=>s.includes('data-text-key')?label:icon};
+ responsive.paintButtonContent(button);assert.equal(button.dataset.buttonContent,'stack');
+ button.clientWidth=300;button.clientHeight=56;responsive.paintButtonContent(button);assert.equal(button.dataset.buttonContent,'row');
+ label.textContent=' \n ';responsive.paintButtonContent(button);assert.equal(button.dataset.buttonContent,'icon');
+ label.textContent='Telegram';label.hidden=true;responsive.paintButtonContent(button);assert.equal(button.dataset.buttonContent,'icon');
+ label.hidden=false;icon.hidden=true;responsive.paintButtonContent(button);assert.equal(button.dataset.buttonContent,'text');
+ icon.hidden=false;button.dataset.iconPosition='only';responsive.paintButtonContent(button);assert.equal(button.dataset.buttonContent,'icon');
+});
+
+test('content observer responds to individual button resizing and releases replaced buttons',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');let callback;const watched=new Set();
+ const window={ResizeObserver:class{constructor(fn){callback=fn;}observe(el){watched.add(el);}unobserve(el){watched.delete(el);}}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../../static/card-responsive.js'),'utf8'),{window});
+ const label={textContent:'Telegram'},button={dataset:{},clientWidth:80,clientHeight:80,querySelector:s=>s.includes('data-text-key')?label:{offsetHeight:22}};
+ let buttons=[button];const card={querySelectorAll:()=>buttons};
+ window.CardResponsive.refreshButtonContent(card);assert.equal(button.dataset.buttonContent,'stack');assert.ok(watched.has(button));
+ button.clientWidth=240;button.clientHeight=56;callback([{target:button}]);assert.equal(button.dataset.buttonContent,'row');
+ buttons=[];window.CardResponsive.refreshButtonContent(card);assert.equal(watched.size,0);
+});
+
 test('four logical columns preserve authored positions across phone and desktop widths',()=>{
  const buttons=Array.from({length:8},(_,index)=>({dataset:{layoutButton:String(index)}}));
  const layout={buttons:Object.fromEntries(buttons.map((el,index)=>[String(index),{cells:{width:1,height:1,column:index%4,row:Math.floor(index/4)}}]))};
