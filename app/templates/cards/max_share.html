@@ -1,0 +1,4 @@
+{% if max_links.launch %}<div class="max-share-actions">
+<a class="max-share-button" href="{{ max_links.share }}" target="_blank" rel="noopener noreferrer" data-max-share data-max-link="{{ max_links.launch }}" data-max-title="{{ max_links.title }}">Отправить в MAX</a>
+{% if max_app %}<a href="{{ max_browser_url }}" target="_blank" rel="noopener noreferrer" data-max-browser>Открыть в браузере</a><p role="status" data-max-share-status hidden></p><a href="{{ max_links.share }}" target="_blank" rel="noopener noreferrer" data-max-share-fallback hidden>Отправить ссылкой</a>{% endif %}
+</div>{% endif %}

@@ -1,0 +1,9 @@
+{% load static %}<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>Визитка в MAX — VISIOOO</title>{% include 'brand/icons.html' %}
+<link rel="stylesheet" href="{% static 'max-app.css' %}">
+{% if not max_unavailable %}<script src="https://st.max.ru/js/max-web-app.js" defer></script><script src="{% static 'max-app.js' %}" defer></script>{% endif %}
+</head><body class="max-entry"{% if not max_unavailable %} data-max-entry data-max-card-base="{% url 'max_app_entry' %}"{% endif %}>
+<main><p class="max-entry-brand">VISIOOO</p><h1>{% if max_unavailable %}Визитка недоступна{% else %}Ваша визитка в MAX{% endif %}</h1>
+<p data-max-entry-status role="status">{% if max_unavailable %}Владелец мог снять визитку с публикации или изменить доступ к ней.{% else %}Откройте ссылку на визитку, которую вам отправили в MAX.{% endif %}</p>
+<a href="{{ service_url }}">Перейти на VISIOOO</a></main></body></html>

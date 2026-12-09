@@ -16,6 +16,7 @@ from cards import studio_views as studio
 from cards import visual_views as visual
 from cards import client_content
 from cards import chat_views as chat
+from cards import max_app
 from workspaces import push_views as push
 from domains import views as domain_views
 from billing import views as billing
@@ -26,6 +27,8 @@ from . import seo
 from workspaces import booking_views as booking
 
 urlpatterns = [
+    path('max/app', max_app.entry, name='max_app_entry'),
+    path('max/cards/<uuid:pk>', max_app.card, name='max_app_card'),
     path('app/bookings', booking.index, name='bookings'),
     path('app/cards/<uuid:pk>/booking-preview', booking.preview, name='booking_preview'),
     path('c/<str:public_id>/booking', booking.public, name='booking_public'),

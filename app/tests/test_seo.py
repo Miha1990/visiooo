@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import patch
+from uuid import uuid4
 from xml.etree import ElementTree
 
 from django.http import Http404
@@ -43,7 +44,7 @@ class DiscoveryTests(SimpleTestCase):
     def test_card_preview_uses_published_snapshot_and_escapes_content(self):
         content = {'name': 'Анна <script>', 'title': 'Дизайнер', 'template': 'classic',
                    'accent': '#2457db', 'avatarAssetId': '277f8751-c7b2-4872-830f-6d41df004f83'}
-        card = SimpleNamespace(public_id='owner', draft={'name': 'SECRET DRAFT', 'avatarAssetId': 'private-photo'},
+        card = SimpleNamespace(pk=uuid4(), public_id='owner', draft={'name': 'SECRET DRAFT', 'avatarAssetId': 'private-photo'},
                                published_revision=SimpleNamespace(content=content, publication_conditions=''))
         with patch('cards.views.public_card', return_value=card), patch('cards.analytics.record_view'):
             response = self.client.get('/c/owner', secure=True)

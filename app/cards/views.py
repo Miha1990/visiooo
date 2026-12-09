@@ -74,11 +74,14 @@ def dashboard(request):
     selected = next((card for card in cards if str(card.pk) == request.GET.get('card')), cards[0] if cards else None)
     active_pro = active_subscription(workspace)
     card_limit = 3 if active_pro else 1
+    from .max_app import card_links
     return render(request, 'cards/dashboard.html', {'cards': cards, 'card': selected,
         'content': selected.draft if selected else {}, 'preview': True,
         'public_url': public_url(selected) if selected else '',
         'subscription': workspace.subscription, 'active_pro': active_pro,
-        'can_create_card': len(cards) < card_limit, 'card_limit': card_limit})
+        'can_create_card': len(cards) < card_limit, 'card_limit': card_limit,
+        'max_links': card_links(selected, selected.published_revision.content.get('name'))
+            if selected and selected.status == 'published' and selected.published_revision_id and not selected.blocked and active_pro else {}})
 
 
 @login_required
@@ -263,15 +266,18 @@ def public_qr(request, public_id):
 
 @never_cache
 @require_GET
-def public(request, public_id):
+def public(request, public_id, max_app=False):
     from config.seo import card_metadata
     from .public_cache import render_public
     card = public_card(public_id, workspace=getattr(request, 'domain_workspace', None), load_content=False)
     # Resolve content/metadata lazily, so a warm hit needs only the fresh access gate.
     from django.utils.functional import SimpleLazyObject
+    from .max_app import card_links
     content = SimpleLazyObject(lambda: card.published_revision.content)
     response = render_public(request, card, {'card': card, 'content': content,
-                      'owner_view': request.user.is_authenticated and card.workspace.owner_id == request.user.pk,
+                      'owner_view': not max_app and request.user.is_authenticated and card.workspace.owner_id == request.user.pk,
+                      'max_app': max_app, 'max_browser_url': public_url(card),
+                      'max_links': SimpleLazyObject(lambda: card_links(card, card.published_revision.content.get('name'))),
                       'seo': SimpleLazyObject(lambda: card_metadata(request, card)),
                       'publication_conditions': card.published_revision.publication_conditions})
     from .analytics import record_view
