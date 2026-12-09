@@ -3,6 +3,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv/visiooo
 ARG BUILD_REVISION=development
 ENV APP_BUILD_REVISION=${BUILD_REVISION}
+RUN apt-get update && apt-get install -y --no-install-recommends chromium \
+    && rm -rf /var/lib/apt/lists/*
 COPY requirements.lock requirements.production.txt ./
 RUN pip install --no-cache-dir -r requirements.production.txt
 COPY ops/install_max_ca.py ./ops/install_max_ca.py

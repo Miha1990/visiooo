@@ -223,7 +223,8 @@ class MaxRichShareTests(TestCase):
         self.assertEqual(first.status_code, 200)
         self.assertEqual(first['Content-Type'], 'image/png')
         with Image.open(BytesIO(first.content)) as image:
-            self.assertEqual(image.size, (1200, 630))
+            self.assertEqual(image.width, 840)
+            self.assertGreaterEqual(image.height, 240)
         draft = {**self.card.draft, 'name': 'НЕОПУБЛИКОВАННОЕ ИМЯ'}
         save_card(self.user, self.card.pk, self.card.draft_version, draft)
         caches['content'].clear()
@@ -242,7 +243,45 @@ class MaxRichShareTests(TestCase):
         changed = artwork(self.card)
         self.assertNotEqual(image, changed)
         with Image.open(BytesIO(changed)) as result:
-            self.assertEqual(result.size, (1200, 630))
+            self.assertEqual(result.width, 840)
+            self.assertGreaterEqual(result.height, 240)
+
+    def test_snapshot_contains_header_and_avatar_from_published_design(self):
+        from copy import deepcopy
+        from cards.designs import DEFAULT
+        from cards.models import TemplatePhoto
+        design = deepcopy(DEFAULT)
+        design['images'] = {}
+        for slot, color in [('header', '#e42319'), ('avatar', '#144be3')]:
+            output = BytesIO()
+            Image.new('RGB', (400, 200), color).save(output, 'WEBP', lossless=True)
+            photo = TemplatePhoto.objects.create(name=slot, image=output.getvalue())
+            design['images'][slot] = str(photo.pk)
+        self.card.draft.update(design=design, name='Published profile', title='Designer')
+        self.card.save(update_fields=['draft'])
+        self.publish()
+        with Image.open(BytesIO(artwork(self.card))) as image:
+            pixels = list(image.convert('RGB').getdata())
+            self.assertGreater(sum(r > 200 and g < 80 and b < 80 for r, g, b in pixels), 5000)
+            self.assertGreater(sum(b > 180 and r < 80 and g < 120 for r, g, b in pixels), 5000)
+
+    @patch('cards.max_preview.artwork', side_effect=RuntimeError('test failure'))
+    def test_snapshot_failure_releases_render_lock_and_returns_retry(self, render):
+        self.publish()
+        with self.assertLogs('cards.max_app', level='ERROR'):
+            response = Client().get(f'/max/cards/{self.card.pk}/preview.png')
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response['Retry-After'], '5')
+        self.assertIsNone(cache.get('max-profile-render-lock'))
+
+    @patch('cards.max_preview.artwork')
+    def test_busy_renderer_does_not_spawn_another_browser(self, render):
+        self.publish()
+        cache.set('max-profile-render-lock', 'another-process', 30)
+        response = Client().get(f'/max/cards/{self.card.pk}/preview.png')
+        self.assertEqual(response.status_code, 503)
+        render.assert_not_called()
+        self.assertEqual(cache.get('max-profile-render-lock'), 'another-process')
 
     def test_ui_routes_browser_sharing_into_max_and_keeps_secret_off_page(self):
         self.publish()

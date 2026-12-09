@@ -1,11 +1,11 @@
 {% load static %}<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <title>{{ max_links.title }} — визитка в MAX</title>{% include 'brand/icons.html' %}{% include 'brand/metadata.html' %}
-<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="840">
 <link rel="stylesheet" href="{% static 'max-app.css' %}"><script src="{% static 'max-share-preview.js' %}" defer></script>
 </head><body class="max-entry max-share-landing">
 <main><p class="max-entry-brand">VISIOOO</p><h1>{{ max_links.title }}</h1>
-<a href="{{ max_links.launch }}" class="max-preview-launch" data-max-preview-launch aria-label="Открыть визитку {{ max_links.title }} в MAX"><img src="{{ max_preview_image }}" width="1200" height="630" alt="{{ max_links.title }}"></a>
+<a href="{{ max_links.launch }}" class="max-preview-launch" data-max-preview-launch aria-label="Открыть визитку {{ max_links.title }} в MAX"><img src="{{ max_preview_image }}" width="840" alt="{{ max_links.title }}"></a>
 <p role="status">Открываем визитку в MAX. Если переход не произошёл, нажмите кнопку.</p>
 <a class="max-launch-button" href="{{ max_links.launch }}">Открыть в MAX</a><a class="max-landing-browser" href="{{ max_browser_url }}">Посмотреть в браузере</a>
 </main></body></html>

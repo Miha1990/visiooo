@@ -1,5 +1,7 @@
 """One MAX mini-app for every published card; launch parameters grant no access."""
 import json
+import logging
+import uuid
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -89,15 +91,30 @@ def share_preview(request, pk):
 @never_cache
 @require_GET
 def preview(request, pk):
-    from .max_preview import artwork
+    from .max_preview import VERSION, artwork
     # Check access even for a cached image and never expose the draft.
     item = published_card(pk)
-    key = f'max-artwork:v1:{item.published_revision_id}'
+    key = f'max-artwork:{VERSION}:{settings.APP_BUILD_REVISION}:{item.published_revision_id}'
     store = caches['content']
     data = store.get(key)
     if data is None:
-        data = artwork(item)
-        store.set(key, data, 300)
+        owner = uuid.uuid4().hex
+        lock = 'max-profile-render-lock'
+        if not cache.add(lock, owner, 30):
+            response = HttpResponse(status=503)
+            response['Retry-After'] = '3'
+            return response
+        try:
+            data = artwork(item)
+            store.set(key, data, 86400)
+        except (RuntimeError, OSError):
+            logging.getLogger(__name__).exception('Published profile snapshot failed')
+            response = HttpResponse(status=503)
+            response['Retry-After'] = '5'
+            return response
+        finally:
+            if cache.get(lock) == owner:
+                cache.delete(lock)
     response = HttpResponse(data, content_type='image/png')
     response['X-Robots-Tag'] = 'noindex, nofollow'
     response['X-Content-Type-Options'] = 'nosniff'
@@ -129,7 +146,7 @@ def prepare_share(request, pk):
             item = published_card(pk)
         except Http404:
             return JsonResponse({'error': 'Визитка недоступна.'}, status=404)
-        identity = salted_hmac('max-share-photo-caption-v3', f'{user_id}:{item.published_revision_id}:{settings.MAX_BOT_USERNAME}:{settings.MAX_BOT_TOKEN}').hexdigest()
+        identity = salted_hmac('max-share-profile-v4', f'{user_id}:{item.published_revision_id}:{settings.MAX_BOT_USERNAME}:{settings.MAX_BOT_TOKEN}').hexdigest()
         key = 'max-message:' + identity
         mid = cache.get(key)
         if mid:

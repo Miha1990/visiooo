@@ -133,7 +133,7 @@ def send_card(user_id, card):
     payload = {'text': f'<b>{name}</b>\n\n<a href="{escape(launch, quote=True)}">Открыть визитку</a>',
                'format': 'html', 'notify': False,
                'attachments': [
-                   {'type': 'image', 'payload': {'url': f'{settings.PUBLIC_BASE_URL}/max/cards/{card.pk}/preview.png?revision={card.published_revision_id}'}},
+                   {'type': 'image', 'payload': {'url': f'{settings.PUBLIC_BASE_URL}/max/cards/{card.pk}/preview.png?revision={card.published_revision_id}&format=profile-v2'}},
                ]}
     request = Request('https://platform-api2.max.ru/messages?' + urlencode({'user_id': user_id}),
                       data=json.dumps(payload, ensure_ascii=False).encode(), method='POST',
