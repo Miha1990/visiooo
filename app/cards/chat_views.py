@@ -246,17 +246,21 @@ def public_chat(request, public_id):
                 message = append(thread,'VISITOR',text,key)
                 from workspaces.push import chat_event
                 chat_event(workspace,message)
-                if thread.status != 'ACTIVE' and not thread.handoff_notified:
+                # WAITING and ACTIVE belong to the owner even when a legacy
+                # record has no handoff flag. Only bot/new sessions may auto-reply.
+                if thread.status in ('BOT', 'CLOSED') and not thread.handoff_notified:
                     reply = chatbot_reply(bot,text)
                     append(thread,'BOT',reply['answer'])
                     if not reply['matched']:
                         thread.handoff_notified = True
                     thread.status = 'BOT' if reply['matched'] else 'WAITING'
                     thread.escalated |= not reply['matched']
-                elif thread.status != 'ACTIVE':
+                else:
                     # Once handed off, leave every follow-up for the owner,
                     # including keywords that would normally trigger a bot answer.
-                    thread.status = 'WAITING'
+                    thread.handoff_notified = True
+                    if thread.status != 'ACTIVE':
+                        thread.status = 'WAITING'
                 thread.save()
             data = thread_data(thread)
     if not data.get('unchanged'):
@@ -358,6 +362,7 @@ def conversation(request, thread_id):
             if not duplicate:
                 append(thread,'OWNER',text,key)
                 thread.status = 'ACTIVE'
+                thread.handoff_notified = True
                 thread.owner_read = thread.last_seq
         elif operation == 'close':
             if number(body,'expectedLastSeq') != thread.last_seq:

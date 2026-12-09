@@ -276,6 +276,34 @@ class CardChatTests(TestCase):
         self.assertEqual(self.post(url,body).json()['lastSeq'],reply['lastSeq'])
         self.assertEqual(CardChatMessage.objects.filter(role='OWNER').count(),1)
 
+    def test_waiting_thread_cannot_resume_keyword_replies_with_missing_handoff_flag(self):
+        self.enable()
+        waiting = self.send('Нужен владелец').json()
+        # A legacy writer can leave the status and the notification flag out of sync.
+        CardChatThread.objects.filter(pk=waiting['id']).update(handoff_notified=False)
+        bot_count = CardChatMessage.objects.filter(role='BOT').count()
+        for keyword in ['доставка', 'срочная доставка', 'ёлка']:
+            response = self.send(keyword).json()
+            self.assertEqual(response['status'], 'WAITING')
+            self.assertEqual(response['messages'][-1]['role'], 'VISITOR')
+        self.assertEqual(CardChatMessage.objects.filter(role='BOT').count(), bot_count)
+        self.assertTrue(CardChatThread.objects.get(pk=waiting['id']).handoff_notified)
+
+    def test_owner_reply_preserves_handoff_for_a_legacy_active_thread(self):
+        self.enable()
+        waiting = self.send('Нужен владелец').json()
+        CardChatThread.objects.filter(pk=waiting['id']).update(handoff_notified=False)
+        response = self.post('/app/chats/'+waiting['id'], {
+            'operation':'reply', 'message':'Здравствуйте!', 'requestId':str(uuid.uuid4()),
+        })
+        self.assertEqual(response.status_code, 200)
+        thread = CardChatThread.objects.get(pk=waiting['id'])
+        self.assertEqual(thread.status, 'ACTIVE')
+        self.assertTrue(thread.handoff_notified)
+        manual = self.send('доставка').json()
+        self.assertEqual(manual['status'], 'ACTIVE')
+        self.assertEqual(manual['messages'][-1]['role'], 'VISITOR')
+
     def test_handoff_notice_once_until_owner_closes_the_dialog(self):
         record=self.enable()
         first=self.send('Неизвестный вопрос').json()
