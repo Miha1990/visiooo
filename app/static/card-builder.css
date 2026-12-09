@@ -56,3 +56,13 @@
 .color-picker-hue{background-size:100% 14px;background-repeat:no-repeat;background-position:center}
 
 .builder-button-sizing{display:grid;gap:10px;margin:14px 0;padding:14px;border:1px solid #dce3e9;border-radius:12px}.builder-button-sizing>label:first-of-type{display:flex;align-items:center;gap:10px}.builder-button-sizing input[type=checkbox]{width:20px;height:20px;min-height:20px;flex:none;margin:0}.builder-button-sizing input[type=range]{width:100%;padding:0;accent-color:var(--builder-accent,#315948)}.builder-button-sizing output{font-size:14px;font-variant-numeric:tabular-nums}
+/* Button settings keep their own toolbar above the real-size preview. */
+.builder-dialog.builder-button-dialog{--dialog-padding:20px;padding:0 var(--dialog-padding) var(--dialog-padding);box-sizing:border-box}
+.builder-button-dialog>.builder-dialog-head{top:0;min-height:68px;margin:0 calc(-1 * var(--dialog-padding));padding:12px var(--dialog-padding);border-bottom:1px solid #e4e9ed;box-sizing:border-box}
+.builder-button-dialog>.builder-dialog-head>[hidden]{display:none!important}
+.builder-button-dialog>.builder-dialog-head>.builder-button-close{display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;margin-inline-start:auto;padding:0;background:transparent;font:300 32px/1 system-ui}
+.builder-button-dialog .builder-button-save{min-height:44px;margin:0;padding:8px 14px}
+.builder-button-dialog>.builder-button-preview{display:block;max-width:100%;margin:0}
+.builder-button-dialog>.icon-settings-row{justify-content:center;margin:0 0 20px}
+.builder-button-dialog>.icon-settings-row>button{min-height:44px}
+@media(max-width:360px){.builder-dialog.builder-button-dialog{--dialog-padding:16px}}

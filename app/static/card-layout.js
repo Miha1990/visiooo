@@ -49,14 +49,15 @@
   function dimensions(state,key,create=false){const [group,index]=key.split(':');const map=group==='element'?(create?state.layout.elements??={}:state.layout.elements):group==='button'?(create?state.layout.buttons??={}:state.layout.buttons):(create?state.layout.blocks??={}:state.layout.blocks);return create?map[index??key]??={}:map?.[index??key]||{};}
   function positionAvatar(card,state){
     const avatar=card.querySelector('.contact-body>[data-layout-block="avatar"]');if(!avatar)return;
+    const cardWidth=card.getBoundingClientRect().width,scale=cardWidth/Math.max(1,card.offsetWidth||cardWidth)||1;
     const previous=avatar.previousElementSibling,cover=previous?.dataset.layoutBlock==='cover'&&!previous.hidden?previous:null;
     const composed=['forma','estate'].includes(card.dataset.presetStyle)&&card.dataset.customGeometry!=='true';
     const photo=avatar.querySelector('.contact-avatar:not(.avatar-photo)')||avatar,amount=cover&&!avatar.hidden&&!composed&&card.classList.contains('layout-custom')?state.layout.avatarOverlap??50:0;
-    avatar.classList.toggle('avatar-on-cover',amount>0);avatar.style.setProperty('--avatar-overlap',Math.round(photo.getBoundingClientRect().height*amount/100)+'px');
+    avatar.classList.toggle('avatar-on-cover',amount>0);avatar.style.setProperty('--avatar-overlap',Math.round(photo.getBoundingClientRect().height/scale*amount/100)+'px');
     const align=state.layout.avatarAlign;
     avatar.dataset.avatarAlign=align||'';
-    if(amount>0||align){const p=photo.getBoundingClientRect(),r=(amount>0?cover:avatar.parentElement).getBoundingClientRect(),previousX=parseFloat(avatar.style.getPropertyValue('--avatar-offset-x'))||0,base=p.left-previousX,padding=amount>0?0:parseFloat(getComputedStyle(avatar.parentElement).paddingLeft)||0,rightPadding=amount>0?0:parseFloat(getComputedStyle(avatar.parentElement).paddingRight)||0,x=amount>0?(state.layout.avatarX??50):({left:0,center:50,right:100}[align]||0);avatar.style.setProperty('--avatar-offset-x',Math.round(r.left+padding+Math.max(0,r.width-padding-rightPadding-p.width)*x/100-base)+'px');}else avatar.style.setProperty('--avatar-offset-x','0px');
-    if(typeof ResizeObserver==='function'&&!state.avatarObserver){state.avatarObserver=new ResizeObserver(()=>positionAvatar(card,state));state.avatarObserver.observe(photo);state.avatarObserver.observe(avatar);if(cover)state.avatarObserver.observe(cover);}
+    if(amount>0||align){const p=photo.getBoundingClientRect(),r=(amount>0?cover:avatar.parentElement).getBoundingClientRect(),previousX=parseFloat(avatar.style.getPropertyValue('--avatar-offset-x'))||0,padding=amount>0?0:(parseFloat(getComputedStyle(avatar.parentElement).paddingLeft)||0)*scale,rightPadding=amount>0?0:(parseFloat(getComputedStyle(avatar.parentElement).paddingRight)||0)*scale,x=amount>0?(state.layout.avatarX??50):({left:0,center:50,right:100}[align]||0),target=r.left+padding+Math.max(0,r.width-padding-rightPadding-p.width)*x/100;avatar.style.setProperty('--avatar-offset-x',Math.round((previousX+(target-p.left)/scale)*1000)/1000+'px');}else avatar.style.setProperty('--avatar-offset-x','0px');
+    if(typeof ResizeObserver==='function'&&!state.avatarObserver){state.avatarObserver=new ResizeObserver(()=>positionAvatar(card,state));for(const target of new Set([photo,avatar,avatar.parentElement,card,cover].filter(Boolean)))state.avatarObserver.observe(target);}
   }
   function size(el,config,button){
     el.classList.toggle('has-custom-size',Object.keys(config).length>0);

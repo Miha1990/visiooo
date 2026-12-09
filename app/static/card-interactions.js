@@ -83,7 +83,7 @@ document.querySelectorAll('[data-avatar-toggle]').forEach(button => {
     if(preference?.matches||typeof IntersectionObserver==='undefined')return;
     const observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){entry.target.classList.remove('card-reveal-pending');observer.unobserve(entry.target);}},{threshold:0.05});
     card.querySelectorAll('.contact-body>*,[data-design-block]').forEach(block=>{
-      if(block.hidden||block.matches('[data-design-block="cover"],[data-design-block="avatar"]'))return;
+      if(block.hidden||block.matches('[data-design-block="cover"],[data-design-block="avatar"],[data-layout-block="cover"],[data-layout-block="avatar"],.contact-avatar,.layout-avatar-wrap'))return;
       block.classList.add('card-reveal-pending');observer.observe(block);
     });
     const reveal=()=>{observer.disconnect();card.querySelectorAll('.card-reveal-pending').forEach(block=>block.classList.remove('card-reveal-pending'));};

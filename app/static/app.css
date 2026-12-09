@@ -362,7 +362,7 @@ summary::-webkit-details-marker { display: none; }
 .phone-preview .card-primary-action{position:sticky;bottom:0;border-top:1px solid #8882}
 .contact-card[data-motion=true] :is(a,button){transition:transform .15s ease,filter .15s ease}.contact-card[data-motion=true] :is(a,button):active{transform:scale(.98)}.contact-card[data-motion=true] .avatar-toggle:active{transform:none}
 .public-page .contact-card[data-motion=true] :is(.contact-body>*,[data-design-block]){transition:opacity .35s ease,translate .35s ease}.public-page .card-reveal-pending{opacity:0;translate:0 8px}
-@media(prefers-reduced-motion:reduce){.contact-card[data-motion=true] :is(a,button),.public-page .contact-card[data-motion=true] :is(.contact-body>*,[data-design-block]){transition:none!important;translate:none!important}.public-page .card-reveal-pending{opacity:1!important;translate:none!important}.contact-card[data-motion=true] :is(a,button):active{transform:none}}
+@media(prefers-reduced-motion:reduce){.contact-card[data-motion=true] :is(a,button),.public-page .contact-card[data-motion=true] :is(.contact-body>*,[data-design-block]){transition:none!important}.public-page .card-reveal-pending{opacity:1!important;translate:none!important}.contact-card[data-motion=true] :is(a,button):active{transform:none}}
 .avatar-static { padding: 0; overflow: hidden; box-sizing: content-box; }
 .avatar-static > .avatar-photo-face { display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; }
 .contact-card .avatar-static > .avatar-photo-face > .contact-avatar.avatar-photo { display: block; width: 100%; height: 100%; margin: 0; border: 0; border-radius: inherit; object-fit: cover; }

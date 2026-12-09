@@ -81,6 +81,11 @@
   }
   const chooser=dialog('Добавить блок'),search=node('input',{type:'search',placeholder:'Поиск блоков','aria-label':'Поиск блоков',class:'builder-search'}),choices=node('div');chooser.append(search,choices);
   const edit=dialog('Настройка кнопки',form),caption=node('textarea',{rows:2,maxlength:80,id:'builder-button-caption'}),target=node('input',{type:'text',maxlength:2048,id:'builder-button-target'}),targetLabel=node('label',{for:target.id},'URL'),error=node('p',{class:'builder-error',role:'alert'});
+  edit.classList.add('builder-button-dialog');
+  const editHead=edit.querySelector('.builder-dialog-head'),editClose=editHead.querySelector('.builder-close');
+  editHead.querySelector('h2').hidden=true;editClose.textContent='×';editClose.classList.add('builder-button-close');editClose.setAttribute('aria-label','Закрыть настройки кнопки');
+  const editSave=button('Сохранить',()=>{if(commit())edit.close();},'button builder-button-save');editSave.hidden=true;editHead.prepend(editSave);
+  let editBaseline=null;
   const prefix=node('span',{class:'builder-target-prefix'}),targetRow=node('div',{class:'builder-target-row'}),targetHint=node('p',{class:'builder-target-hint'}),extension=node('input',{type:'text',inputmode:'numeric',maxlength:8,pattern:'[0-9]{0,8}',placeholder:'Добавочный номер',id:'builder-button-extension'}),extensionBox=node('div');
   targetRow.append(prefix,target);extensionBox.append(node('label',{for:extension.id},'Добавочный номер'),extension);
   edit.append(node('label',{for:caption.id},'Название кнопки'),caption,targetLabel,targetRow,targetHint,extensionBox,error);
@@ -95,40 +100,49 @@
   sizePanel.before(node('label',{for:appearance.id},'Оформление кнопки'),appearance,node('p',{class:'helptext'},'Без обрамления: только логотип, без фона, рамки и подписи. Название сохраняется.'));
   let editing=-1,kind='link',pendingPresentation=null;const lastStyled={button:null,daisy:null};
   let draftIcon=null,iconTimer,iconSerial=0;
-  const iconRow=node('div',{class:'icon-settings-row'}),iconMini=button('',()=>openIconSettings(),'icon-mini-preview'),iconOpen=button('Настроить иконку',()=>openIconSettings(),'button secondary');iconMini.setAttribute('aria-label','Выбрать и настроить иконку');iconRow.append(iconMini,iconOpen);edit.insertBefore(iconRow,caption);
+  const iconRow=node('div',{class:'icon-settings-row'}),iconOpen=button('Изменить иконку',()=>openIconSettings(),'button secondary');iconRow.append(iconOpen);
   function iconItem(){return {kind,label:caption.value.trim(),value:kind==='email'?target.value.trim():window.CardButtons.normalize(kind,target.value)||target.value.trim(),...(draftIcon?{icon:draftIcon}:{})};}
   function previewIcon(){
-    previewStyle();const item=iconItem(),fallback=iconBase+(types.get(kind)?.icon||'link')+'.svg';iconMini.replaceChildren();
-    const picture=draftIcon?window.ButtonIcon.create(item,fallback):image(kind);if(picture)iconMini.append(picture);
-    const anchor=!editingDaisy&&editing>=0?editor.querySelector(`[data-layout-button="${editing}"]`):null;
-    if(anchor&&draftIcon){window.ButtonIcon.apply(anchor,item,fallback);anchor.style.setProperty('--button-icon-size',draftIcon.size+'px');}
+    previewStyle();
   }
   async function prepareAutoIcon(){
     previewIcon();if(!draftIcon||draftIcon.source!=='auto')return;
     const serial=++iconSerial,name=window.ButtonIcon.detect(iconItem())[0];try{await window.ButtonIcon.resolve(name);if(serial===iconSerial&&edit.open)previewIcon();}catch{}
   }
   function saveIconSelection(config){
-    const item=activeItems()[editing];if(editing<0||!item)return;
-    if(config)item.icon=structuredClone(config);else delete item.icon;
-    if(!editingDaisy&&config){
-      const card=editor.querySelector('.contact-card'),layout=window.CardLayout.get(card),size=((layout.buttons??={})[editing]??={});
-      size.iconSize=config.size;if(size.shape==='icon')size.height=config.size;
-      field('layout_data').value=JSON.stringify(layout);
-    }
-    persist();previewIcon();
+    draftIcon=config?structuredClone(config):null;iconSize.min=config?12:16;iconSize.max=config?48:64;if(config)iconSize.value=config.size;sizeValue.textContent=iconSize.value+' px';previewIcon();
   }
   async function openIconSettings(){
     iconOpen.disabled=true;
     try{const selection=await window.IconSettings.open({item:iconItem(),icon:draftIcon,fallback:iconBase+(types.get(kind)?.icon||'link')+'.svg',uploadUrl:editor.dataset.cardId?`/app/cards/${editor.dataset.cardId}/icons/upload`:null,csrf:field('csrfmiddlewaretoken').value,
-      onChange:config=>{draftIcon=config;iconSize.min=config?12:16;iconSize.max=config?48:64;if(config)iconSize.value=config.size;else source.dispatchEvent(new Event('input',{bubbles:true}));sizeValue.textContent=iconSize.value+' px';previewIcon();}});saveIconSelection(selection);}
+      onChange:saveIconSelection});saveIconSelection(selection);}
     catch{error.textContent='Не удалось открыть настройки иконки. Обновите страницу и повторите.';}finally{iconOpen.disabled=false;}
   }
   target.addEventListener('input',()=>{clearTimeout(iconTimer);iconTimer=setTimeout(prepareAutoIcon,300);});
   iconSize.addEventListener('input',()=>{if(draftIcon){draftIcon.size=Number(iconSize.value);previewIcon();}});
   edit.addEventListener('close',()=>{clearTimeout(iconTimer);iconSerial++;source.dispatchEvent(new Event('input',{bubbles:true}));});
-  const stylePreview=node('div',{class:'button-style-preview'}),styleSample=node('span');stylePreview.append(styleSample);edit.insertBefore(stylePreview,sizePanel);
-  function previewStyle(){styleSample.replaceChildren();const picture=draftIcon?window.ButtonIcon.create(iconItem(),iconBase+(types.get(kind)?.icon||'link')+'.svg'):image(kind);if(picture)styleSample.append(picture);const label=node('span',{},caption.value);label.hidden=!caption.value;styleSample.append(label);styleSample.dataset.iconPosition=draftIcon?.position||'left';window.ButtonAppearance.apply(styleSample,visualStyle.get());}
+  const stylePreview=node('div',{class:'builder-button-preview',role:'img','aria-label':'Предпросмотр кнопки в реальном размере'}),previewRoot=stylePreview.attachShadow({mode:'open'});
+  // Isolate the real card styles and markup from editor selectors and form handling.
+  for(const sheet of document.querySelectorAll('link[rel="stylesheet"],style'))previewRoot.append(sheet.cloneNode(true));
+  const previewRules=node('style',{},':host{display:block;overflow:auto;padding:16px 0;box-sizing:border-box}.preview-stage{display:flex;justify-content:center;align-items:center;width:max-content;min-width:100%;padding:0 4px;box-sizing:border-box}.preview-stage>.contact-card{margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;transform:none!important;overflow:visible!important}.preview-stage .builder-contact-buttons{display:block!important;width:100%!important;margin:0!important;padding:0!important}.preview-stage .builder-contact-button{pointer-events:none}');
+  const previewStage=node('div',{class:'preview-stage',inert:''});previewRoot.append(previewRules,previewStage);editHead.after(stylePreview,iconRow);
+  function editSignature(){return JSON.stringify([caption.value,target.value,extension.value,appearance.value,compact.checked,iconSize.value,draftIcon,visualStyle.get()]);}
+  function refreshEditState(){editSave.hidden=editBaseline===null||editing>=0&&editSignature()===editBaseline;}
+  function previewStyle(){
+    const card=editor.querySelector('.contact-card'),actual=editing>=0?card?.querySelector(editingDaisy?`[data-daisy-index="${editing}"]`:`[data-layout-button="${editing}"]`):null,geometry=pendingPresentation?.geometry||{};
+    const grid=actual?.parentElement||card?.querySelector('.builder-contact-buttons'),cell=window.CardResponsive?.gridMetrics(grid?.clientWidth||card?.clientWidth||320).cell||64;
+    const wasCompact=geometry.shape==='icon',width=compact.checked?Number(iconSize.value):!wasCompact&&actual?.offsetWidth||geometry.widthMode==='fixed'&&geometry.widthPx||cell,height=compact.checked?Number(iconSize.value):!wasCompact&&actual?.offsetHeight||geometry.height||width;
+    const previewCard=card.cloneNode(false);previewCard.removeAttribute('id');previewCard.removeAttribute('hidden');previewCard.dataset.buttonLayout='tiles';previewCard.style.setProperty('width',width+'px','important');previewCard.style.setProperty('max-width','none','important');
+    const buttons=node('div',{class:'contact-actions builder-contact-buttons'}),sample=actual?.cloneNode(false)||node('a',{class:'builder-contact-button','data-layout-button':'0'});
+    sample.classList.add('builder-contact-button');sample.removeAttribute('href');sample.removeAttribute('id');sample.dataset.layoutButton=String(Math.max(0,editing));sample.dataset.sizeShape=compact.checked?'icon':wasCompact?'square':geometry.shape||sample.dataset.sizeShape||'auto';sample.dataset.buttonAppearance=appearance.value;
+    for(const [key,value]of Object.entries({width:width+'px',height:height+'px','max-width':'none','min-height':'0px',translate:'none'}))sample.style.setProperty(key,value,'important');
+    sample.style.setProperty('--button-icon-size',iconSize.value+'px');
+    const label=actual?.querySelector(':scope>span:not(.size-handle):not(.block-move-grip)')?.cloneNode(false)||node('span');label.hidden=!caption.value.trim();label.append(node('span',{class:'typography-text-content'},caption.value));sample.append(image(kind),label);
+    if(draftIcon)window.ButtonIcon.apply(sample,iconItem(),iconBase+(types.get(kind)?.icon||'link')+'.svg');else{sample.classList.remove('has-button-icon');delete sample.dataset.iconPosition;}
+    window.ButtonAppearance.apply(sample,visualStyle.get());buttons.append(sample);previewCard.append(buttons);previewStage.replaceChildren(previewCard);window.CardResponsive?.paintButtonContent(sample);refreshEditState();
+  }
   const visualStyle=window.ButtonAppearance.controls(previewStyle);edit.insertBefore(visualStyle.element,sizePanel);caption.addEventListener('input',previewStyle);
+  for(const type of ['input','change'])edit.addEventListener(type,previewStyle);
   const isPhone=()=>['phone','other_phone','whatsapp'].includes(kind);
   function formatPhone(raw){if(raw.startsWith('+')&&!raw.startsWith('+7'))return raw;let digits=raw.replace(/\D/g,'');if(raw.startsWith('+7')||digits.length>10&&/^[78]/.test(digits))digits=digits.slice(1);digits=digits.slice(0,10);if(!digits)return '';return '+7 ('+digits.slice(0,3)+(digits.length>=3?') ':'')+digits.slice(3,6)+(digits.length>6?'-':'')+digits.slice(6,8)+(digits.length>8?'-':'')+digits.slice(8,10);}
   function inputHint(){const rules=window.CardButtons.inputs[kind],full=/^(?:https?:\/\/|www\.)/i.test(target.value)||rules?.hosts.some(host=>target.value.toLowerCase().startsWith(host+'/'));prefix.textContent=rules?.prefix&&!full?rules.prefix:'';prefix.hidden=!prefix.textContent;
@@ -172,7 +186,6 @@
     persist();return true;
   }
   const fileUpload=button('Загрузить PDF с устройства',()=>{if(commit()){edit.close();openMedia('document');}},'builder-file-upload');edit.append(fileUpload);
-  edit.append(button('Готово',()=>{if(commit())edit.close();},'button'));
   edit.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target.tagName==='INPUT'){event.preventDefault();if(commit())edit.close();}});
   const remove=button('Удалить блок',()=>{if(editingDaisy)window.CardTypography?.removeButton(form,editing,'daisy');if(!editingDaisy)window.CardLayout?.removeButton(form,editing);activeItems().splice(editing,1);lastStyled[editingDaisy?'daisy':'button']=null;persist();edit.close();},'builder-remove');edit.append(remove);
   const detachFile=button('Перенести элемент в отдельный блок',()=>{if(!commit())return;const id=detachFileButton(editing,{openEditor:false});if(id){edit.close();window.CardElements.open(id);}else error.textContent='Не удалось перенести элемент. В визитке доступно до 20 блоков.';},'button secondary');detachFile.hidden=true;edit.append(detachFile);
@@ -197,7 +210,7 @@
     const rules=window.CardButtons.inputs[kind];if(sameKind&&isPhone()){const number=kind==='whatsapp'?window.CardButtons.normalize(kind,item.value):item.value;if(number){const raw=kind==='whatsapp'?'+'+new URL(number).pathname.slice(1):number;target.value=raw.startsWith('+7')?formatPhone(raw):raw;}}
     else if(sameKind&&rules?.prefix&&target.value.startsWith(rules.prefix)){const tail=target.value.slice(rules.prefix.length).replace(/\/$/,'');if(rules.pattern.test(tail))target.value=tail;}
     inputHint();
-    fileUpload.hidden=kind!=='file'||!media.has('document');edit.showModal();prepareAutoIcon();
+    fileUpload.hidden=kind!=='file'||!media.has('document');editBaseline=null;edit.showModal();prepareAutoIcon();editBaseline=editSignature();refreshEditState();
   }
   let choiceGroup='all',choiceIndex=-1;
   function choose(group='all',index=-1,inDaisy=false){editingDaisy=inDaisy;if(index>=0){editButton(index);return;}if(!inDaisy)form.dispatchEvent(new Event('card:begin-insert'));choiceGroup=group;choiceIndex=index;search.value='';filter();chooser.showModal();search.focus();}

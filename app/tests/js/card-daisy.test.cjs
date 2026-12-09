@@ -10,10 +10,10 @@ class Element {
   querySelector(selector){return this.querySelectorAll(selector)[0]||null;}
   querySelectorAll(selector){const match=el=>selector.startsWith('.')?(el.attrs.class||'').split(' ').includes(selector.slice(1)):selector.startsWith('[')?Object.hasOwn(el.attrs,selector.slice(1,-1)):el.tag===selector;return this.children.flatMap(el=>[...(match(el)?[el]:[]),...el.querySelectorAll(selector)]);}
 }
-function fixture(){
+function fixture(globals={}){
   const card=new Element(),daisy=new Element('section',{'data-daisy':''}),toggle=new Element('button',{'data-daisy-toggle':''}),petals=new Element('div',{class:'daisy-petals'});daisy.append(toggle,petals);card.append(daisy);
   const document={currentScript:{src:'https://visiooo.ru/static/card-layout.abc123.js'},createElement:tag=>new Element(tag),createElementNS:(_,tag)=>new Element(tag),querySelectorAll:()=>[],querySelector:()=>null,getElementById:()=>null,addEventListener(){}};
-  const window={CardButtons:require('../../static/card-buttons.js')};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/card-layout.js'),'utf8'),{window,document,URL,location:{href:'https://visiooo.ru/c/mike'},Event});
+  const window={CardButtons:require('../../static/card-buttons.js')};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../../static/card-layout.js'),'utf8'),{window,document,URL,location:{href:'https://visiooo.ru/c/mike'},Event,...globals});
   return {card,daisy,toggle,petals,layout:window.CardLayout};
 }
 
@@ -29,6 +29,22 @@ test('moving a sized photo freezes its own dimensions rather than its header row
  layout.preserveAvatarSize(card,config);
  assert.equal(config.avatarWidth,137);assert.equal(config.blocks.avatar.height,120);
  assert.equal(JSON.parse(JSON.stringify(config)).avatarWidth,137);
+});
+
+test('photo alignment remains stable across scaled previews, repeated renders and parent resizing',()=>{
+ for(const scale of [1,.75,.5])for(const overlap of [false,true])for(const align of ['left','center','right']){
+  let resize;const observed=new Set(),{layout}=fixture({getComputedStyle:()=>({paddingLeft:'20px',paddingRight:'20px'}),ResizeObserver:class{constructor(fn){resize=fn;}observe(el){observed.add(el);}}});
+  const props=new Map(),style={setProperty:(key,value)=>props.set(key,value),getPropertyValue:key=>props.get(key)||'',removeProperty:key=>props.delete(key)},classes=new Set();let width=400;
+  const body={getBoundingClientRect:()=>({left:0,width:width*scale})},cover={dataset:{layoutBlock:'cover'},getBoundingClientRect:body.getBoundingClientRect};
+  const photo={getBoundingClientRect:()=>({left:(40+(parseFloat(props.get('--avatar-offset-x'))||0))*scale,width:100*scale,height:100*scale})};
+  const avatar={dataset:{},style,parentElement:body,previousElementSibling:overlap?cover:null,querySelector:()=>photo,classList:{toggle(){}}};
+  const card={dataset:{},style,offsetWidth:400,getBoundingClientRect:()=>({width:400*scale}),querySelectorAll:()=>[],querySelector:s=>s==='.contact-body>[data-layout-block="avatar"]'||s==='[data-layout-block="avatar"]'?avatar:null,classList:{toggle(key,value){if(value)classes.add(key);else classes.delete(key);},contains:key=>classes.has(key)},dispatchEvent(){}};
+  layout.set(card,{avatarAlign:align,avatarOverlap:50,avatarX:{left:0,center:50,right:100}[align]});
+  const check=()=>{const padding=overlap?0:20,expected=(padding+(width-2*padding-100)*{left:0,center:.5,right:1}[align])*scale;assert.ok(Math.abs(photo.getBoundingClientRect().left-expected)<.01,`${scale}, ${align}, overlap ${overlap}`);};
+  for(let i=0;i<5;i++){layout.refresh(card);check();}
+  if(overlap)assert.equal(props.get('--avatar-overlap'),'50px');
+  assert.ok(observed.has(body));width=320;resize();check();
+ }
 });
 
 test('photo capture handles scaled previews and skips hidden photos',()=>{
