@@ -112,7 +112,7 @@ class FlexibleTemplateTests(TestCase):
         # Uploading another file must not make that draft-only file visible in the catalog.
         other = self.client.post(f'/app/cards/{self.card.pk}/icons/upload', {'file':SimpleUploadedFile('other.svg', SVG)}).json()['id']
         user, workspace = self.customer()
-        page = self.client.get('/app/templates')
+        page = self.client.get(f'/templates/{self.item.pk}/preview')
         url = f'/app/templates/{self.item.pk}/icons/{original.pk}'
         self.assertContains(page, url)
         response = self.client.get(url)
@@ -120,6 +120,12 @@ class FlexibleTemplateTests(TestCase):
         self.assertIn(b'<svg', b''.join(response.streaming_content))
         self.assertEqual(self.client.get(f'/app/templates/{self.item.pk}/icons/{other}').status_code, 404)
         self.assertEqual(self.client.get(f'/app/icon-assets/{original.pk}').status_code, 404)
+        self.client.logout()
+        public_icon = self.client.get(url)
+        self.assertEqual(public_icon.status_code, 200)
+        public_icon.close()
+        self.assertEqual(self.client.get(f'/app/templates/{self.item.pk}/icons/{other}').status_code, 404)
+        self.client.force_login(user)
         self.client.post('/app/templates', {'template_id':self.item.pk})
         card = Card.objects.get(workspace=workspace)
         button = card.draft['buttons'][0]
@@ -149,7 +155,7 @@ class FlexibleTemplateTests(TestCase):
         self.assertTrue(Asset.objects.filter(pk=avatar).exists())
         user, workspace = self.customer()
         url = f'/app/templates/{self.item.pk}/assets/{avatar}'
-        self.assertContains(self.client.get('/app/templates'), url)
+        self.assertContains(self.client.get(f'/templates/{self.item.pk}/preview'), f"/template-photos/{shared['images']['avatar']}.webp")
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(b''.join(response.streaming_content))
@@ -171,6 +177,7 @@ class FlexibleTemplateTests(TestCase):
             buttonLayout='tiles', buttons=[{'kind':'phone','label':'Позвонить','value':'+79001234567'}],
             textBlocks=[{'id':'text-1234abcd','type':'disclosure','title':'Что можно заказать?',
                          'text':'Одежду, обувь и аксессуары'}],
+            blockSettings={'text-1234abcd':{'opacity':60,'style':{'variant':'glass','fontSize':28,'textColor':'#abcdef','backgroundOpacity':45}}},
             blockTitles={'carousel':'Наши покупки','business':'Когда работаем','contacts':''},
             business={'status':'По записи','timezone':'Europe/Moscow',
                       'hours':[{'day':0,'open':'09:00','close':'18:00'}],'background':'#eeeeee'},
@@ -231,6 +238,32 @@ class FlexibleTemplateTests(TestCase):
         card.refresh_from_db()
         for field in ('name','bio','buttons'):
             self.assertEqual(card.draft[field], content[field])
+
+    def test_existing_card_receives_all_template_styles_and_retains_contact_values(self):
+        self.save_buttons([{'kind':'phone','label':'Позвонить','value':'+79001234567',
+                            'style':{'variant':'glass','backgroundOpacity':40,'radius':26}}])
+        self.card.draft.update(
+            textBlocks=[{'id':'text-1234abcd','type':'disclosure','title':'Каталог','text':'Товары'}],
+            blockSettings={'text-1234abcd':{'opacity':55,'style':{'fontSize':30,'textColor':'#abcdef','variant':'glass'}}},
+            blockTitles={'contacts':'Контакты'},
+            typography={'font':'lora','fields':{'name':{'fontSize':28,'color':'#123456'}}})
+        self.card.save()
+        self.send()
+        user, workspace = self.customer()
+        target = create_card(user)
+        content = deepcopy(target.draft)
+        content.update(name='Моё имя',buttonLayout='tiles',buttons=[{'kind':'phone','label':'Мой телефон','value':'+79991234567',
+            'style':{'variant':'outline'}}],typography={'font':'oswald'},blockSettings={'bio':{'opacity':10}})
+        save_card(user,target.pk,target.draft_version,content)
+        target.refresh_from_db()
+        response = self.client.post(f'/app/cards/{target.pk}/templates', {'template_id':self.item.pk,'draft_version':target.draft_version})
+        self.assertEqual(response.status_code,303)
+        target.refresh_from_db()
+        for key in ('blockSettings','blockTitles','typography','textBlocks'):
+            self.assertEqual(target.draft[key],self.item.published_content[key])
+        self.assertEqual(target.draft['buttons'][0]['style'],self.item.published_content['buttons'][0]['style'])
+        self.assertEqual(target.draft['buttons'][0]['value'],'+79991234567')
+        self.assertEqual(target.draft['name'],'Моё имя')
 
     def test_failed_icon_copy_rolls_back_document_and_card(self):
         from cards.blocks import upload_pdf

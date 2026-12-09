@@ -1,6 +1,20 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const responsive=require('../../static/card-responsive.js');
 
+test('four logical columns preserve authored positions across phone and desktop widths',()=>{
+ const buttons=Array.from({length:8},(_,index)=>({dataset:{layoutButton:String(index)}}));
+ const layout={buttons:Object.fromEntries(buttons.map((el,index)=>[String(index),{cells:{width:1,height:1,column:index%4,row:Math.floor(index/4)}}]))};
+ const saved=JSON.stringify(layout),positions=[];
+ for(const width of [220,286,320,390,480,768,1440]){
+  const grid={clientWidth:width,querySelectorAll:()=>buttons};
+  positions.push([...responsive.placements(grid,layout)]);
+  assert.equal(responsive.gridColumns(width),4);
+  const metrics=responsive.gridMetrics(width);assert.ok(Math.abs(metrics.cell*4+metrics.gap*3-width)<0.001);
+ }
+ positions.forEach(value=>assert.deepEqual(value,positions[0]));assert.equal(JSON.stringify(layout),saved);
+ assert.match(responsive.buttonSize({},{}).width,/0\.25/);
+});
+
 test('four tiles fit a narrow element block and resizing keeps neighbours in the same row',()=>{
  const count=responsive.gridColumns(286);assert.equal(count,4);
  const items=Array.from({length:4},(_,i)=>({id:String(i),width:1,height:1,column:0,row:0}));

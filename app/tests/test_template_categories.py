@@ -71,3 +71,27 @@ class TemplateCategoryTests(TestCase):
             if number<3:
                 self.assertIn(urlencode({'category':'Услуги'}),response.context['next_page_url'])
         self.assertEqual(len(set(seen)),13)
+
+    def test_public_catalog_and_detail_show_only_published_templates(self):
+        entries = self.templates()
+        self.client.logout()
+        page = self.client.get('/templates')
+        self.assertContains(page, f'/templates/{entries[0].pk}/preview')
+        self.assertContains(page, f'/templates/{entries[0].pk}')
+        self.assertNotContains(page, entries[-1].name)
+        detail = self.client.get(f'/templates/{entries[0].pk}')
+        self.assertContains(detail, 'Использовать шаблон')
+        self.assertContains(detail, '/accounts/login?next=')
+        preview = self.client.get(f'/templates/{entries[0].pk}/preview')
+        self.assertContains(preview, 'contact-card')
+        self.assertEqual(preview['X-Frame-Options'], 'SAMEORIGIN')
+        self.assertNotContains(preview, 'data-cookie-notice')
+        for suffix in ('', '/preview'):
+            self.assertEqual(self.client.get(f'/templates/{entries[-1].pk}{suffix}').status_code, 404)
+        self.assertEqual(self.client.post('/templates').status_code, 405)
+
+    def test_template_detail_keeps_existing_card_target_and_version(self):
+        entry = self.templates()[0]
+        detail = self.client.get(f'/templates/{entry.pk}', {'card': self.card.pk})
+        self.assertContains(detail, f'action="/app/cards/{self.card.pk}/templates"')
+        self.assertContains(detail, f'name="draft_version" value="{self.card.draft_version}"')

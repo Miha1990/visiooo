@@ -128,10 +128,25 @@ def customer_content(item, content, workspace, saved_keys, *, complete=False):
         for field in [*IMAGE_FIELDS.values(), 'galleryAssetIds']:
             content.pop(field, None)
     else:
+        # Appearance belongs to the selected template, even when the customer
+        # already has typography or disclosure settings in their card.
+        for key in ('blockSettings', 'blockTitles', 'gallerySettings', 'buttonSettings'):
+            if key in blueprint:
+                content[key] = deepcopy(blueprint[key])
+            else:
+                content.pop(key, None)
+        if blueprint.get('buttonLayout'):
+            content['buttonLayout'] = blueprint['buttonLayout']
+        pairs = [*zip(content.get('buttons', []), blueprint.get('buttons', [])),
+                 *zip(content.get('daisy', {}).get('items', []), blueprint.get('daisy', {}).get('items', []))]
+        for current, sample in pairs:
+            for key in ('style', 'icon', 'appearance'):
+                if key in sample:
+                    current[key] = deepcopy(sample[key])
+                else:
+                    current.pop(key, None)
         if blueprint.get('textBlocks'):
             content['textBlocks'] = deepcopy(blueprint['textBlocks'])
-        if blueprint.get('buttonSettings'):
-            content['buttonSettings'] = deepcopy(blueprint['buttonSettings'])
         if blueprint.get('layout'):
             content['layout'] = deepcopy(blueprint['layout'])
         if not initial_buttons(content):
@@ -144,12 +159,14 @@ def customer_content(item, content, workspace, saved_keys, *, complete=False):
             for button in content['daisy']['items']:
                 button['value'] = ''
                 button.pop('extension', None)
-        if blueprint.get('typography') and not content.get('typography'):
+        if blueprint.get('typography'):
             from .typography import text_for
             content['typography'] = deepcopy(blueprint['typography'])
             for key, style in content['typography'].get('fields', {}).items():
                 if text_for(content, key) != text_for(blueprint, key):
                     style.pop('runs', None)
+        else:
+            content.pop('typography', None)
     if not complete:
         gallery = set(content.get('galleryAssetIds', content.get('design', {}).get('carousel', {}).get('photos', [])))
         for block in content.get('textBlocks', []):

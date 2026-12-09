@@ -237,7 +237,6 @@ def send(request, pk):
     return redirect303(f'/app/cards/{pk}/edit')
 
 
-@login_required
 @never_cache
 @require_safe
 def asset(request, pk, asset_id, *, icon=False):
@@ -297,6 +296,50 @@ def catalog(request, pk=None):
             messages.success(request, 'Шаблон применён. Добавьте свои данные и опубликуйте визитку.')
             return redirect303(f'/app/cards/{target.pk}/edit')
         return redirect303(f'/app/cards/{pk}/edit' if card else '/app/templates')
+    return catalog_page(request, card)
+
+
+def template_entry(item):
+    if not item.published_content:
+        return {'item': item, **demo(item.published, item.pk)}
+    content = deepcopy(item.published_content)
+    from .image_slots import IMAGE_FIELDS
+    for slot, field in IMAGE_FIELDS.items():
+        if content.get('design', {}).get('images', {}).get(slot):
+            content.pop(field, None)
+    if content.get('design', {}).get('carousel', {}).get('photos'):
+        content.pop('galleryAssetIds', None)
+    return {'item': item, 'content': content, 'template_preview': item}
+
+
+@require_safe
+def public_catalog(request):
+    return catalog_page(request)
+
+
+@require_safe
+def template_detail(request, pk):
+    item = get_object_or_404(CardTemplate, pk=pk, status='published')
+    card = None
+    if request.GET.get('card') and request.user.is_authenticated:
+        try:
+            card_id = UUID(request.GET['card'])
+        except ValueError:
+            from django.http import Http404
+            raise Http404
+        card = own_card(request.user, card_id)
+    return render(request, 'studio/template_detail.html', {'item': item, 'card': card})
+
+
+@require_safe
+def template_preview(request, pk):
+    item = get_object_or_404(CardTemplate, pk=pk, status='published')
+    response = render(request, 'cards/public.html', {**template_entry(item), 'catalog_preview': True})
+    response['X-Frame-Options'] = 'SAMEORIGIN'
+    return response
+
+
+def catalog_page(request, card=None):
     from .catalog_navigation import category_navigation
     selected_category = request.GET.get('category', '').strip()
     templates = CardTemplate.objects.filter(status='published').defer('draft').order_by('position','name','pk')
@@ -306,11 +349,9 @@ def catalog(request, pk=None):
     from urllib.parse import urlencode
     page=Paginator(templates,6).get_page(request.GET.get('page'))
     page_url=lambda number: '?'+urlencode({'category':selected_category,'page':number})
-    items = [{'item': item, **({'content': item.published_content, 'template_preview': item}
-                              if item.published_content else demo(item.published, item.pk))}
-             for item in page]
+    items = [template_entry(item) for item in page]
     from django.urls import reverse
-    url = reverse('template_catalog', args=[card.pk]) if card else reverse('template_catalog_create')
+    url = reverse('template_catalog', args=[card.pk]) if card else reverse('public_templates') if request.path == '/templates' else reverse('template_catalog_create')
     return render(request, 'studio/catalog.html', {'items': items, 'card': card,'catalog_page':page,
                   'previous_page_url':page_url(page.previous_page_number()) if page.has_previous() else '',
                   'next_page_url':page_url(page.next_page_number()) if page.has_next() else '',

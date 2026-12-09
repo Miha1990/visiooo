@@ -3,11 +3,12 @@
  const banks=new WeakMap(),tileObservers=new WeakMap(),tileSettings=new WeakMap();
  const GRID=Object.freeze({cell:64,gap:10,maxColumns:16,maxRows:8});
  const integer=(value,min,max)=>Math.max(min,Math.min(max,Math.round(Number.isFinite(Number(value))?Number(value):min)));
- const pixels=(count,cell=GRID.cell)=>count*cell+(count-1)*GRID.gap;
+ const pixels=(count,cell=GRID.cell,gap=GRID.gap)=>count*cell+(count-1)*gap;
  function innerWidth(el){const style=root.getComputedStyle?.(el);return Math.max(0,el.clientWidth-(parseFloat(style?.paddingLeft)||0)-(parseFloat(style?.paddingRight)||0));}
- const gridColumns=width=>integer(Math.floor((width+GRID.gap)/(GRID.cell+GRID.gap)),1,GRID.maxColumns);
- function gridMetrics(width){const columns=gridColumns(width),cell=Math.max(0,(width-(columns-1)*GRID.gap)/columns);return {columns,cell,gap:GRID.gap,step:cell+GRID.gap};}
- const snap=(size,delta=0,max=GRID.maxColumns,cell=GRID.cell)=>integer(Math.floor((size+GRID.gap)/(cell+GRID.gap)+0.5)+Math.sign(delta)*Math.floor(Math.abs(delta)/(cell+GRID.gap)+0.5),1,max);
+ // Four logical columns preserve the authored arrangement at every viewport width.
+ const gridColumns=width=>4;
+ function gridMetrics(width){const columns=gridColumns(width),gap=Math.min(GRID.gap,Math.max(0,width)/(columns*2-1)),cell=Math.max(0,(width-(columns-1)*gap)/columns);return {columns,cell,gap,step:cell+gap};}
+ const snap=(size,delta=0,max=GRID.maxColumns,cell=GRID.cell,gap=GRID.gap)=>integer(Math.floor((size+gap)/(cell+gap)+0.5)+Math.sign(delta)*Math.floor(Math.abs(delta)/(cell+gap)+0.5),1,max);
  function pack(items,count,anchor=null){
   count=integer(count,1,GRID.maxColumns);
   const occupied=new Set(),result=new Map();let bottom=0;
@@ -29,7 +30,7 @@
  function enableCells(grid,layout){
   if(layout.containers?.contacts?.mode==='cells')return;
   const bounds=grid.getBoundingClientRect(),scale=bounds.width/Math.max(1,grid.offsetWidth||bounds.width),metrics=gridMetrics(innerWidth(grid));
-  for(const el of contactElements(grid)){const r=el.getBoundingClientRect(),cfg=(layout.buttons??={})[el.dataset.layoutButton]??={};cfg.cells={width:snap(r.width/scale,0,GRID.maxColumns,metrics.cell),height:snap(r.height/scale,0,GRID.maxRows,metrics.cell),column:Math.max(0,Math.round((r.left-bounds.left)/scale/metrics.step)),row:Math.max(0,Math.round((r.top-bounds.top)/scale/metrics.step))};}
+  for(const el of contactElements(grid)){const r=el.getBoundingClientRect(),cfg=(layout.buttons??={})[el.dataset.layoutButton]??={};cfg.cells={width:snap(r.width/scale,0,GRID.maxColumns,metrics.cell,metrics.gap),height:snap(r.height/scale,0,GRID.maxRows,metrics.cell,metrics.gap),column:Math.max(0,Math.round((r.left-bounds.left)/scale/metrics.step)),row:Math.max(0,Math.round((r.top-bounds.top)/scale/metrics.step))};}
   ((layout.containers??={}).contacts??={}).mode='cells';
   commitCells(grid,layout);
  }
@@ -72,7 +73,7 @@
   else if(config.width)width=fraction(config.width);
   else if(legacy)width=fraction(tileSize(config,settings).columns/columns(settings)*100);
   else if(config.shape==='icon')width=(config.iconSize||28)+'px';
-  else width=fraction(settings.mode==='column'?100:index<2?50:100/3);
+  else width=fraction(settings.mode==='column'?100:25);
   let height=config.height?config.height+'px':null;
   if(!height&&settings.mode==='tiles'&&!config.widthMode){const rows=tileSize(config,settings).rows;height=`calc(var(--responsive-cell,64px) * ${rows} + ${gap*(rows-1)}px)`;}
   else if(!height&&config.shape==='icon')height=(config.iconSize||28)+'px';

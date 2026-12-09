@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}{{ item.name }} — Шаблоны визиток{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'template-catalog.css' %}">{% endblock %}
+{% block content %}<section class="shell template-detail">
+<a href="{% if card %}{% url 'template_catalog' card.pk %}{% else %}{% url 'public_templates' %}{% endif %}">← Все шаблоны</a>
+<h1>{{ item.name }}</h1><p>{{ item.description }}</p>
+<iframe class="template-full-preview" src="{% url 'template_preview' item.pk %}" title="Просмотр шаблона {{ item.name }}"></iframe>
+<div class="template-use-panel"><p>Оформление и содержимое шаблона скопируются в вашу визитку. Все элементы можно изменить перед публикацией.</p>
+{% if user.is_authenticated %}<form method="post" action="{% if card %}{% url 'template_catalog' card.pk %}{% else %}{% url 'template_catalog_create' %}{% endif %}">{% csrf_token %}<input type="hidden" name="template_id" value="{{ item.pk }}">{% if card %}<input type="hidden" name="draft_version" value="{{ card.draft_version }}">{% endif %}<button class="button">Использовать шаблон</button></form>
+{% else %}<a class="button" href="/accounts/login?next={{ request.path|urlencode }}">Использовать шаблон</a>{% endif %}
+</div></section>{% endblock %}

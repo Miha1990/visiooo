@@ -43,7 +43,7 @@ test('shared cell metrics and snapping use independent axes and a half-step thre
   assert.deepEqual([grid.snap(64,x),grid.snap(64,y,8)],[w,h]);
  }
  assert.equal(grid.snap(64,10000,3),3);assert.equal(grid.snap(64,-10000),1);
- assert.equal(grid.gridColumns(285),3);assert.equal(grid.gridColumns(286),4);assert.equal(grid.gridColumns(20),1);
+ assert.equal(grid.gridColumns(285),4);assert.equal(grid.gridColumns(286),4);assert.equal(grid.gridColumns(20),4);
 });
 
 test('column count excludes the contact container padding',()=>{
@@ -56,12 +56,12 @@ test('adaptive square cells fill both container edges and resizing snaps to thei
  for(const width of [20,288,300,317,318,358,398,600]){
   const metrics=grid.gridMetrics(width);
   assert.equal(metrics.columns,grid.gridColumns(width));
-  assert.ok(Math.abs(grid.pixels(metrics.columns,metrics.cell)-width)<0.001);
-  assert.equal(metrics.gap,10);
-  assert.equal(grid.snap(metrics.cell,metrics.step/2-0.01,metrics.columns,metrics.cell),1);
+  assert.ok(Math.abs(grid.pixels(metrics.columns,metrics.cell,metrics.gap)-width)<0.001);
+  assert.ok(metrics.gap<=10);
+  assert.equal(grid.snap(metrics.cell,metrics.step/2-0.01,metrics.columns,metrics.cell,metrics.gap),1);
   if(metrics.columns>1){
-   assert.equal(grid.snap(metrics.cell,metrics.step/2,metrics.columns,metrics.cell),2);
-   assert.equal(grid.snap(grid.pixels(2,metrics.cell),-metrics.step/2,metrics.columns,metrics.cell),1);
+   assert.equal(grid.snap(metrics.cell,metrics.step/2,metrics.columns,metrics.cell,metrics.gap),2);
+   assert.equal(grid.snap(grid.pixels(2,metrics.cell,metrics.gap),-metrics.step/2,metrics.columns,metrics.cell,metrics.gap),1);
   }
  }
 });
@@ -94,7 +94,7 @@ test('committing rearranged positions preserves neighbours saved widths on a nar
  grid.commitCells(container,layout,'a');
  assert.equal(layout.buttons.a.cells.width,4);assert.equal(layout.buttons.b.cells.width,4);
  assert.equal(layout.buttons.c.cells.width,1);assert.equal(layout.buttons.c.cells.height,1);
- assert.equal(grid.placements(container,layout).get('a').width,3);
+ assert.equal(grid.placements(container,layout).get('a').width,4);
 });
 
 test('packing mixed sizes never overlaps or exceeds the available columns',()=>{

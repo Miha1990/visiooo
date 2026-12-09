@@ -65,7 +65,8 @@ class AdminCardTemplateTests(TestCase):
         workspace = self.customer()
         response = self.client.get('/app/templates')
         self.assertContains(response, item.name)
-        self.assertContains(response, 'Создать визитку по шаблону')
+        self.assertContains(response, f'/templates/{item.pk}')
+        self.assertContains(self.client.get(f'/templates/{item.pk}'), 'Использовать шаблон')
         response = self.client.post('/app/templates', {'template_id': item.pk})
         card = Card.objects.get(workspace=workspace)
         self.assertEqual(response.status_code, 303)
@@ -83,7 +84,7 @@ class AdminCardTemplateTests(TestCase):
         card.refresh_from_db()
         self.assertEqual(card.draft, snapshot)
         self.assertContains(self.client.get(f'/app/cards/{card.pk}/edit'), item.name)
-        self.assertContains(self.client.get('/app/menu'), '/app/templates')
+        self.assertContains(self.client.get('/app/menu'), '/templates')
         self.assertContains(self.client.get('/app/cards'), '/app/templates')
 
     def test_catalog_hides_unavailable_templates_and_checks_quota(self):
