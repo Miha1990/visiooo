@@ -356,6 +356,16 @@
     const d=dialog(label,form);d.dataset.blockTitleEditor=key;d.append(button('Изменить изображение',()=>upload.click(),'button secondary'),button('Готово',()=>d.close(),'button'));blockEditors.set(key,d);
     if(key==='cover')d.append(button('Расположить фото в рамке',()=>window.CardCoverPosition?.open(),'button secondary'));
     if(key==='avatar')d.append(button('Изменить ракурс фото',()=>window.CardAvatarCrop?.open(),'button secondary'));
+    if(key==='avatar'){
+      const inputs=new Map(),card=editor.querySelector('.contact-card');
+      const sync=()=>{const layout=window.CardLayout.get(card),photo=card.querySelector('.contact-avatar:not(.avatar-photo)');for(const [name,input]of inputs)input.value=name==='width'?layout.avatarWidth||photo?.offsetWidth||96:name==='height'?layout.blocks?.avatar?.height||photo?.offsetHeight||96:layout.blocks?.avatar?.radius??Math.round(parseFloat(getComputedStyle(photo).borderTopLeftRadius)||0);};
+      for(const [name,title,min,max]of [['width','Ширина блока фото, px',44,720],['height','Высота блока фото, px',44,720],['radius','Скругление блока фото, px',0,180]]){
+        const label=node('label',{},title),input=node('input',{type:'number',min,max,step:1,'aria-label':title});inputs.set(name,input);label.append(input);d.append(label);
+        input.oninput=()=>{if(!input.value||!input.checkValidity())return;const layout=window.CardLayout.get(card);window.CardLayout.preserveAvatarSize(card,layout);if(name==='width')layout.avatarWidth=Number(input.value);else{const config=(layout.blocks??={}).avatar??={};config[name]=Number(input.value);if(name==='radius')delete config.shape;}window.CardLayout.set(card,layout);field('layout_data').value=JSON.stringify(layout);field('layout_data').dispatchEvent(new Event('input',{bubbles:true}));};
+      }
+      d.append(node('p',{class:'helptext'},'Задайте размер блока, затем нажмите «Изменить ракурс фото», чтобы двигать и масштабировать фотографию внутри рамки.'));
+      d.addEventListener('toggle',()=>{if(d.open)sync();});
+    }
     if(key==='avatar'){const align=node('select',{'aria-label':'Расположение фото профиля'});for(const [value,title]of [['left','Слева'],['center','По центру'],['right','Справа']])align.append(node('option',{value},title));const label=node('label',{},'Расположение фото вне шапки');label.append(align);d.append(label);align.onchange=()=>{const card=editor.querySelector('.contact-card'),layout=window.CardLayout.get(card);layout.avatarAlign=align.value;window.CardLayout.set(card,layout);field('layout_data').value=JSON.stringify(layout);field('layout_data').dispatchEvent(new Event('input',{bubbles:true}));};d.addEventListener('toggle',()=>{if(d.open)align.value=window.CardLayout.get(editor.querySelector('.contact-card')).avatarAlign||'left';});}
   }
   for(const [key,label]of [['contacts','Контакты'],['socials','Соцсети']]){
