@@ -125,12 +125,10 @@ def response_error(error):
 
 def send_card(user_id, card):
     """Prepare in the authenticated user's bot dialog, never in an arbitrary chat."""
-    content = card.published_revision.content
     launch = f'https://max.ru/{settings.MAX_BOT_USERNAME}?startapp=card_{card.pk.hex}'
-    name = escape(str(content.get('name') or 'Визитка'))
     # MAX removes bot keyboards during forwarding. Put the action in the caption
     # as a named HTML link, and use an actual image rather than a transient preview.
-    payload = {'text': f'<b>{name}</b>\n\n<a href="{escape(launch, quote=True)}">Открыть визитку</a>',
+    payload = {'text': f'Вся информация в одном месте, переходи по ссылке 👇\n\n<a href="{escape(launch, quote=True)}">Открыть визитку</a>',
                'format': 'html', 'notify': False,
                'attachments': [
                    {'type': 'image', 'payload': {'url': f'{settings.PUBLIC_BASE_URL}/max/cards/{card.pk}/preview.png?revision={card.published_revision_id}&format=profile-v3'}},
