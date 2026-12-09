@@ -173,7 +173,7 @@ class FlexibleTemplateTests(TestCase):
         self.card.refresh_from_db()
         content = deepcopy(self.card.draft)
         content.update(
-            name='Байер', bio='Помогу заказать товары', phone='+79001234567',
+            name='Байер', title='Персональный байер', company='Студия покупок', bio='Помогу заказать товары', phone='+79001234567',
             buttonLayout='tiles', buttons=[{'kind':'phone','label':'Позвонить','value':'+79001234567'}],
             textBlocks=[{'id':'text-1234abcd','type':'disclosure','title':'Что можно заказать?',
                          'text':'Одежду, обувь и аксессуары'}],
@@ -228,7 +228,7 @@ class FlexibleTemplateTests(TestCase):
         user, workspace = self.customer()
         card = create_card(user)
         content = deepcopy(card.draft)
-        content.update(name='Моя визитка', bio='Мой текст', buttonLayout='tiles',
+        content.update(name='Моя визитка', title='Моя должность', company='Моя компания', bio='Мой текст', buttonLayout='tiles',
                        buttons=[{'kind':'email','label':'Почта','value':'own@example.test'}])
         save_card(user, card.pk, card.draft_version, content)
         card.refresh_from_db()
@@ -236,7 +236,7 @@ class FlexibleTemplateTests(TestCase):
                                    {'template_id':self.item.pk,'draft_version':card.draft_version})
         self.assertEqual(response.status_code, 303)
         card.refresh_from_db()
-        for field in ('name','bio','buttons'):
+        for field in ('name','title','company','bio','buttons'):
             self.assertEqual(card.draft[field], content[field])
 
     def test_existing_card_receives_all_template_styles_and_retains_contact_values(self):

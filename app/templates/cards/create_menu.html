@@ -1,0 +1,23 @@
+<details class="client-create-menu">
+  <summary class="client-add-card" aria-label="Создать визитку" title="Создать визитку"><span aria-hidden="true">+</span></summary>
+  <div class="client-create-options">
+    <form action="{% url 'dashboard' %}" method="post">{% csrf_token %}<input type="hidden" name="create_mode" value="blank"><button type="submit">Создать с нуля</button></form>
+    <a href="{% url 'template_catalog_create' %}">Создать по шаблону</a>
+    {% if cards %}
+    <details class="client-copy-menu">
+      <summary>Создать копированием</summary>
+      <form action="{% url 'dashboard' %}" method="post">{% csrf_token %}
+        <input type="hidden" name="create_mode" value="copy">
+        {% if cards|length > 1 %}
+        <label for="copy-source-card">Какую визитку скопировать?</label>
+        <select id="copy-source-card" name="source_card" required>{% for item in cards %}<option value="{{ item.pk }}" {% if item.pk == card.pk %}selected{% endif %}>{{ item.draft.name }}{% if item.draft.title %} — {{ item.draft.title }}{% endif %}</option>{% endfor %}</select>
+        {% else %}
+        {% for item in cards %}<input type="hidden" name="source_card" value="{{ item.pk }}"><p>Копия визитки «{{ item.draft.name }}»</p>{% endfor %}
+        {% endif %}
+        <p class="client-copy-hint">Скопируются данные, фотографии, блоки и оформление. У новой визитки будет своя ссылка.</p>
+        <button class="button" type="submit">Создать копию</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+</details>

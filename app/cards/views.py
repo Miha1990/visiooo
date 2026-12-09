@@ -1,4 +1,5 @@
 from io import BytesIO
+from uuid import UUID
 import qrcode
 from django.conf import settings
 from django.contrib import messages
@@ -14,7 +15,7 @@ from accounts.views import redirect303
 from .forms import CardForm, AvatarUploadForm
 from .models import Card
 from .image_slots import IMAGE_FIELDS
-from .services import (workspace_for, own_card, active_subscription, create_card, save_card,
+from .services import (workspace_for, own_card, active_subscription, create_card, duplicate_card, save_card,
                        publish_card, public_card, delete_card, unpublish_card, Conflict)
 from .vcard import render_vcard
 from .blocks import carousel_limit
@@ -53,7 +54,17 @@ def dashboard(request):
     workspace = workspace_for(request.user)
     if request.method == 'POST':
         try:
-            card = create_card(request.user)
+            mode = request.POST.get('create_mode', 'blank')
+            if mode == 'copy':
+                try:
+                    source_id = UUID(request.POST.get('source_card', ''))
+                except (ValueError, TypeError, AttributeError):
+                    raise ValidationError('Выберите визитку для копирования.')
+                card = duplicate_card(request.user, source_id)
+            elif mode == 'blank':
+                card = create_card(request.user)
+            else:
+                raise ValidationError('Выберите способ создания визитки.')
         except ValidationError as error:
             messages.error(request, ' '.join(error.messages))
         else:

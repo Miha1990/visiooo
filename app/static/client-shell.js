@@ -1,4 +1,9 @@
 (() => {
+  const createMenu=document.querySelector('.client-create-menu');
+  if(createMenu){
+    document.addEventListener('click',event=>{if(!createMenu.contains(event.target))createMenu.open=false;});
+    createMenu.addEventListener('keydown',event=>{if(event.key==='Escape'){createMenu.open=false;createMenu.querySelector('summary').focus();}});
+  }
   const qrDialog = document.querySelector('[data-qr-dialog]');
   const portrait = document.querySelector('[data-owner-portrait]');
   document.querySelectorAll('[data-open-qr]').forEach(link => link.addEventListener('click', event => {

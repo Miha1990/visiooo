@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 from django.core.exceptions import ValidationError
 from django.db import transaction, IntegrityError
 from django.shortcuts import get_object_or_404
@@ -43,6 +45,21 @@ def create_card(user):
         raise ValidationError(f'Доступно визиток: {limit}. Для трёх визиток нужен активный Профи.')
     card = Card.objects.create(workspace=workspace)
     CardAddress.objects.create(card=card, address=card.public_id)
+    return card
+
+
+@transaction.atomic
+def duplicate_card(user, pk):
+    Workspace.objects.select_for_update().get(pk=workspace_for(user).pk)
+    source = own_card(user, pk, allow_template=False)
+    content = deepcopy(source.draft)
+    validate_content(content, workspace=source.workspace)
+    card = create_card(user)
+    # Files belong to the same workspace and remain referenced by both cards.
+    # The new card gets its own URL and publication history.
+    card.draft = content
+    card.blocked = source.blocked
+    card.save(update_fields=['draft', 'blocked'])
     return card
 
 
