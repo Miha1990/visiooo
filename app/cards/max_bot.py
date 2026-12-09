@@ -2,6 +2,9 @@
 import hashlib
 import hmac
 import json
+import logging
+from pathlib import Path
+import socket
 import ssl
 import time
 from urllib.error import HTTPError, URLError
@@ -9,6 +12,8 @@ from urllib.parse import parse_qsl, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener, HTTPSHandler
 
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 
 class MaxError(Exception):
@@ -50,6 +55,35 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def ssl_context():
+    # Only the MAX client trusts this additional CA; payments and all other HTTPS
+    # clients retain their system trust. Never fetch certificates during requests.
+    context = ssl.create_default_context()
+    bundled = Path(__file__).with_name('certs') / 'max-ca-bundle.crt'
+    custom = settings.MAX_API_CA_BUNDLE
+    if custom or bundled.is_file():
+        try:
+            context.load_verify_locations(cafile=str(custom or bundled))
+        except (OSError, ssl.SSLError):
+            logger.warning('MAX API certificate bundle is missing or invalid')
+            raise MaxError('Не удалось загрузить сертификаты MAX. Обратитесь к владельцу сервиса.',
+                           status=503, code='ca_bundle_invalid') from None
+    return context
+
+
+def network_error(error):
+    reason = error.reason if isinstance(error, URLError) else error
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        logger.warning('MAX API TLS certificate verification failed')
+        return MaxError('Сервер не доверяет сертификату MAX. Обратитесь к владельцу сервиса.',
+                        status=503, code='tls_certificate')
+    if isinstance(reason, (TimeoutError, socket.timeout)):
+        logger.warning('MAX API connection timed out')
+        return MaxError('MAX не ответил вовремя. Повторите попытку позже.', status=504, code='max_timeout')
+    logger.warning('MAX API connection failed')
+    return MaxError('Нет соединения с MAX. Повторите попытку позже.', status=503, code='max_connection')
+
+
 def send_card(user_id, card):
     """Prepare in the authenticated user's bot dialog, never in an arbitrary chat."""
     content = card.published_revision.content
@@ -64,7 +98,7 @@ def send_card(user_id, card):
                       data=json.dumps(payload, ensure_ascii=False).encode(), method='POST',
                       headers={'Authorization': settings.MAX_BOT_TOKEN, 'Content-Type': 'application/json'})
     try:
-        context = ssl.create_default_context(cafile=settings.MAX_API_CA_BUNDLE)
+        context = ssl_context()
         with build_opener(NoRedirect(), HTTPSHandler(context=context)).open(request, timeout=12) as response:
             raw = response.read(1024 * 1024 + 1)
         if len(raw) > 1024 * 1024:
@@ -75,9 +109,18 @@ def send_card(user_id, card):
             raise ValueError
         return mid
     except HTTPError as error:
+        # Never log Authorization, response bodies, initData or raw exception text.
+        logger.warning('MAX API rejected card preparation: HTTP %s', error.code)
         if error.code == 403:
             raise MaxError('Откройте бота, нажмите «Начать», затем вернитесь к визитке и повторите подготовку.',
                            status=409, code='start_bot') from None
-        raise MaxError('MAX пока не смог подготовить карточку. Повторите попытку позже.') from None
-    except (URLError, OSError, ValueError, KeyError, TypeError):
-        raise MaxError('MAX пока не смог подготовить карточку. Повторите попытку позже.') from None
+        if error.code == 401:
+            raise MaxError('Токен бота MAX недействителен. Обратитесь к владельцу сервиса.', status=503, code='bot_auth') from None
+        if error.code == 429:
+            raise MaxError('MAX ограничил частоту отправки. Повторите через минуту.', status=429, code='max_rate_limit') from None
+        raise MaxError(f'MAX отклонил подготовку карточки (HTTP {error.code}). Обратитесь к владельцу сервиса.', code=f'max_http_{error.code}') from None
+    except (URLError, OSError) as error:
+        raise network_error(error) from None
+    except (ValueError, KeyError, TypeError):
+        logger.warning('MAX API returned an invalid card preparation response')
+        raise MaxError('MAX вернул неполный ответ. Повторите попытку позже.', code='max_response') from None

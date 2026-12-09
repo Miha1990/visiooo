@@ -143,8 +143,8 @@ class MaxRichShareTests(TestCase):
     def test_api_errors_are_localized_without_exposing_credentials(self, opener):
         self.publish()
         for error, code in [(HTTPError('https://api', 403, 'forbidden', {}, None), 'start_bot'),
-                            (HTTPError('https://api', 401, TOKEN, {}, None), 'unavailable'),
-                            (URLError(TOKEN), 'unavailable')]:
+                            (HTTPError('https://api', 401, TOKEN, {}, None), 'bot_auth'),
+                            (URLError(TOKEN), 'max_connection')]:
             opener.return_value.open.side_effect = error
             with self.assertRaises(MaxError) as caught:
                 send_card(123, self.card)

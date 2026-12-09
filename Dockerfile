@@ -5,6 +5,8 @@ ARG BUILD_REVISION=development
 ENV APP_BUILD_REVISION=${BUILD_REVISION}
 COPY requirements.lock requirements.production.txt ./
 RUN pip install --no-cache-dir -r requirements.production.txt
+COPY ops/install_max_ca.py ./ops/install_max_ca.py
+RUN python ops/install_max_ca.py --output app/cards/certs/max-ca-bundle.crt
 COPY card.schema.json ./
 COPY app ./app
 RUN DEBUG=true SERVE_STATIC=true python app/manage.py collectstatic --noinput \

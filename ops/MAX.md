@@ -8,7 +8,7 @@
 2. Развернуть код обычной командой `bash ops/deploy.sh`. Проверить, что `https://visiooo.ru/max/app` доступен по HTTPS и показывает приглашение открыть визитку.
 3. В настройках общего бота подключить URL мини-приложения `https://visiooo.ru/max/app`, выбрать кнопку «Открыть». Порядок: [подключение мини-приложения](https://dev.max.ru/docs/webapps/introduction).
 4. В серверном `app/.env` указать `MAX_BOT_USERNAME=se13354345_1_bot` — без `@`, ссылки и токена. `PUBLIC_BASE_URL` должен содержать публичный HTTPS-адрес сервиса. Применить настройки повторным `bash ops/deploy.sh`.
-5. Для картинки с кнопкой добавить в серверный `app/.env` строку `MAX_BOT_TOKEN=токен_общего_бота`. Токен взять из настроек того же бота на платформе MAX. Не отправлять его в чат и не сохранять в Git. После изменения повторить `bash ops/deploy.sh`. При необходимости отдельного доверенного CA bundle указать `MAX_API_CA_BUNDLE=/путь/в/контейнере/ca-bundle.pem`; файл должен быть доступен веб-контейнеру. TLS-проверка сертификата всегда включена. Актуальный хост API: `https://platform-api2.max.ru` ([требования MAX](https://dev.max.ru/docs-api/methods/POST/messages/)).
+5. Для картинки с кнопкой добавить в серверный `app/.env` строку `MAX_BOT_TOKEN=токен_общего_бота`. Токен взять из настроек того же бота на платформе MAX. Не отправлять его в чат и не сохранять в Git. После изменения повторить `bash ops/deploy.sh`. TLS-проверка сертификата всегда включена. Актуальный хост API: `https://platform-api2.max.ru` ([требования MAX](https://dev.max.ru/docs-api/methods/POST/messages/)).
 6. Открыть кабинет владельца опубликованной визитки, нажать «Отправить в MAX». В мини-приложении нажать «Подготовить карточку», затем «Выбрать получателя» и выбрать тестовый диалог. Проверить на другом устройстве картинку и кнопку «Открыть визитку». Повторить на Android, iOS и в веб-клиенте MAX. Проверить отмену отправки, сохранение контакта и «Открыть в браузере».
 
 Пока `MAX_BOT_USERNAME` пуст, кнопки отправки в MAX скрыты. Без токена остаётся прежняя отправка текстовой ссылки. Для просмотра токен не требуется. Изменения базы данных не нужны.
@@ -35,12 +35,36 @@
 
 ## Локальная проверка
 
+### Ошибка сертификата MAX на сервере
+
+`curl: (60) SSL certificate problem: unable to get local issuer certificate` означает, что клиент не может построить доверенную цепочку сертификата MAX. Для нового API требуется доверие к CA Минцифры; это прямо указано в [документации MAX](https://dev.max.ru/docs-api). Установка сертификата только в Ubuntu не меняет доверие внутри Docker-контейнера.
+
+При сборке Docker-образа `ops/install_max_ca.py` загружает корневой и промежуточный PEM-сертификаты с официального источника Госуслуг `https://gu-st.ru/content/lending/`, проверяет SHA-256 отпечатки DER и сохраняет bundle в `app/cards/certs/max-ca-bundle.crt`. Источник сертификатов: [Госуслуги](https://www.gosuslugi.ru/crt); те же официальные адреса приведены в [инструкции RuStore](https://www.rustore.ru/help/developers/monetization/payment-callback/Preparing-the-server-for-RuStore%20API). При изменении отпечатка сборка останавливается: обновление сертификата требует проверки и изменения pin. Контекст доверия дополняется только у HTTPS-клиента MAX, системное доверие и платёжные запросы остаются прежними. Во время пользовательского запроса сертификаты не скачиваются.
+
+После выкладки исправления и пересборки через `bash ops/deploy.sh` проверить именно веб-контейнер:
+
+```bash
+docker compose --env-file app/.env -f compose.production.yaml exec -T web python manage.py check_max
+```
+
+Команда читает `GET /me`, проверяет HTTPS и соответствие токена имени бота. Не отправляет сообщения и не печатает токен. Для проверки только HTTPS без токена:
+
+```bash
+docker compose --env-file app/.env -f compose.production.yaml exec -T web python manage.py check_max --without-token
+```
+
+HTTP 401 без токена означает, что TLS уже работает. Проверка `curl` на самой Ubuntu может по-прежнему показывать ошибку, поскольку это другое хранилище доверия. При необходимости собственного bundle указать `MAX_API_CA_BUNDLE=/путь/в/контейнере/bundle.crt`; он должен быть доступен веб-контейнеру. По умолчанию переменную оставить пустой. Не отключать проверку сертификатов.
+
+В интерфейсе различаются ошибки сертификата (`tls_certificate`), файла bundle (`ca_bundle_invalid`), тайм-аута (`max_timeout`), соединения (`max_connection`) и HTTP-ответов API. В логи попадают только категория или HTTP-статус, без токена, данных запуска и тела ответа MAX.
+
+### Автоматические проверки
+
 Из `app` с тестовым окружением SQLite:
 
 ```powershell
 $env:DEBUG='true'
 $env:DATABASE_URL=''
-..\.venv\Scripts\python.exe manage.py test tests.test_max_rich_share tests.test_max_app tests.test_client_dashboard tests.test_seo
+..\.venv\Scripts\python.exe manage.py test tests.test_max_tls tests.test_max_rich_share tests.test_max_app tests.test_client_dashboard tests.test_seo
 node --test tests/js/max-app.test.cjs
 ```
 
