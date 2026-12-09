@@ -12,8 +12,8 @@
 .block-disclosure-icon .design-block-icon{position:static!important;margin:0!important}
 .block-disclosure-icon img,.block-disclosure-icon svg{max-width:28px;max-height:28px}
 .block-disclosure-arrow{flex:none;margin-left:auto;font-size:28px;line-height:1;transform:rotate(90deg)}
-.contact-card .block-disclosure-toggle[data-button-font-size=true]>.block-disclosure-arrow{font-size:28px!important}
-.contact-card .block-disclosure-toggle[data-button-font-size=true]>.block-disclosure-icon{font-size:16px!important}
+.contact-card .block-collapsible .block-disclosure-toggle[data-block-disclosure-toggle][data-button-font-size=true]>.block-disclosure-arrow{font-size:28px!important}
+.contact-card .block-collapsible .block-disclosure-toggle[data-block-disclosure-toggle][data-button-font-size=true]>.block-disclosure-icon{font-size:16px!important}
 .block-collapsed>.block-disclosure-toggle .block-disclosure-arrow{transform:none}
 .contact-card .block-collapsed{height:auto!important;min-height:0!important;aspect-ratio:auto!important}
 .contact-card .block-collapsed>:not([data-block-disclosure-toggle]):not(.size-handle):not(.block-move-grip):not([data-inline-edit]){display:none!important}
