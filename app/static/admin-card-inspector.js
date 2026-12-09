@@ -49,9 +49,9 @@
  function updateContentValue(value){if(isButton())window.CardBuilder.updateButton(Number(selectedKey.split(':')[1]),{value});}
  function updateTextContent(){
   if(loading||textPreview.readOnly)return;textSelection=null;
-  if(isButton())window.CardBuilder.updateButton(Number(selectedKey.split(':')[1]),{label:textPreview.value.replace(/[\r\n]/g,'')});
+  if(isButton())window.CardBuilder.updateButton(Number(selectedKey.split(':')[1]),{label:textPreview.value.replace(/\r\n?/g,'\n')});
   else if(isTextBlock())window.CardTextBlocks.update(selectedKey,textPreview.value);
-  else if(selectedKey==='save'){const settings=read('button_settings');(settings.save??={}).label=textPreview.value.replace(/[\r\n]/g,'');field('button_settings').value=JSON.stringify(settings);emit('button_settings');}
+  else if(selectedKey==='save'){const settings=read('button_settings');(settings.save??={}).label=textPreview.value.replace(/\r\n?/g,'\n');field('button_settings').value=JSON.stringify(settings);emit('button_settings');}
  }
  function setValue(input,value){if(input.value!==String(value??''))input.value=value??'';}
  function syncContent(){

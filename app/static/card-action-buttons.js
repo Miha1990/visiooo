@@ -25,7 +25,7 @@
   }
   window.CardTypography?.refresh(card);
  }
- const dialog=node('dialog',{class:'builder-dialog','aria-label':'Оформление кнопки'}),head=node('div',{class:'builder-dialog-head'}),heading=node('h2'),caption=node('input',{type:'text',maxlength:80,'aria-label':'Название кнопки'}),iconButton=button('Выбрать и настроить значок',openIcon),sample=node('div',{class:'button-style-preview'}),sampleButton=node('span'),message=node('p',{class:'builder-error',role:'alert'});
+ const dialog=node('dialog',{class:'builder-dialog','aria-label':'Оформление кнопки'}),head=node('div',{class:'builder-dialog-head'}),heading=node('h2'),caption=node('textarea',{rows:2,maxlength:80,'aria-label':'Название кнопки'}),iconButton=button('Выбрать и настроить значок',openIcon),sample=node('div',{class:'button-style-preview'}),sampleButton=node('span'),message=node('p',{class:'builder-error',role:'alert'});
  head.append(heading,button('Закрыть',()=>dialog.close()));sample.append(sampleButton);dialog.append(head,node('label',{},'Название кнопки'),caption,iconButton,sample,message);form.append(dialog);
  let role='save';
  function persist(){source.value=JSON.stringify(settings);source.dispatchEvent(new Event('input',{bubbles:true}));paint();preview();}

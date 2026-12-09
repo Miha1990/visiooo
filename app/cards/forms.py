@@ -49,7 +49,7 @@ class CardForm(forms.Form):
         initial='#ffffff', widget=forms.TextInput(attrs={'type':'color'}))
     action_kind = forms.ChoiceField(label='Главное действие', required=False,
         choices=[('', 'Без закреплённой кнопки'), ('phone', 'Позвонить'), ('booking', 'Записаться'), ('message', 'Написать')])
-    action_label = forms.CharField(label='Надпись на кнопке', required=False, max_length=60,
+    action_label = forms.CharField(widget=forms.Textarea(attrs={'rows':2}), label='Надпись на кнопке', required=False, max_length=60,
         help_text='Можно оставить пустым — используем название действия.')
     action_target = forms.CharField(label='Номер телефона или ссылка', required=False, max_length=2048,
         widget=forms.TextInput(attrs={'placeholder':'+7 (928) 909-18-17 или t.me/username'}),

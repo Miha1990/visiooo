@@ -47,6 +47,21 @@ class ButtonBuilderTests(TestCase):
         data.update(builder_mode='tiles', button_items=json.dumps(buttons))
         return data
 
+    def test_multiline_button_label_survives_editor_save_and_publication(self):
+        buttons=[{'kind':'phone','label':'Позвонить\nменеджеру','value':'+79991234567',
+                  'icon':{'source':'auto','position':'right'}}]
+        response=self.client.post(f'/app/cards/{self.card.pk}/edit',self.payload(buttons))
+        self.assertEqual(response.status_code,303)
+        self.card.refresh_from_db()
+        self.assertEqual(self.card.draft['buttons'],buttons)
+        publish_card(self.user,self.card.pk,self.card.draft_version)
+        public=Client().get(f'/c/{self.card.public_id}')
+        self.assertContains(public,'Позвонить\nменеджеру')
+        self.assertContains(public,'data-icon-position="right"')
+        for label in ('Текст\tтабуляция','Текст\x00','Текст\x1b'):
+            with self.assertRaises(ValidationError):
+                clean_buttons([{**buttons[0],'label':label}])
+
     def test_removed_media_stays_published_until_next_publication(self):
         upload=fixtures.VisualEditorTests.upload
         self.assertEqual(upload(self,'gallery',photo()).status_code,200)

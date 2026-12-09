@@ -80,11 +80,11 @@
     input.addEventListener('change',()=>{if(input.files.length)upload.requestSubmit();});
   }
   const chooser=dialog('Добавить блок'),search=node('input',{type:'search',placeholder:'Поиск блоков','aria-label':'Поиск блоков',class:'builder-search'}),choices=node('div');chooser.append(search,choices);
-  const edit=dialog('Настройка кнопки',form),caption=node('input',{type:'text',maxlength:80,id:'builder-button-caption'}),target=node('input',{type:'text',maxlength:2048,id:'builder-button-target'}),targetLabel=node('label',{for:target.id},'URL'),error=node('p',{class:'builder-error',role:'alert'});
+  const edit=dialog('Настройка кнопки',form),caption=node('textarea',{rows:2,maxlength:80,id:'builder-button-caption'}),target=node('input',{type:'text',maxlength:2048,id:'builder-button-target'}),targetLabel=node('label',{for:target.id},'URL'),error=node('p',{class:'builder-error',role:'alert'});
   const prefix=node('span',{class:'builder-target-prefix'}),targetRow=node('div',{class:'builder-target-row'}),targetHint=node('p',{class:'builder-target-hint'}),extension=node('input',{type:'text',inputmode:'numeric',maxlength:8,pattern:'[0-9]{0,8}',placeholder:'Добавочный номер',id:'builder-button-extension'}),extensionBox=node('div');
   targetRow.append(prefix,target);extensionBox.append(node('label',{for:extension.id},'Добавочный номер'),extension);
   edit.append(node('label',{for:caption.id},'Название кнопки'),caption,targetLabel,targetRow,targetHint,extensionBox,error);
-  caption.insertAdjacentElement('afterend',node('p',{class:'helptext'},'Оставьте название пустым, чтобы показывать только иконку.'));
+  caption.insertAdjacentElement('afterend',node('p',{class:'helptext'},'Перенос строки — Shift+Enter. Пустое название оставляет только значок.'));
   const sizePanel=node('fieldset',{class:'builder-button-sizing'}),compact=node('input',{type:'checkbox',id:'builder-button-compact'}),iconSize=node('input',{type:'range',min:16,max:64,step:1,value:28,id:'builder-button-icon-size'}),sizeValue=node('output',{for:iconSize.id},'28 px'),compactLabel=node('label',{for:compact.id});
   compactLabel.append(compact,node('span',{},'Кнопка размером со значок'));
   sizePanel.append(node('legend',{},'Размер кнопки и значка'),compactLabel,node('label',{for:iconSize.id},'Размер значка'),iconSize,sizeValue,node('p',{class:'helptext'},'В компактном виде остаётся только значок. Название сохраняется и вернётся при увеличении кнопки.'));

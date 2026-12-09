@@ -40,7 +40,7 @@ def validate_features(content):
     if action:
         href = action_href(action)
         canonical = href[4:] if action['kind'] == 'phone' else href
-        if canonical != action['target'] or any(ord(c) < 32 for c in action['label']):
+        if canonical != action['target'] or any(ord(c) < 32 and c != '\n' for c in action['label']):
             raise ValidationError('Проверьте название и адрес главной кнопки.')
 
 

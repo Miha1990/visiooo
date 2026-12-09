@@ -45,6 +45,7 @@ test('the shared action editor opens, saves its label and accepts library icon c
  window.CardActionButtons.open('save');
  const dialog=form.children[0],caption=dialog.children.find(el=>el.attrs['aria-label']==='Название кнопки');
  assert.equal(dialog.open,true);assert.equal(caption.value,'Сохранить контакт');
+ assert.equal(caption.tag,'textarea');caption.value='Сохранить\nконтакт';await caption.fire('input');assert.equal(JSON.parse(source.value).save.label,'Сохранить\nконтакт');
  caption.value='Контакты адвоката';await caption.fire('input');
  assert.equal(JSON.parse(source.value).save.label,'Контакты адвоката');assert.equal(saveLabel.textContent,'Контакты адвоката');
  await dialog.children.find(el=>el.textContent==='Выбрать и настроить значок').fire('click');

@@ -102,6 +102,7 @@ test('administrator sidebar selects buttons and persists responsive rows, offset
  window.CardInspector.select(undefined,0);
  assert.equal(text.readOnly,false);
  text.value='Новый текст кнопки';await text.fire('input');assert.equal(item.label,'Новый текст кнопки');assert.equal(label.textContent,'Новый текст кнопки');
+ text.value='Первая строка\nВторая строка';await text.fire('input');assert.equal(item.label,'Первая строка\nВторая строка');assert.equal(label.textContent,item.label);
  const destination=find('Адрес или номер');destination.value='+7';await destination.fire('input');assert.equal(item.value,'+7');
  destination.value='+74951234567';await destination.fire('input');assert.equal(item.value,'+74951234567');
  const extension=find('Добавочный номер');extension.value='1a23';await extension.fire('input');assert.equal(item.extension,'123');

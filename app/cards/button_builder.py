@@ -98,7 +98,7 @@ def clean_buttons(value, *, allow_empty=False):
         if not isinstance(item['label'], str) or not isinstance(item['value'], str):
             raise ValidationError('Укажите название и адрес кнопки.')
         kind = item['kind']; label = item['label'].strip(); target = item['value'].strip()
-        if re.search(r'[\x00-\x1f\x7f]',label): raise ValidationError('Название не должно содержать управляющие символы.')
+        if re.search(r'[\x00-\x09\x0b-\x1f\x7f]',label): raise ValidationError('Название не должно содержать управляющие символы.')
         extension = item.get('extension','')
         if not isinstance(extension,str) or (extension and (kind not in ('phone','other_phone') or not re.fullmatch(r'[0-9]{1,8}',extension))):
             raise ValidationError('Добавочный номер — от 1 до 8 цифр, только для телефонного блока.')
