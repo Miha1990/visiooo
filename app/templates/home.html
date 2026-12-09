@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% load static %}
 {% block title %}Электронная визитка — контакты, файлы и видео по одной ссылке{% endblock %}
-{% block extra_head %}<meta name="yandex-verification" content="5f583e14804a4cb5" /><link rel="stylesheet" href="{% static 'landing.css' %}"><script src="{% static 'landing.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'card-preview-frame.css' %}"><script src="{% static 'card-preview-frame.js' %}" defer></script><meta name="yandex-verification" content="5f583e14804a4cb5" /><link rel="stylesheet" href="{% static 'landing.css' %}"><script src="{% static 'landing.js' %}" defer></script>{% endblock %}
 {% block content %}<div class="marketing">
 <section class="m-hero shell">
   <div class="m-hero-copy">
@@ -13,7 +13,7 @@
   </div>
   <div class="m-showcase">
     <div class="m-showcase-label"><span class="m-live-dot"></span> ТАК КЛИЕНТ МОЖЕТ УВИДЕТЬ ВАС</div>
-    <div class="m-live-examples" data-demo-card>{% for example in examples %}<div data-demo-panel="{{ example.slug }}" {% if not forloop.first %}hidden{% endif %}>{% include 'cards/fragment.html' with content=example.content example_assets=example.assets example_qr_url=example.qr_url example_vcard_url=example.vcard_url name_heading="h2" %}<a class="m-live-example-open" href="/examples/{{ example.slug }}">Открыть визитку</a></div>{% endfor %}</div>
+    <div class="m-live-examples" data-demo-card>{% for example in examples %}<div data-demo-panel="{{ example.slug }}" {% if not forloop.first %}hidden{% endif %}><div class="m-example-preview" data-card-preview-frame data-preview-autoheight data-preview-inert><iframe src="{% url 'example' example.slug %}?preview=1" title="{{ example.label }}" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div><a class="m-live-example-open" href="/examples/{{ example.slug }}">Открыть визитку</a></div>{% endfor %}</div>
     <div class="m-theme-picker" role="group" aria-label="Примеры визиток"><button type="button" data-demo-theme="designer" aria-pressed="true">Дизайнер</button><button type="button" data-demo-theme="photographer" aria-pressed="false">Фотограф</button><button type="button" data-demo-theme="property" aria-pressed="false">Эксперт</button></div>
     <p class="m-fine">Ваши контакты, ваши материалы, ваша подача.</p>
   </div>
@@ -56,7 +56,7 @@
 
 <section class="m-section shell" id="examples">
   <div class="m-section-heading"><div><p class="eyebrow">ПОСМОТРИТЕ ГЛАЗАМИ ВАШЕГО КЛИЕНТА</p><h2>Как может выглядеть<br><em>ваше знакомство.</em></h2></div><p>Специалист, автор или предприниматель — у каждого своя история и свои материалы. Посмотрите примеры того, как можно представить себя и своё дело.</p></div>
-  <div class="m-examples-grid">{% for example in examples %}<article class="m-example"><div class="m-example-caption"><strong>{{ example.label }}</strong><span>{{ example.style }}</span></div><div class="m-example-frame">{% include 'cards/fragment.html' with content=example.content example_assets=example.assets example_qr_url=example.qr_url example_vcard_url=example.vcard_url name_heading="h3" %}</div><a class="m-example-open" href="/examples/{{ example.slug }}">Открыть визитку</a></article>{% endfor %}</div>
+  <div class="m-examples-grid">{% for example in examples %}<article class="m-example"><div class="m-example-caption"><strong>{{ example.label }}</strong><span>{{ example.style }}</span></div><div class="m-example-frame" data-card-preview-frame data-preview-autoheight data-preview-inert><iframe src="{% url 'example' example.slug %}?preview=1" title="{{ example.label }}" loading="lazy" tabindex="-1" aria-hidden="true"></iframe></div><a class="m-example-open" href="/examples/{{ example.slug }}">Открыть визитку</a></article>{% endfor %}</div>
   <p><a class="button secondary" href="/examples/premium">Посмотреть визитку с дополнительными возможностями</a></p>
   <p class="m-examples-disclosure">Имена и контакты в примерах вымышлены, фотографии созданы с помощью ИИ. Ваша визитка будет содержать ваши данные.</p>
 </section>

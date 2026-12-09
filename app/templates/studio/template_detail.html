@@ -1,10 +1,10 @@
 {% extends 'base.html' %}{% load static %}
 {% block title %}{{ item.name }} — Шаблоны визиток{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'template-catalog.css' %}">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'card-preview-frame.css' %}"><script src="{% static 'card-preview-frame.js' %}" defer></script><link rel="stylesheet" href="{% static 'template-catalog.css' %}">{% endblock %}
 {% block content %}<section class="shell template-detail">
 <a href="{% if card %}{% url 'template_catalog' card.pk %}{% else %}{% url 'public_templates' %}{% endif %}">← Все шаблоны</a>
 <h1>{{ item.name }}</h1><p>{{ item.description }}</p>
-<iframe class="template-full-preview" src="{% url 'template_preview' item.pk %}" title="Просмотр шаблона {{ item.name }}"></iframe>
+<div class="template-full-preview" data-card-preview-frame><iframe src="{% url 'template_preview' item.pk %}" title="Просмотр шаблона {{ item.name }}"></iframe></div>
 <div class="template-use-panel"><p>{% if card %}Изменится только оформление вашей визитки. Фотографии, контакты, тексты и существующие блоки сохранятся. Новые элементы из шаблона не добавятся.{% else %}Оформление и содержимое шаблона скопируются в вашу визитку. Все элементы можно изменить перед публикацией.{% endif %}</p>
 {% if user.is_authenticated %}<form method="post" action="{% if card %}{% url 'template_catalog' card.pk %}{% else %}{% url 'template_catalog_create' %}{% endif %}">{% csrf_token %}<input type="hidden" name="template_id" value="{{ item.pk }}">{% if card %}<input type="hidden" name="draft_version" value="{{ card.draft_version }}">{% endif %}<button class="button">Использовать шаблон</button></form>
 {% else %}<a class="button" href="/accounts/login?next={{ request.path|urlencode }}">Использовать шаблон</a>{% endif %}

@@ -31,6 +31,15 @@ class ExampleTests(SimpleTestCase):
             self.assertEqual(self.client.get('/examples/customer-secret'+suffix).status_code, 404)
             self.assertEqual(self.client.post('/examples/designer'+suffix).status_code, 405)
 
+    def test_embedded_example_uses_real_card_without_page_controls(self):
+        response = self.client.get('/examples/designer?preview=1')
+        self.assertTemplateUsed(response, 'cards/fragment.html')
+        self.assertContains(response, 'class="card-preview-document"')
+        self.assertNotContains(response, '<header class="example-toolbar">')
+        self.assertNotContains(response, '<aside class="example-about"')
+        self.assertContains(response, static('examples/designer-portrait.webp'))
+        self.assertEqual(response['X-Frame-Options'], 'SAMEORIGIN')
+
     def test_qr_and_contact_point_to_same_example(self):
         with patch('cards.views.qr_response', return_value=HttpResponse(b'png')) as render_qr:
             self.assertEqual(self.client.get('/examples/designer/qr.png').status_code, 200)

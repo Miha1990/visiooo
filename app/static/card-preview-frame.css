@@ -1,0 +1,7 @@
+/* Scale a real card document; never change its layout viewport to fit a thumbnail. */
+[data-card-preview-frame]{position:relative;container-type:inline-size;overflow:hidden}
+[data-card-preview-frame]>iframe{position:absolute;top:0;left:0;display:block;width:390px;max-width:none;height:844px;border:0;transform-origin:top left}
+.template-full-preview[data-card-preview-frame]{width:min(100%,390px);height:auto;min-height:0;max-height:none;aspect-ratio:390/844}
+[data-card-preview-frame][data-preview-inert]>iframe{pointer-events:none}
+.card-preview-document{scrollbar-width:none}
+.card-preview-document::-webkit-scrollbar{display:none}

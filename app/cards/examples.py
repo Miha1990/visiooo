@@ -75,8 +75,11 @@ def detail(request, slug):
     seo = metadata(request, title=f'{example["content"]["name"]} — пример визитки',
                    description=example['content']['title'] + '. Демонстрационный пример оформления электронной визитки.',
                    image=settings.PUBLIC_BASE_URL + static(example['assets']['header']))
-    return render(request, 'cards/example.html', {'example': example, 'seo': seo,
+    response = render(request, 'cards/example.html', {'example': example, 'seo': seo,
+        'catalog_preview': request.GET.get('preview') == '1',
         'example_gallery':example.get('gallery',[]),'example_pdf_url':example.get('pdf_url','')})
+    response['X-Frame-Options'] = 'SAMEORIGIN'
+    return response
 
 
 @require_GET
