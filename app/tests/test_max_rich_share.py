@@ -2,6 +2,7 @@ from datetime import timedelta
 import hashlib
 import hmac
 from io import BytesIO
+from html import unescape
 import json
 import time
 from unittest.mock import patch, MagicMock
@@ -11,6 +12,7 @@ from urllib.parse import urlencode
 from django.core.cache import cache, caches
 from django.test import Client, TestCase, SimpleTestCase, override_settings
 from django.utils import timezone
+from django.utils.html import strip_tags
 from PIL import Image
 
 from cards.max_bot import MaxError, send_card, verified_user, response_error
@@ -143,12 +145,17 @@ class MaxRichShareTests(TestCase):
         send.assert_not_called()
 
     @patch('cards.max_bot.build_opener')
-    def test_api_payload_contains_published_image_and_open_app_button(self, opener):
+    def test_api_payload_contains_real_photo_and_named_caption_link_without_keyboard(self, opener):
+        self.card.draft['name'] = 'Анна <дизайнер> & партнёры'
+        self.card.save(update_fields=['draft'])
         self.publish()
         self.card.draft['name'] = 'Secret draft'
         save_card(self.user, self.card.pk, self.card.draft_version, self.card.draft)
         response = MagicMock()
-        response.read.return_value = b'{"message":{"body":{"mid":"mid.real"}}}'
+        launch = f'https://max.ru/VisioooTestBot?startapp=card_{self.card.pk.hex}'
+        response.read.return_value = json.dumps({'message': {'body': {'mid': 'mid.real',
+            'attachments': [{'type': 'image', 'payload': {'token': 'photo-token'}}],
+            'markup': [{'type': 'link', 'url': launch}]}}}).encode()
         opener.return_value.open.return_value.__enter__.return_value = response
         self.assertEqual(send_card(123, self.card), 'mid.real')
         request = opener.return_value.open.call_args.args[0]
@@ -157,13 +164,43 @@ class MaxRichShareTests(TestCase):
         self.assertEqual(request.get_header('Authorization'), TOKEN)
         self.assertNotIn(TOKEN, request.full_url)
         self.assertNotIn('Secret draft', request.data.decode())
-        self.assertEqual(payload['attachments'][0]['type'], 'share')
-        self.assertNotIn('https://', payload['text'])
-        self.assertNotIn('max.ru', payload['text'])
-        self.assertIn(f'/max/share/{self.card.pk}?revision=', payload['attachments'][0]['payload']['url'])
-        self.assertNotIn('"type": "image"', request.data.decode())
-        self.assertEqual(payload['attachments'][1]['payload']['buttons'], [[{
-            'type': 'open_app', 'text': 'Открыть визитку', 'web_app': 'VisioooTestBot', 'payload': f'card_{self.card.pk.hex}'}]])
+        self.assertEqual(payload['format'], 'html')
+        self.assertIn('&lt;дизайнер&gt; &amp; партнёры', payload['text'])
+        self.assertEqual(unescape(strip_tags(payload['text'])), 'Анна <дизайнер> & партнёры\n\nОткрыть визитку')
+        self.assertNotIn('https://', strip_tags(payload['text']))
+        self.assertIn(f'<a href="{launch}">Открыть визитку</a>', payload['text'])
+        self.assertEqual(len(payload['attachments']), 1)
+        self.assertEqual(payload['attachments'][0]['type'], 'image')
+        self.assertIn(f'/max/cards/{self.card.pk}/preview.png?revision=', payload['attachments'][0]['payload']['url'])
+        self.assertNotIn('inline_keyboard', request.data.decode())
+
+    @patch('cards.max_bot.build_opener')
+    def test_api_success_without_real_photo_or_caption_link_cannot_be_forwarded(self, opener):
+        self.publish()
+        launch = f'https://max.ru/VisioooTestBot?startapp=card_{self.card.pk.hex}'
+        image = {'type': 'image', 'payload': {'token': 'photo-token'}}
+        link = {'type': 'link', 'url': launch}
+        for attachments, markup in [([], []), ([image], []), ([], [link]),
+                                    ([{'type': 'image', 'payload': {}}], [link]),
+                                    ([image], [{'type': 'link', 'url': 'https://another.test'}])]:
+            response = MagicMock()
+            response.read.return_value = json.dumps({'message': {'body': {
+                'mid': 'mid.incomplete', 'text': 'Only a name', 'attachments': attachments, 'markup': markup}}}).encode()
+            opener.return_value.open.return_value.__enter__.return_value = response
+            with self.subTest(attachments=attachments, markup=markup), self.assertRaises(MaxError) as caught:
+                send_card(123, self.card)
+            self.assertEqual(caught.exception.code, 'max_card_incomplete')
+
+    @patch('cards.max_bot.build_opener')
+    def test_name_only_upstream_message_never_returns_a_forwardable_id(self, opener):
+        url = self.publish()
+        response = MagicMock()
+        response.read.return_value = b'{"message":{"body":{"mid":"mid.name-only","text":"Name"}}}'
+        opener.return_value.open.return_value.__enter__.return_value = response
+        result = self.post(url)
+        self.assertEqual(result.status_code, 502)
+        self.assertEqual(result.json()['code'], 'max_card_incomplete')
+        self.assertNotIn('mid', result.json())
 
     @patch('cards.max_bot.build_opener')
     def test_api_errors_are_localized_without_exposing_credentials(self, opener):
@@ -237,11 +274,12 @@ class MaxRichShareTests(TestCase):
         self.card.blocked = True; self.card.save(update_fields=['blocked'])
         self.assertEqual(Client().get(path).status_code, 404)
 
-    @patch('cards.max_bot.send_card', return_value='mid.new-clickable-preview')
-    def test_old_cached_photo_is_not_reused_for_new_preview_format(self, send):
+    @patch('cards.max_bot.send_card', return_value='mid.photo-with-caption-link')
+    def test_cached_name_only_preview_is_not_reused_for_new_caption_format(self, send):
         from django.utils.crypto import salted_hmac
         url = self.publish()
-        old_identity = salted_hmac('max-share-message', f'123:{self.card.published_revision_id}:VisioooTestBot:{TOKEN}').hexdigest()
-        cache.set('max-message:' + old_identity, 'mid.old-photo', 300)
-        self.assertEqual(self.post(url).json()['mid'], 'mid.new-clickable-preview')
+        for namespace in ('max-share-message', 'max-share-preview-v2'):
+            old_identity = salted_hmac(namespace, f'123:{self.card.published_revision_id}:VisioooTestBot:{TOKEN}').hexdigest()
+            cache.set('max-message:' + old_identity, 'mid.old-name-only', 300)
+        self.assertEqual(self.post(url).json()['mid'], 'mid.photo-with-caption-link')
         send.assert_called_once()

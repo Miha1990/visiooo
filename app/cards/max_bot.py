@@ -1,6 +1,7 @@
 """MAX identity validation and a bounded HTTPS client for user-requested cards."""
 import hashlib
 import hmac
+from html import escape
 import json
 import logging
 from pathlib import Path
@@ -125,13 +126,14 @@ def response_error(error):
 def send_card(user_id, card):
     """Prepare in the authenticated user's bot dialog, never in an arbitrary chat."""
     content = card.published_revision.content
-    preview_url = f'{settings.PUBLIC_BASE_URL}/max/share/{card.pk}?revision={card.published_revision_id}'
-    button = {'type': 'open_app', 'text': 'Открыть визитку',
-              'web_app': settings.MAX_BOT_USERNAME, 'payload': f'card_{card.pk.hex}'}
-    payload = {'text': str(content.get('name') or 'Визитка'), 'notify': False,
+    launch = f'https://max.ru/{settings.MAX_BOT_USERNAME}?startapp=card_{card.pk.hex}'
+    name = escape(str(content.get('name') or 'Визитка'))
+    # MAX removes bot keyboards during forwarding. Put the action in the caption
+    # as a named HTML link, and use an actual image rather than a transient preview.
+    payload = {'text': f'<b>{name}</b>\n\n<a href="{escape(launch, quote=True)}">Открыть визитку</a>',
+               'format': 'html', 'notify': False,
                'attachments': [
-                   {'type': 'share', 'payload': {'url': preview_url}},
-                   {'type': 'inline_keyboard', 'payload': {'buttons': [[button]]}},
+                   {'type': 'image', 'payload': {'url': f'{settings.PUBLIC_BASE_URL}/max/cards/{card.pk}/preview.png?revision={card.published_revision_id}'}},
                ]}
     request = Request('https://platform-api2.max.ru/messages?' + urlencode({'user_id': user_id}),
                       data=json.dumps(payload, ensure_ascii=False).encode(), method='POST',
@@ -143,9 +145,22 @@ def send_card(user_id, card):
         if len(raw) > 1024 * 1024:
             raise ValueError
         data = json.loads(raw)
-        mid = data['message']['body']['mid']
+        body = data['message']['body']
+        mid = body['mid']
         if not isinstance(mid, str) or not mid or len(mid) > 512:
             raise ValueError
+        # A successful HTTP status alone does not prove that the share is usable.
+        # Do not let the user forward another name-only message if MAX drops data.
+        attachments = body.get('attachments')
+        markup = body.get('markup')
+        has_image = isinstance(attachments, list) and any(
+            isinstance(item, dict) and item.get('type') == 'image' and isinstance(item.get('payload'), dict)
+            and any(item['payload'].get(key) for key in ('token', 'photo_id', 'url')) for item in attachments)
+        has_link = isinstance(markup, list) and any(isinstance(item, dict) and item.get('type') == 'link' and item.get('url') == launch for item in markup)
+        if not has_image or not has_link:
+            logger.warning('MAX card preparation incomplete: image=%s, caption_link=%s', has_image, has_link)
+            raise MaxError('MAX не подтвердил фото и ссылку в карточке. Отправка остановлена; повторите подготовку позже.',
+                           code='max_card_incomplete')
         return mid
     except HTTPError as error:
         # Never log Authorization, response bodies, initData or raw exception text.

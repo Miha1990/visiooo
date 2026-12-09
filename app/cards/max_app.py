@@ -129,7 +129,7 @@ def prepare_share(request, pk):
             item = published_card(pk)
         except Http404:
             return JsonResponse({'error': 'Визитка недоступна.'}, status=404)
-        identity = salted_hmac('max-share-preview-v2', f'{user_id}:{item.published_revision_id}:{settings.MAX_BOT_USERNAME}:{settings.MAX_BOT_TOKEN}').hexdigest()
+        identity = salted_hmac('max-share-photo-caption-v3', f'{user_id}:{item.published_revision_id}:{settings.MAX_BOT_USERNAME}:{settings.MAX_BOT_TOKEN}').hexdigest()
         key = 'max-message:' + identity
         mid = cache.get(key)
         if mid:

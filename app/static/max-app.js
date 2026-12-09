@@ -60,7 +60,7 @@
        prepared={mid:result.mid,chatType:'DIALOG'};
        rememberShare(win,app,link,true);
       }finally{clearTimeout(timer);}
-      link.textContent='Выбрать получателя';notify('Карточка готова. Нажмите «Выбрать получателя», чтобы отправить превью со ссылкой на визитку.');
+      link.textContent='Выбрать получателя';notify('Карточка готова. Получателю придут фото и кликабельная подпись «Открыть визитку».');
       // MAX requires a user gesture: forwarding happens on the next click,
       // rather than after an asynchronous server request.
       return;
