@@ -53,7 +53,7 @@ class BillingTests(TestCase):
         def response(method, path, payload=None, key=None):
             if method == 'POST':
                 payment = Payment.objects.get(pk=payload['metadata']['order_id'])
-                self.assertEqual(payload['amount'], {'value': '1490.00', 'currency': 'RUB'})
+                self.assertEqual(payload['amount'], {'value': '1488.00', 'currency': 'RUB'})
                 self.assertTrue(payload['capture'])
                 self.assertNotIn('save_payment_method', payload)
                 self.assertEqual(str(key), str(payment.pk))

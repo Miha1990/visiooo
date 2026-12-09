@@ -127,6 +127,17 @@
 .m-plan-top > span { background: #e8edf9; color: #224998; padding: 5px 8px; font-size: 9px; border-radius: 5px; }
 .m-plan-price { font-size: 65px; line-height: 1.1; letter-spacing: -.05em; margin: 28px 0 8px; }
 .m-plan-price > span { font-size: 14px; letter-spacing: 0; color: #53636a; }
+.m-plan-period { display:flex;gap:4px;padding:4px;margin:24px 0 0;min-width:0;border:0;border-radius:12px;background:#edf0e8; }
+.m-plan-period legend { position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+.m-plan-period label { position:relative;flex:1;cursor:pointer; }
+.m-plan-period input { position:absolute;width:1px;height:1px;opacity:0; }
+.m-plan-period span { display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border-radius:9px;font-size:14px; }
+.m-plan-period input:checked+span { background:#fff;color:#2457db;box-shadow:0 1px 5px #172b4d14;font-weight:600; }
+.m-plan-period input:focus-visible+span { outline:3px solid #6286e6;outline-offset:1px; }
+.m-plan-total { margin:0 0 20px;font-size:13px;color:#53636a; }
+.m-plan-year { display:none; }
+.m-plan-card:has(.m-plan-period input[value=year]:checked) .m-plan-month { display:none; }
+.m-plan-card:has(.m-plan-period input[value=year]:checked) .m-plan-year { display:block; }
 .m-plan-card > p:not(.m-plan-price) { font-size: 13px; color: #53636a; }
 .m-plan-card ul { padding: 20px 0; margin: 0; list-style: none; font-size: 12px; border-top: 1px solid var(--m-border); }
 .m-plan-card li { padding: 7px 0 7px 23px; position: relative; }
@@ -142,6 +153,14 @@
 .m-plan-details td:last-child { color: #1f4dbd; font-weight: 600; }
 .m-plan-details .m-fine { font-size: 11px; margin-top: 20px; }
 .m-service-access { margin: 0 0 30px; padding: 24px; border: 1px solid var(--m-border); border-radius: 16px; background: #ffffff80; }
+.m-turnkey { display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:center;gap:40px;margin:40px 0;padding:32px;border:1px solid var(--m-border);border-radius:16px;background:#fff;scroll-margin-top:24px; }
+.m-turnkey h2 { font-size:32px;margin-bottom:16px; }
+.m-turnkey ul { padding-left:20px;line-height:1.9; }
+.m-turnkey-order { min-width:0;padding:24px;border-radius:12px;background:#edf0e8; }
+.m-turnkey-order .m-plan-price { margin-top:0; }
+.m-turnkey-order>.button { width:100%;margin:12px 0; }
+.m-turnkey-order>p:not(.m-plan-price) { font-size:14px; }
+@media(max-width:780px){.m-turnkey{grid-template-columns:minmax(0,1fr);gap:16px;padding:24px}.m-turnkey h2{font-size:28px}.m-turnkey-order{padding:20px}}
 .m-service-access h3 { font-size: 20px; margin: 0 0 14px; }
 .m-service-access p { font-size: 13px; line-height: 1.8; color: #4f6068; }
 .m-service-access a { color: #2457db; text-decoration: underline; text-underline-offset: 3px; }

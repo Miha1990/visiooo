@@ -10,7 +10,7 @@ from workspaces.models import Workspace
 from .models import Payment, Subscription, PaymentNotification
 from . import gateway
 
-PRICES = {'month': Decimal('199.00'), 'year': Decimal('1490.00')}
+PRICES = {'month': Decimal('199.00'), 'year': Decimal('1488.00')}
 
 
 def enabled():

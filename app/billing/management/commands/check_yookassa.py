@@ -50,7 +50,7 @@ class Command(BaseCommand):
                     self.stdout.write('Доступ к API подтверждён. Идентификатор и режим магазина совпадают.')
         self.stdout.write('Уведомления: ' + settings.PUBLIC_BASE_URL.rstrip('/') + '/payments/yookassa/notification')
         self.stdout.write('События: payment.succeeded, payment.canceled, refund.succeeded.')
-        self.stdout.write('Тарифы: 199 ₽ за месяц; 1490 ₽ за год. Автоматических списаний нет.')
+        self.stdout.write('Тарифы: 199 ₽ за месяц; 1488 ₽ за год. Автоматических списаний нет.')
         if problems:
             for problem in problems:
                 self.stderr.write(problem)
