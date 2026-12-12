@@ -36,11 +36,21 @@ def split_text(text):
     return chunks
 
 
+def source_quote(evidence, chunk):
+    """Allow whitespace formatting changes, but retain the actual source span."""
+    if not isinstance(evidence, str) or not evidence.strip():
+        return None
+    words = re.findall(r'\S+', evidence)
+    pattern = r'\s+'.join(re.escape(word) for word in words)
+    match = re.search(pattern, chunk)
+    return match.group() if match else None
+
+
 def _proposal(row, chunk, workspace):
     if not isinstance(row, dict):
         raise ValidationError('Модель вернула некорректную запись.')
-    evidence = row.get('evidence')
-    if not isinstance(evidence, str) or not evidence.strip() or evidence not in chunk:
+    evidence = source_quote(row.get('evidence'), chunk)
+    if evidence is None:
         raise ValidationError('Нет точной цитаты из источника. Повторите анализ или добавьте запись вручную.')
     # Prices/dates in answers must exist in the source quote, not merely in another chunk.
     numbers = lambda value: set(re.findall(r'\d+(?:\.\d+)?', re.sub(r'(?<=\d)[ \u00a0](?=\d)', '', value).replace(',', '.')))
@@ -68,7 +78,7 @@ def _proposal(row, chunk, workspace):
     return form, evidence, notes
 
 
-def analyze_chunk(chunk, workspace):
+def analyze_chunk(chunk, workspace, *, retry=False):
     system = (
         'Extract at most TWO independent factual knowledge records from SOURCE only. Never invent facts. '
         'For each record supply a short customer question and answer, category, alternative questions, '
@@ -80,6 +90,10 @@ def analyze_chunk(chunk, workspace):
         '"warnings":[]}. kind may be faq/company/author/product/service/plan/training/objection/keyword/sales/contacts/restriction/other. '
         'If there are no supported facts, return records=[] and explain in warnings. Keep answers concise.'
     )
+    if retry:
+        system += (' Previous extraction failed validation. Return at most ONE record. '
+                   'Copy evidence verbatim from SOURCE, without paraphrasing or ellipses. '
+                   'Every number in content must occur in evidence.')
     output = get_provider().generate_response([
         {'role': 'system', 'content': system}, {'role': 'user', 'content': 'SOURCE:\n' + chunk}],
         max_output_tokens=512, background=True)
@@ -92,7 +106,19 @@ def analyze_chunk(chunk, workspace):
     warnings = result.get('warnings', [])
     if not isinstance(warnings, list) or len(warnings) > 10 or any(not isinstance(w, str) or len(w) > 300 for w in warnings):
         raise ValidationError('Некорректные предупреждения модели.')
-    return [_proposal(row, chunk, workspace) for row in result['records']], warnings
+    proposals, errors = [], []
+    for row in result['records']:
+        try:
+            proposals.append(_proposal(row, chunk, workspace))
+        except ValidationError as exc:
+            errors.append(' '.join(exc.messages))
+    if errors and not proposals:
+        raise ValidationError(errors)
+    if errors:
+        warnings = list(dict.fromkeys(warnings + [
+            f'Отклонено неподтверждённых записей: {len(errors)}. Проверьте полноту предложений.'
+        ] + errors))[:10]
+    return proposals, warnings
 
 
 def process_training_one():
@@ -129,7 +155,7 @@ def _process_training_one():
         from .services import active_subscription
         if not active_subscription(task.workspace):
             raise ValidationError('Нет активного доступа к чату.')
-        proposals, warnings = analyze_chunk(task.chunks[task.cursor], task.workspace)
+        proposals, warnings = analyze_chunk(task.chunks[task.cursor], task.workspace, retry=task.attempts > 1)
     except AIBusy:
         AIKnowledgeTraining.objects.filter(pk=task.pk, status='running', lease_token=task.lease_token).update(
             status='queued', attempts=max(0, task.attempts - 1), lease_until=None)

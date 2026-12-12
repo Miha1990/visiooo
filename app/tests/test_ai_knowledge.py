@@ -292,6 +292,50 @@ class KnowledgeTests(TestCase):
         self.assertFalse(task.proposals.exists())
 
     @patch('cards.ai_training.get_provider')
+    def test_training_accepts_whitespace_changes_and_keeps_original_quote(self, provider):
+        self.assistant()
+        source = 'Доставка\nстоит 500\u00a0рублей.'
+        task = AIKnowledgeTraining.objects.create(workspace=self.workspace, source='Текст', chunks=[source])
+        provider.return_value.generate_response.return_value = self.model_result('Доставка стоит 500 рублей.')
+        process_training_one()
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'done')
+        self.assertEqual(task.proposals.get().evidence, source)
+
+    @patch('cards.ai_training.get_provider')
+    def test_invalid_proposal_does_not_discard_valid_sibling(self, provider):
+        self.assistant()
+        source = 'Доставка стоит 500 рублей.'
+        task = AIKnowledgeTraining.objects.create(workspace=self.workspace, source='Текст', chunks=[source])
+        output = json.loads(self.model_result(source))
+        invalid = dict(output['records'][0], evidence='Доставка бесплатная.')
+        output['records'].insert(0, invalid)
+        provider.return_value.generate_response.return_value = json.dumps(output)
+        process_training_one()
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'done')
+        self.assertEqual(task.proposals.count(), 1)
+        self.assertTrue(task.warnings)
+        self.assertFalse(task.proposals.get().enabled)
+
+    @patch('cards.ai_training.get_provider')
+    def test_retry_asks_for_one_verbatim_supported_record(self, provider):
+        self.assistant()
+        source = 'Доставка стоит 500 рублей.'
+        task = AIKnowledgeTraining.objects.create(workspace=self.workspace, source='Текст', chunks=[source])
+        provider.return_value.generate_response.return_value = self.model_result('Доставка бесплатная.')
+        process_training_one()
+        task.refresh_from_db()
+        self.assertEqual(task.cursor, 0)
+        task.retry_at = timezone.now() - timedelta(seconds=1)
+        task.save()
+        provider.return_value.generate_response.return_value = self.model_result(source)
+        process_training_one()
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'done')
+        self.assertIn('at most ONE record', provider.return_value.generate_response.call_args.args[0][0]['content'])
+
+    @patch('cards.ai_training.get_provider')
     def test_chat_has_priority_over_training_and_semaphore_enforces_it(self, provider):
         self.assistant()
         AIKnowledgeTraining.objects.create(workspace=self.workspace, source='Текст', chunks=['Фактические данные.'])
