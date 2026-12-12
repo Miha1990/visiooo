@@ -368,6 +368,7 @@ class PromptTests(SimpleTestCase):
         entries = [SimpleNamespace(title='Услуга', content='Подробности ' * 1000)]
         messages = build_messages(config, 'Вопрос ' * 200, entries,
                                   [{'role': 'VISITOR', 'text': 'Старый вопрос' * 1000}])
-        cost = sum(len(m['content'].encode()) + 32 for m in messages)
-        self.assertLessEqual(cost + settings.AI_MAX_OUTPUT_TOKENS + 128, settings.AI_CONTEXT_SIZE)
+        from cards.ai_context import estimate_tokens
+        cost = sum(estimate_tokens(m['content']) + 6 for m in messages) + 3
+        self.assertLessEqual(cost + settings.AI_MAX_OUTPUT_TOKENS + 256, settings.AI_CONTEXT_SIZE)
         self.assertIn('Приоритетная цель', messages[0]['content'])

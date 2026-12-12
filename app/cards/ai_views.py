@@ -13,7 +13,8 @@ from django.views.decorators.http import require_http_methods
 
 from .ai_models import AccountAssistant, CardAIGoals, AIKnowledge, assistant_defaults
 from .ai_assistant import validate_config, MODES, GOALS
-from .ai_goals import GoalFormSet, GoalPolicyForm, card_goals, clean_goals
+from .ai_goals import GoalFormSet, GoalPolicyForm, card_goals, clean_goals, budget_previews
+from .ai_context import load_report
 from .ai_knowledge_views import OPERATIONS, knowledge_action, knowledge_context
 from .ai_provider import AIUnavailable, get_provider
 from .chat_views import owned, locked_workspace, throttle
@@ -106,6 +107,8 @@ def assistant(request):
         'workspace': workspace, 'config': config, 'version': record.version,
         'modes': MODES.items(), 'goals': GOALS.items(), 'error': error, 'notice': notice,
         'goal_cards': cards, 'goal_card': goal_card, 'goal_formset': goal_formset, 'goal_policy': goal_policy,
+        'goal_budget_previews': budget_previews(config, policy),
+        'last_context_report': load_report(workspace, goal_card) if goal_card else None,
         'ai_enabled': settings.AI_ENABLED,
         'legacy_configs': record.legacy_configs,
         'selected_entry': request.GET.get('entry', ''),

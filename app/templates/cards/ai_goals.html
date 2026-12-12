@@ -7,7 +7,7 @@
 <form method="post" class="stack" data-ai-goals>{% csrf_token %}
 <input type="hidden" name="operation" value="goals"><input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="goal_card" value="{{ goal_card.pk }}">
 <p>Выберите одну включённую приоритетную цель и включите нужные дополнительные. ИИ выбирает подходящую цель по смыслу сообщения и истории. Приоритет используется между подходящими целями и не меняет намерение клиента. До 16 целей; ненужные цели можно выключить.</p>
-<p>Пишите условия и инструкции кратко: они должны помещаться в контекст модели. Если текста слишком много, сохранение покажет ошибку и сохранит введённые поля для исправления.</p>
+<p>Сохранение проверяет поля настроек. При обработке сообщения контекст собирается отдельно: одна выбранная цель, релевантные знания и история по доступному бюджету. Стратегия, описание и история при необходимости сокращаются; запреты и инструкции выбранной цели сохраняются полностью.</p>
 {{ goal_policy.primary.errors }}{{ goal_policy.non_field_errors }}
 <label>{{ goal_policy.strategy.label }}{{ goal_policy.strategy }}{{ goal_policy.strategy.errors }}</label>
 <label>{{ goal_policy.forbidden.label }}{{ goal_policy.forbidden }}{{ goal_policy.forbidden.errors }}</label>
@@ -18,5 +18,16 @@
 <p role="status" data-goals-status></p>
 <p>Целевые ссылки предлагаются посетителю, заявки и покупки автоматически не выполняются. При выполнении условий передачи диалог переходит в ожидание владельца. В ручном режиме ИИ готовит подсказку.</p>
 <button class="button">Сохранить цели визитки</button></form>
+<details class="panel" data-ai-context-budget><summary>Расчёт токенов контекста</summary>
+<p>Модель qwen3:4b-instruct. Ниже оценка, а не точное число токенизатора Qwen. Ограничения сервера не изменяются.</p>
+<p>Предпросмотр сохранённых настроек: без сообщения клиента, базы знаний и истории. Каждая цель рассматривается отдельно. Выключенные цели не учитываются. После сохранения расчёт обновится.</p>
+{% for preview in goal_budget_previews %}<details><summary>{{ preview.name }} — {{ preview.report.input_tokens }} токенов входа</summary>
+{% include 'cards/ai_context_budget.html' with report=preview.report %}
+<p>Остаётся для сообщения, знаний и истории: ≈ {{ preview.report.available_tokens }} токенов.</p></details>{% empty %}<p>Нет включённых целей.</p>{% endfor %}
+{% if last_context_report %}<h3>Последняя сборка контекста этой визитки</h3><p>{{ last_context_report.created_at }}. Расчёт на момент запроса; после изменения настроек данные могут отличаться. Диагностика хранится до 24 часов.</p>
+{% if last_context_report.routing %}<h4>Выбор цели</h4>{% include 'cards/ai_context_budget.html' with report=last_context_report.routing %}{% endif %}
+{% if last_context_report.response %}<h4>Формирование ответа</h4>{% include 'cards/ai_context_budget.html' with report=last_context_report.response %}{% endif %}
+{% else %}<p>Диагностика клиентского запроса появится после обращения к ИИ. Содержимое переписки в диагностике не сохраняется.</p>{% endif %}
+</details>
 {% else %}<p>Сначала создайте визитку, чтобы настроить цели.</p>{% endif %}
 </section>

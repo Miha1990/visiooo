@@ -167,13 +167,66 @@ class GoalTests(TestCase):
         answer_question(self.workspace, record.config, 'Сколько стоит обучение?', card=other)
         self.assertNotIn('СЕКРЕТ', json.dumps(provider.return_value.generate_response.call_args_list, default=str, ensure_ascii=False))
 
-    def test_large_goal_settings_are_rejected_instead_of_truncating_rules(self):
+    def test_saving_valid_settings_is_independent_of_context_size(self):
         record = self.assistant()
         policy = self.policy()
         policy['forbidden'] = 'Запрет ' * 140
         response = self.client.post('/app/ai', self.payload(record, policy))
-        self.assertContains(response, 'не помещаются в контекст модели', status_code=422)
-        self.assertFalse(CardAIGoals.objects.exists())
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(CardAIGoals.objects.get(card=self.card).config['forbidden'], policy['forbidden'].strip())
+
+    @override_settings(AI_CONTEXT_SIZE=4096, AI_MAX_OUTPUT_TOKENS=150)
+    def test_all_valid_goal_fields_save_even_if_future_context_needs_reduction(self):
+        record = self.assistant()
+        policy = self.policy()
+        for i in range(9):
+            policy['goals'].append(dict(id=f'custom_extra_{i}', name=f'Цель {i}', enabled=True, priority=50))
+        for goal in policy['goals']:
+            goal.update(enabled=True, description='Описание ' * 44, activation='Условие ' * 49,
+                        keywords='слово ' * 33, instruction='Инструкция ' * 54, action='Действие ' * 22,
+                        handoff='Передать ' * 44, url='https://example.test/catalog')
+        policy.update(strategy='Стратегия ' * 100, forbidden='Запрет ' * 140)
+        response = self.client.post('/app/ai', self.payload(record, policy), follow=True)
+        self.assertContains(response, 'Цели визитки сохранены.')
+        self.assertContains(response, 'Расчёт токенов контекста')
+        self.assertContains(response, 'Резерв ответа: 150')
+        self.assertEqual(len(CardAIGoals.objects.get(card=self.card).config['goals']), 16)
+
+    @patch('cards.ai_assistant.get_provider')
+    def test_runtime_diagnostics_show_counts_only_for_selected_card(self, provider):
+        from cards.ai_context import load_report
+        record = self.assistant()
+        CardAIGoals.objects.create(card=self.card, config=self.policy())
+        provider.return_value.generate_response.side_effect = ['{"goal_id":"products"}', 'Ответ']
+        answer_question(self.workspace, record.config, 'Сколько стоит обучение?', card=self.card)
+        report = load_report(self.workspace, self.card)
+        self.assertIn('routing', report)
+        self.assertIn('response', report)
+        self.assertNotIn('Сколько стоит обучение?', str(report))
+        page = self.client.get(f'/app/ai?card={self.card.pk}')
+        self.assertContains(page, 'Последняя сборка контекста этой визитки')
+        self.assertContains(page, 'Релевантные знания (до 3 записей)')
+        other = create_card(self.owner)
+        self.assertIsNone(self.client.get(f'/app/ai?card={other.pk}').context['last_context_report'])
+
+    @patch('cards.ai_assistant.get_provider')
+    def test_runtime_overflow_hands_off_and_records_exact_components(self, provider):
+        from cards.ai_context import load_report
+        record = self.assistant()
+        policy = self.policy()
+        policy['forbidden'] = '禁' * 1000
+        CardAIGoals.objects.create(card=self.card, config=policy)
+        provider.return_value.generate_response.return_value = '{"goal_id":"products"}'
+        with override_settings(AI_CONTEXT_SIZE=1024, AI_MAX_OUTPUT_TOKENS=150):
+            answer, matched, source = answer_question(self.workspace, record.config, 'Сколько стоит обучение?', card=self.card)
+        self.assertFalse(matched)
+        self.assertEqual(source, 'context_limit')
+        self.assertEqual(answer, record.config['no_answer'])
+        # A routing request is allowed; an overflowing answer prompt is never sent.
+        self.assertEqual(provider.return_value.generate_response.call_count, 1)
+        report = load_report(self.workspace, self.card)['response']
+        self.assertTrue(report['overflow'])
+        self.assertIn('Запреты', report['exceeded_components'])
 
     def test_goal_prompt_stays_inside_context_budget(self):
         from django.conf import settings
@@ -181,19 +234,21 @@ class GoalTests(TestCase):
         policy = self.policy()
         context = goal_context(policy, [policy['goals'][1]], False)
         messages = build_messages(record.config, 'Вопрос ' * 300, [], [], context)
-        cost = sum(len(m['content'].encode()) + 32 for m in messages)
+        from cards.ai_context import estimate_tokens
+        cost = sum(estimate_tokens(m['content']) + 6 for m in messages) + 3
         self.assertLessEqual(cost, settings.AI_CONTEXT_SIZE - settings.AI_MAX_OUTPUT_TOKENS - 256)
 
     @patch('cards.ai_assistant.get_provider')
-    def test_smaller_context_after_save_hands_off_without_dropping_prohibitions(self, provider):
+    def test_smaller_context_after_save_shrinks_dynamic_content(self, provider):
         record = self.assistant()
         CardAIGoals.objects.create(card=self.card, config=self.policy())
+        provider.return_value.generate_response.side_effect = ['{"goal_id":"products"}', 'Ответ']
         with override_settings(AI_CONTEXT_SIZE=2048):
             answer, matched, source = answer_question(self.workspace, record.config, 'Сколько стоит обучение?', card=self.card)
-        self.assertFalse(matched)
-        self.assertEqual(source, 'goals_limit')
-        self.assertEqual(answer, record.config['no_answer'])
-        provider.return_value.generate_response.assert_not_called()
+        self.assertTrue(matched)
+        self.assertEqual(source, 'ollama')
+        self.assertEqual(answer, 'Ответ')
+        self.assertIn('Не обещай скидку.', provider.return_value.generate_response.call_args.args[0][0]['content'])
 
     @patch('cards.ai_assistant.get_provider')
     def test_owner_reply_during_intent_selection_prevents_late_ai_publication(self, provider):

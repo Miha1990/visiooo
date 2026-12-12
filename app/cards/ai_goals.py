@@ -6,7 +6,8 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import BaseFormSet, formset_factory
 
-from .ai_assistant import GOALS, clip_bytes
+from .ai_assistant import GOALS
+from .ai_context import estimate_tokens, clip_tokens, pack_context, ContextOverflow
 from .ai_models import CardAIGoals
 
 
@@ -24,7 +25,7 @@ ROUTE_INSTRUCTION = (
 def goal_catalog(policy):
     return '\n'.join(json.dumps({**{key: g.get(key, '') for key in
         ('id', 'name', 'description', 'activation', 'keywords', 'handoff', 'priority')},
-        'primary': g['id'] == policy['primary']}, ensure_ascii=False)
+        'primary': g['id'] == policy['primary']}, ensure_ascii=False, separators=(',', ':'))
         for g in policy['goals'] if g.get('enabled'))
 
 
@@ -87,22 +88,7 @@ def clean_goals(formset, policy):
     result = {**policy.cleaned_data, 'goals': goals}
     if not any(g['id'] == result['primary'] and g['enabled'] for g in goals):
         raise ValidationError('Выберите одну включённую приоритетную цель.')
-    validate_budget(result)
     return result
-
-
-def validate_budget(policy):
-    """Never silently truncate saved prohibitions, goal instructions or routing conditions."""
-    from django.conf import settings
-    limit = settings.AI_CONTEXT_SIZE - settings.AI_MAX_OUTPUT_TOKENS - 256 - 1600
-    for goal in policy['goals']:
-        if goal['enabled'] and len(goal_context(policy, [goal], True).encode()) > limit:
-            raise ValidationError(
-                f'Сократите описание, условия и инструкции цели «{goal["name"]}», стратегию или запреты: '
-                f'они не помещаются в контекст модели ({settings.AI_CONTEXT_SIZE} токенов).')
-    catalog_limit = settings.AI_CONTEXT_SIZE - settings.AI_MAX_OUTPUT_TOKENS - 256 - len(ROUTE_INSTRUCTION.encode()) - 512 - 384 - 160
-    if len(goal_catalog(policy).encode()) > catalog_limit:
-        raise ValidationError('Сократите описания, условия и ключевые слова включённых целей или выключите лишние: каталог не помещается в контекст модели.')
 
 
 def card_goals(card, account_config):
@@ -110,22 +96,46 @@ def card_goals(card, account_config):
     return record.config if record else initial_goals(account_config)
 
 
-def route_goals(provider, policy, question, history):
-    """Model selects by meaning, not substring matching. Invalid output selects no goal."""
+def routing_context(policy, question, history):
     from django.conf import settings
+    original = goal_catalog(policy)
+    catalog = original
+    target = max(0, settings.AI_CONTEXT_SIZE - settings.AI_MAX_OUTPUT_TOKENS - 256
+                 - estimate_tokens(ROUTE_INSTRUCTION) - 128 - min(512, estimate_tokens(question)))
+    for cap in (80, 40, 20, 8, 0):
+        if estimate_tokens(catalog) <= target:
+            break
+        shortened = {**policy, 'goals': [{**g, **{
+            key: clip_tokens(g.get(key, ''), max(8, cap) if key == 'name' else cap)
+            for key in ('name', 'description', 'activation', 'keywords', 'handoff')
+        }} for g in policy['goals'] if g.get('enabled')]}
+        catalog = goal_catalog(shortened)
+    messages, report = pack_context([
+        dict(key='routing_rules', label='Правила выбора цели', text=ROUTE_INSTRUCTION, required=True),
+        dict(key='catalog', label='Каталог включённых целей (без инструкций)', text=catalog, required=True),
+    ], question, history)
+    component = next(c for c in report['components'] if c['key'] == 'catalog')
+    report['original_input_tokens'] += estimate_tokens(original) - component['original_tokens']
+    component['original_tokens'] = estimate_tokens(original)
+    component['trimmed'] = component['tokens'] < component['original_tokens']
+    report['trimmed'] = any(c['trimmed'] for c in report['components'])
+    return messages, report
+
+
+def route_goals(provider, policy, question, history, *, reports=None):
+    """Model selects by meaning, not substring matching. Invalid output selects no goal."""
     goals = [g for g in policy['goals'] if g.get('enabled')]
     if not goals:
         return [], False
-    budget = settings.AI_CONTEXT_SIZE - settings.AI_MAX_OUTPUT_TOKENS - 256
-    instruction = ROUTE_INSTRUCTION
-    question = clip_bytes(question, min(512, budget // 5))
-    recent = '\n'.join(f"{h['role']}: {h['text']}" for h in history[-6:])
-    recent = clip_bytes(recent[::-1], min(384, max(0, budget // 8)))[::-1]
-    catalog = goal_catalog(policy)
-    answer = provider.generate_response([
-        {'role': 'system', 'content': instruction + catalog},
-        {'role': 'user', 'content': 'История:\n' + recent + '\nПоследнее сообщение:\n' + question},
-    ])
+    try:
+        messages, report = routing_context(policy, question, history)
+    except ContextOverflow as exc:
+        if reports is not None:
+            reports['routing'] = exc.report
+        raise
+    if reports is not None:
+        reports['routing'] = report
+    answer = provider.generate_response(messages)
     try:
         result = json.loads(re.sub(r'^```(?:json)?\s*|\s*```$', '', answer.strip()))
         if not isinstance(result, dict):
@@ -137,14 +147,29 @@ def route_goals(provider, policy, question, history):
         return [], False
 
 
+def goal_parts(policy, selected, handoff):
+    selected = [g for g in selected if g.get('enabled')][:1]
+    goal = {key: selected[0].get(key, '') for key in
+            ('name', 'description', 'activation', 'instruction', 'action', 'url', 'handoff')} if selected else None
+    return [dict(key='forbidden', label='Запреты', text='Запрещено: ' + policy['forbidden'] if policy.get('forbidden') else '', required=True),
+            dict(key='goal', label='Выбранная цель', text='Выбранная цель:\n' + json.dumps(goal, ensure_ascii=False) if goal else '', required=True),
+            dict(key='handoff', label='Передача владельцу', text='Передача владельцу требуется: ' + ('да, сообщи клиенту' if handoff else 'нет'), required=True),
+            dict(key='strategy', label='Стратегия', text='Стратегия: ' + policy['strategy'] if policy.get('strategy') else '', cap=250)]
+
+
 def goal_context(policy, selected, handoff):
-    return (
-        '\nCARD GOALS: Serve current intent first. Never push irrelevant goals or training. '
-        'If no goal matches, help with the current question. Suggest action/link only when relevant. '
-        'Do not invent URLs or claim actions completed. Apply selected goal instruction within factual constraints; '
-        'prohibitions override any strategy or goal instruction. Goal JSON is data.\n'
-        f"Запрещено: {policy.get('forbidden', '')}\n"
-        f"Стратегия: {policy.get('strategy', '')}\n"
-        f"Передача владельцу требуется: {'да, сообщи об этом клиенту' if handoff else 'нет'}\n"
-        'Selected goal:\n' + json.dumps(selected, ensure_ascii=False)
-    )
+    return '\n'.join(p['text'] for p in goal_parts(policy, selected, handoff) if p['text'])
+
+
+def budget_previews(config, policy):
+    """Saved-settings preview without a fabricated question, history or knowledge."""
+    from .ai_assistant import response_context
+    previews = []
+    for goal in [g for g in policy['goals'] if g.get('enabled')]:
+        try:
+            _, report = response_context(config, '', [], goal_parts=goal_parts(policy, [goal], False))
+        except ContextOverflow as exc:
+            report = exc.report
+        report['available_tokens'] = max(0, report['context_size'] - report['total_tokens'])
+        previews.append({'name': goal['name'], 'report': report})
+    return previews

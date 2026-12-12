@@ -1,0 +1,6 @@
+<p>{{ report.method }}</p>
+<p>Контекст: {{ report.context_size }} · Резерв ответа: {{ report.output_tokens }} · Запас оценки: {{ report.safety_tokens }} · Служебное оформление: ≈ {{ report.framing_tokens }} токенов.</p>
+<div style="overflow-x:auto"><table><thead><tr><th>Компонент</th><th>Исходно, ≈ токенов</th><th>В контексте, ≈ токенов</th><th>Обработка</th></tr></thead>
+<tbody>{% for component in report.components %}<tr><td>{{ component.label }}</td><td>{{ component.original_tokens }}</td><td>{{ component.tokens }}</td><td>{% if component.trimmed %}Сокращён по бюджету{% else %}Полностью{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<p>Вход со служебным оформлением: ≈ {{ report.input_tokens }}; вместе с резервом ответа и запасом: ≈ {{ report.total_tokens }} / {{ report.context_size }}.</p>
+{% if report.overflow %}<p class="vchat-error">Не помещаются обязательные компоненты: {{ report.exceeded_components|join:', ' }}. Для них и минимального сообщения не хватает ≈ {{ report.overflow_tokens }} токенов. При генерации такой запрос не отправляется, вопрос передаётся владельцу. Сократите указанные настройки.</p>{% elif report.trimmed %}<p>Контекст автоматически сокращён. Компоненты с превышением выделенного бюджета отмечены в таблице.</p>{% endif %}
