@@ -74,7 +74,8 @@ def _process_one():
                 and job.card.status == 'published' and not job.card.blocked
                 and thread.last_seq == job.message.seq and thread.card_id == job.card_id
                 and (thread.status == 'BOT' and not thread.handoff_notified
-                     or record.config['mode'] == 'manual' and thread.status in ('WAITING', 'ACTIVE')))
+                     or thread.status == 'WAITING'
+                     or record.config['mode'] == 'manual' and thread.status == 'ACTIVE'))
     from .services import active_subscription
     from .chat_views import bot_for
     if (not eligible(config_record, thread) or not active_subscription(job.workspace)

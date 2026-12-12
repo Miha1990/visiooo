@@ -98,6 +98,51 @@ class AssistantTests(TestCase):
         self.assertFalse(CardChatMessage.objects.filter(text='Поздний ответ ИИ').exists())
 
     @patch('cards.ai_assistant.get_provider')
+    def test_auto_assistant_answers_waiting_threads_with_handoff_flag(self, provider):
+        self.assistant()
+        provider.return_value.generate_response.side_effect = AIUnavailable()
+        self.send('Сколько стоит обучение?')
+        process_one()
+        thread = CardChatThread.objects.get()
+        self.assertEqual(thread.status, 'WAITING')
+        self.assertTrue(thread.handoff_notified)
+        provider.return_value.generate_response.side_effect = None
+        provider.return_value.generate_response.return_value = 'Обучение стоит 1000 рублей.'
+        response = self.send('Сколько стоит обучение?').json()
+        self.assertTrue(response['aiPending'])
+        process_one()
+        data = self.visitor.get(self.public).json()
+        self.assertEqual(data['messages'][-1]['text'], 'Обучение стоит 1000 рублей.')
+        self.assertEqual(AIJob.objects.order_by('-created_at').first().status, 'done')
+        self.assertFalse(data['aiPending'])
+
+    @patch('cards.ai_assistant.get_provider')
+    def test_auto_assistant_waiting_reply_is_discarded_when_owner_joins(self, provider):
+        self.assistant()
+        self.visitor.get(self.public)
+        # A previous handoff already exists in this visitor's account conversation.
+        from cards.chat_views import visitor
+        from django.test import RequestFactory
+        request = RequestFactory().get('/')
+        request.COOKIES['visiooo_chat_visitor'] = self.visitor.cookies['visiooo_chat_visitor'].value
+        _, identity = visitor(request)
+        thread = CardChatThread.objects.create(workspace=self.workspace, card=self.card,
+            visitor_hash=identity, status='WAITING', escalated=True, handoff_notified=True)
+        self.send('Сколько стоит обучение?')
+        def intervene(messages):
+            self.post('/app/chats/' + str(thread.pk), {'operation': 'reply', 'message': 'Отвечает владелец',
+                'requestId': str(uuid.uuid4())})
+            return 'Поздний автоматический ответ'
+        provider.return_value.generate_response.side_effect = intervene
+        process_one()
+        self.assertFalse(CardChatMessage.objects.filter(text='Поздний автоматический ответ').exists())
+        self.assertEqual(AIJob.objects.get().status, 'cancelled')
+        # Further automatic messages do not interrupt an ACTIVE owner conversation.
+        self.send('Сколько стоит обучение?')
+        provider.return_value.generate_response.assert_called_once()
+        self.assertEqual(AIJob.objects.count(), 1)
+
+    @patch('cards.ai_assistant.get_provider')
     def test_new_question_supersedes_pending_job_and_retry_deduplicates(self, provider):
         self.assistant()
         provider.return_value.generate_response.return_value = 'Ответ'

@@ -119,7 +119,8 @@ class CardChatTests(TestCase):
         self.assertEqual(failed['status'], 'WAITING')
         self.assertEqual(failed['messages'][-1]['text'], record.config['unavailable'])
         self.send('Ещё вопрос')
-        self.assertEqual(generate.call_count, 3)
+        process_one()
+        self.assertEqual(generate.call_count, 4)
 
     def post(self,url,data,client=None):
         client = client or self.client

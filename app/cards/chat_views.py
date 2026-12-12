@@ -291,14 +291,16 @@ def public_chat(request, public_id):
                         thread.status = 'BOT' if reply['matched'] else 'WAITING'
                         thread.escalated |= not reply['matched']
                 else:
-                    # Once handed off, leave every follow-up for the owner,
-                    # including keywords that would normally trigger a bot answer.
+                    # The owner may still need to join; AI can help in WAITING.
+                    # ACTIVE remains a live owner conversation (manual suggestions only).
                     thread.handoff_notified = True
                     if thread.status != 'ACTIVE':
                         thread.status = 'WAITING'
-                    if assistant and assistant.config['mode'] == 'manual' and settings.AI_ENABLED:
+                    if (assistant and settings.AI_ENABLED and
+                            (thread.status == 'WAITING' or assistant.config['mode'] == 'manual')):
                         from .ai_worker import enqueue
-                        enqueue(message, assistant)
+                        if not enqueue(message, assistant) and assistant.config['mode'] != 'manual':
+                            append(thread, 'BOT', assistant.config['unavailable'])
                 thread.save()
             data = thread_data(thread)
     if not data.get('unchanged'):
