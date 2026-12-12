@@ -41,6 +41,7 @@ class CardChatThread(models.Model):
 class CardChatMessage(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     thread = models.ForeignKey(CardChatThread, on_delete=models.CASCADE, related_name='messages')
+    source_card = models.ForeignKey('cards.Card', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     seq = models.PositiveIntegerField()
     role = models.CharField(max_length=8, choices=[('VISITOR', 'Посетитель'), ('BOT', 'Помощник'), ('OWNER', 'Владелец')])
     text = models.TextField()

@@ -101,6 +101,16 @@ services:
       timeout: 10s
       start_period: 30s
       retries: 5
+  ai-worker:
+    image: visiooo:local
+    restart: unless-stopped
+    mem_limit: 256m
+    logging: *logging
+    env_file: app/.env
+    command: [python, manage.py, process_ai, --watch]
+    depends_on:
+      web:
+        condition: service_healthy
   notifications:
     image: visiooo:local
     restart: unless-stopped

@@ -46,4 +46,5 @@
 .vchat-thread-item .vchat-thread-badges span{display:inline-block;padding:4px 7px;border-radius:8px;font-size:11px;font-weight:600;line-height:1.3}
 .vchat-thread-unread{background:#d62f54;color:#fff}
 .vchat-thread-pending{background:#fff0cf;color:#79520b}
+.ai-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.ai-tabs a{padding:10px 14px;border:1px solid #d5dfdc;border-radius:12px}.ai-tabs a[aria-current=true]{background:#143e32;color:#fff}.vchat-settings .panel[hidden]{display:none}[data-ai-suggestion-text]{white-space:pre-wrap}
 .vchat-receipt{display:inline-block;margin-left:5px;font:700 12px/1 system-ui;letter-spacing:-3px;padding-right:3px;color:#667970}.vchat-receipt[data-state=read]{color:#1d73ce}.vchat-send-status{flex-shrink:0;margin:6px 12px;font:12px/1.4 system-ui;color:#52666e;max-height:52px;overflow:auto}.vchat-send-status[data-state=pending]{color:#8a4c10}.vchat-send-status[hidden]{display:none}

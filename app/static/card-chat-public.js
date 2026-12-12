@@ -16,7 +16,7 @@
     launcher.setAttribute('aria-label','Открыть чат: '+state.bot.title+(state.unreadCount ? '. Непрочитанных сообщений: '+state.unreadCount : ''));
     launcher.classList.toggle('has-unread',!expanded && !!state.unreadCount);
     const notices = {CLOSED:'Диалог завершён. Если появится вопрос, напишите снова.'};
-    notice.textContent = notices[state.status] || ''; notice.hidden = !notice.textContent;
+    notice.textContent = state.aiPending ? 'Помощник готовит ответ…' : notices[state.status] || ''; notice.hidden = !notice.textContent;
     find('[data-chat-subtitle]').textContent = state.needsReply?'Ожидаем ответ владельца':C.statusLabels[state.status];
     C.messages(log, {...state, prepending}, {welcome: greeting ? state.bot.welcome : '', welcomePending: !greeting, onOlder: older});
     markRead();

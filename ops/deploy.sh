@@ -32,7 +32,7 @@ echo "Резервная копия базы проверена: $backup"
 "${dc[@]}" run --rm --no-deps web python manage.py migrate --noinput
 "${dc[@]}" run --rm --no-deps web python manage.py init_push
 "${dc[@]}" run --rm --no-deps web python manage.py install_premium_template
-"${dc[@]}" up -d --wait --wait-timeout 120 web notifications
+"${dc[@]}" up -d --wait --wait-timeout 120 web notifications ai-worker
 # Reload the bind-mounted configuration even if only the file contents changed.
 "${dc[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 120 gateway
 "${dc[@]}" exec -T web python - --base-url http://gateway:8080 --host visiooo.ru --revision "$(git rev-parse HEAD)" < ops/release_smoke.py

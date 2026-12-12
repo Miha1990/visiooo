@@ -129,7 +129,8 @@ def request_id(data):
 
 def append(thread, role, text, key=None):
     thread.last_seq += 1
-    return CardChatMessage.objects.create(thread=thread,seq=thread.last_seq,role=role,text=text,request_id=key)
+    return CardChatMessage.objects.create(thread=thread,seq=thread.last_seq,role=role,text=text,request_id=key,
+                                         source_card_id=thread.card_id)
 
 
 def thread_data(thread, *, owner=False, before=None):
@@ -146,17 +147,29 @@ def thread_data(thread, *, owner=False, before=None):
     last_role=next((m.role for m in reversed(messages) if m.role!='BOT'),None)
     if thread.escalated and thread.status!='CLOSED' and (before or last_role is None):
         last_role=thread.messages.exclude(role='BOT').order_by('-seq').values_list('role',flat=True).first()
+    jobs = ai_jobs(thread)
+    suggestion = next((job for job in jobs if job.status == 'suggested'), None) if owner else None
     return {'id':str(thread.pk), 'name':thread.visitor_name or 'Посетитель', 'status':thread.status,
+            'aiPending': any(job.status in ('pending','running') for job in jobs),
+            **({'aiSuggestion': suggestion.answer if suggestion else ''} if owner else {}),
             'lastSeq':thread.last_seq,'readThrough':thread.visitor_read if owner else thread.owner_read,
             'needsReply':thread.escalated and thread.status!='CLOSED' and (thread.status=='WAITING' or last_role=='VISITOR'),
             'unreadCount':unread, 'hasOlder':older,
             'messages':[{'id':str(m.pk),'seq':m.seq,'role':m.role,'text':m.text,'at':m.created_at.isoformat()} for m in messages]}
 
 
+def ai_jobs(thread):
+    if not hasattr(thread, '_ai_jobs'):
+        from .ai_models import AIJob
+        thread._ai_jobs = list(AIJob.objects.filter(message__thread=thread, message__seq=thread.last_seq))
+    return thread._ai_jobs
+
+
 def polled_thread_data(request, thread, *, owner=False, before=None, bot=None):
     # Permission, publication and add-on checks happen before this comparison.
     # Include read positions and bot greeting, so receipts/settings never go stale.
-    state = [owner, str(thread.pk) if thread else None,
+    ai_state = [(job.status, job.updated_at.isoformat()) for job in ai_jobs(thread)] if thread else []
+    state = [owner, str(thread.pk) if thread else None, ai_state,
              [thread.last_seq, thread.owner_read, thread.visitor_read, thread.status,
               thread.visitor_name, thread.updated_at.isoformat()] if thread else None,
              [bot['title'], bot['welcome']] if bot else None]
@@ -201,7 +214,7 @@ def preview(request):
     if limited is not None:
         return limited
     data = payload(request)
-    return JsonResponse(chatbot_reply(validate_chatbot(data.get('config'),workspace),data.get('message')))
+    return JsonResponse(chatbot_reply(validate_chatbot(data.get('config'),workspace),data.get('message'),allow_ai=False))
 
 
 @require_http_methods(['GET','POST'])
@@ -211,6 +224,10 @@ def public_chat(request, public_id):
     card = available(request,public_id)
     workspace = card.workspace
     bot = bot_for(workspace)
+    from .ai_assistant import active_config
+    assistant = active_config(card)
+    if assistant:
+        bot = {**bot, 'title': assistant.config['name'], 'welcome': assistant.config['welcome']}
     if not bot['enabled']:
         raise Http404
     token, identity = visitor(request)
@@ -231,20 +248,14 @@ def public_chat(request, public_id):
         name = body.get('name','')
         if not isinstance(name,str) or len(name) > 80:
             raise ValidationError('Имя — до 80 символов.')
-        # Generate outside the database transaction; recheck the snapshot before writing.
-        snapshot = CardChatThread.objects.filter(workspace=workspace,visitor_hash=identity).first()
-        snapshot_seq = snapshot.last_seq if snapshot else 0
-        prepared_reply = None
-        if (not snapshot or (snapshot.status in ('BOT', 'CLOSED') and not snapshot.handoff_notified)):
-            if not snapshot or not snapshot.messages.filter(role='VISITOR',request_id=key).exists():
-                history = list(reversed(list(snapshot.messages.order_by('-seq').values('role','text')[:12]))) if snapshot else []
-                prepared_reply = chatbot_reply(bot,text,history=history)
-        prepared_bot = bot
         with transaction.atomic():
             # Serialize thread creation and sends across every card of the account.
             locked_workspace(workspace)
             available(request,public_id)
             bot = bot_for(workspace)
+            assistant = active_config(card)
+            if assistant:
+                bot = {**bot, 'title': assistant.config['name'], 'welcome': assistant.config['welcome']}
             if not bot['enabled']:
                 raise Http404
             thread, _ = CardChatThread.objects.get_or_create(workspace=workspace,visitor_hash=identity,defaults={'card':card})
@@ -252,8 +263,6 @@ def public_chat(request, public_id):
             if duplicate and duplicate.text != text:
                 raise Conflict('Этот идентификатор отправки уже использован для другого сообщения.')
             if not duplicate:
-                if bot != prepared_bot or thread.last_seq != snapshot_seq:
-                    raise Conflict('Диалог изменился. Повторите отправку сообщения.')
                 thread.card = card
                 if name.strip():
                     thread.visitor_name = name.strip()
@@ -263,18 +272,33 @@ def public_chat(request, public_id):
                 # WAITING and ACTIVE belong to the owner even when a legacy
                 # record has no handoff flag. Only bot/new sessions may auto-reply.
                 if thread.status in ('BOT', 'CLOSED') and not thread.handoff_notified:
-                    reply = prepared_reply or chatbot_reply(bot,text,allow_ai=False)
-                    append(thread,'BOT',reply['answer'])
-                    if not reply['matched']:
-                        thread.handoff_notified = True
-                    thread.status = 'BOT' if reply['matched'] else 'WAITING'
-                    thread.escalated |= not reply['matched']
+                    reply = chatbot_reply(bot,text,allow_ai=False)
+                    queued = False
+                    if not reply['matched'] and assistant and settings.AI_ENABLED:
+                        from .ai_worker import enqueue
+                        queued = enqueue(message, assistant)
+                    if queued:
+                        manual = assistant.config['mode'] == 'manual'
+                        thread.status = 'WAITING' if manual else 'BOT'
+                        thread.escalated |= manual
+                        thread.handoff_notified = manual
+                    else:
+                        if not reply['matched'] and assistant:
+                            reply['answer'] = assistant.config['unavailable']
+                        append(thread,'BOT',reply['answer'])
+                        if not reply['matched']:
+                            thread.handoff_notified = True
+                        thread.status = 'BOT' if reply['matched'] else 'WAITING'
+                        thread.escalated |= not reply['matched']
                 else:
                     # Once handed off, leave every follow-up for the owner,
                     # including keywords that would normally trigger a bot answer.
                     thread.handoff_notified = True
                     if thread.status != 'ACTIVE':
                         thread.status = 'WAITING'
+                    if assistant and assistant.config['mode'] == 'manual' and settings.AI_ENABLED:
+                        from .ai_worker import enqueue
+                        enqueue(message, assistant)
                 thread.save()
             data = thread_data(thread)
     if not data.get('unchanged'):
@@ -374,6 +398,8 @@ def conversation(request, thread_id):
             if duplicate and duplicate.text != text:
                 raise Conflict('Идентификатор отправки уже использован.')
             if not duplicate:
+                from .ai_models import AIJob
+                AIJob.objects.filter(message__thread=thread, status__in=['pending','running','suggested']).update(status='cancelled')
                 append(thread,'OWNER',text,key)
                 thread.status = 'ACTIVE'
                 thread.handoff_notified = True
@@ -382,6 +408,8 @@ def conversation(request, thread_id):
             if number(body,'expectedLastSeq') != thread.last_seq:
                 raise Conflict('Пришло новое сообщение. Прочитайте его перед завершением.')
             thread.status = 'CLOSED'
+            from .ai_models import AIJob
+            AIJob.objects.filter(message__thread=thread, status__in=['pending','running','suggested']).update(status='cancelled')
             thread.handoff_notified = False
             thread.owner_read = thread.last_seq
         elif operation == 'read':

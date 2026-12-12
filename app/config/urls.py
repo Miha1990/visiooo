@@ -16,6 +16,7 @@ from cards import studio_views as studio
 from cards import visual_views as visual
 from cards import client_content
 from cards import chat_views as chat
+from cards import ai_views
 from cards import max_app
 from workspaces import push_views as push
 from domains import views as domain_views
@@ -27,6 +28,8 @@ from . import seo
 from workspaces import booking_views as booking
 
 urlpatterns = [
+    path('app/ai', ai_views.index, name='ai_assistants'),
+    path('app/cards/<uuid:pk>/assistant', ai_views.assistant, name='ai_assistant'),
     path('max/app', max_app.entry, name='max_app_entry'),
     path('max/share/<uuid:pk>', max_app.share_preview, name='max_share_preview'),
     path('max/cards/<uuid:pk>', max_app.card, name='max_app_card'),

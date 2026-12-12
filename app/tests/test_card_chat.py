@@ -85,27 +85,39 @@ class CardChatTests(TestCase):
         self.workspace.save(update_fields=['chat_enabled'])
         return CardChatSettings.objects.create(workspace=self.workspace,config=configured_bot())
 
-    @patch('cards.ollama.generate_reply', return_value='Ответ ИИ')
-    def test_ollama_history_retry_keywords_and_handoff(self, generate):
-        from cards.ollama import OllamaUnavailable
-        record = self.enable()
-        record.config['ai'] = {'enabled': True, 'prompt': 'Наши услуги'}
-        record.save()
+    @override_settings(AI_ENABLED=True)
+    @patch('cards.ai_assistant.get_provider')
+    def test_ollama_history_retry_keywords_and_handoff(self, provider):
+        from cards.ai_provider import AIUnavailable
+        from cards.ai_models import CardAssistant, assistant_defaults
+        from cards.ai_worker import process_one
+        self.enable()
+        config = assistant_defaults()
+        config.update(enabled=True, mode='auto', business='Наши услуги')
+        record = CardAssistant.objects.create(card=self.card, config=config)
+        generate = provider.return_value.generate_response
+        generate.return_value = 'Ответ ИИ'
         key = str(uuid.uuid4())
         first = self.send('Что вы умеете?', key=key)
         self.assertEqual(first.status_code, 200)
-        self.assertEqual(first.json()['messages'][-1]['text'], 'Ответ ИИ')
+        self.assertTrue(first.json()['aiPending'])
+        generate.assert_not_called()
+        process_one()
+        self.assertEqual(self.visitor.get(self.public).json()['messages'][-1]['text'], 'Ответ ИИ')
         self.assertEqual(first.json()['status'], 'BOT')
         self.send('Что вы умеете?', key=key)
         generate.assert_called_once()
         self.send('Расскажите подробнее')
-        self.assertEqual(generate.call_args.args[2][0]['text'], 'Что вы умеете?')
+        process_one()
+        self.assertIn('Что вы умеете?', [m['content'] for m in generate.call_args.args[0]])
         self.send('доставка')
         self.assertEqual(generate.call_count, 2)
-        generate.side_effect = OllamaUnavailable()
-        failed = self.send('Новый вопрос').json()
+        generate.side_effect = AIUnavailable()
+        self.send('Новый вопрос')
+        process_one()
+        failed = self.visitor.get(self.public).json()
         self.assertEqual(failed['status'], 'WAITING')
-        self.assertEqual(failed['messages'][-1]['text'], record.config['fallback'])
+        self.assertEqual(failed['messages'][-1]['text'], record.config['unavailable'])
         self.send('Ещё вопрос')
         self.assertEqual(generate.call_count, 3)
 

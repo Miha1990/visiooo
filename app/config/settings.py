@@ -22,6 +22,20 @@ OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').rstrip(
 OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', '').strip()
 OLLAMA_API_KEY = os.getenv('OLLAMA_API_KEY', '').strip()
 OLLAMA_TIMEOUT = max(1, min(45, int(os.getenv('OLLAMA_TIMEOUT', '30'))))
+AI_ENABLED = os.getenv('AI_ENABLED', 'false').lower() == 'true'
+AI_PROVIDER = os.getenv('AI_PROVIDER', 'ollama').strip()
+AI_BASE_URL = os.getenv('AI_BASE_URL', os.getenv('OLLAMA_BASE_URL', '')).rstrip('/')
+AI_CHAT_MODEL = os.getenv('AI_CHAT_MODEL', OLLAMA_MODEL or 'qwen3:4b-instruct').strip()
+AI_EMBEDDING_MODEL = os.getenv('AI_EMBEDDING_MODEL', 'bge-m3').strip()
+AI_API_KEY = os.getenv('AI_API_KEY', OLLAMA_API_KEY).strip()
+AI_REQUEST_TIMEOUT = max(1, min(300, int(os.getenv('AI_REQUEST_TIMEOUT', '60'))))
+AI_CONNECT_TIMEOUT = max(1, min(30, int(os.getenv('AI_CONNECT_TIMEOUT', '5'))))
+AI_MAX_CONCURRENT_REQUESTS = max(1, min(8, int(os.getenv('AI_MAX_CONCURRENT_REQUESTS', '1'))))
+AI_MAX_OUTPUT_TOKENS = max(16, min(1024, int(os.getenv('AI_MAX_OUTPUT_TOKENS', '150'))))
+AI_CONTEXT_SIZE = max(2048, min(32768, int(os.getenv('AI_CONTEXT_SIZE', '4096'))))
+AI_TEMPERATURE = float(os.getenv('AI_TEMPERATURE', '0.2'))
+if not 0 <= AI_TEMPERATURE <= 2:
+    raise ImproperlyConfigured('AI_TEMPERATURE must be between 0 and 2')
 # One shared MAX bot; an empty username keeps MAX sharing hidden until connected.
 MAX_BOT_USERNAME = os.getenv('MAX_BOT_USERNAME', '').strip().lstrip('@')
 MAX_BOT_TOKEN = os.getenv('MAX_BOT_TOKEN', '').strip()

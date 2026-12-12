@@ -1,4 +1,44 @@
 from django.contrib import admin
+from .ai_models import CardAssistant, AIKnowledge, AIJob
+
+
+@admin.register(CardAssistant)
+class CardAssistantAdmin(admin.ModelAdmin):
+    list_display = ['card', 'version', 'updated_at']
+    readonly_fields = ['card', 'config', 'version', 'updated_at']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AIKnowledge)
+class AIKnowledgeAdmin(admin.ModelAdmin):
+    list_display = ['title', 'card', 'kind', 'enabled', 'indexed_at']
+    list_filter = ['kind', 'enabled']
+    search_fields = ['title']
+    readonly_fields = ['card', 'kind', 'title', 'content', 'enabled', 'version', 'embedding', 'embedding_model', 'indexed_at', 'updated_at']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AIJob)
+class AIJobAdmin(admin.ModelAdmin):
+    list_display = ['id', 'card', 'status', 'source', 'attempts', 'created_at']
+    list_filter = ['status', 'source']
+    readonly_fields = [field.name for field in AIJob._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 from .models import Card, CardRevision, PhysicalCard, PhysicalCardEvent
 from .models import CardTemplate, TemplateIcon
 from .models import SiteTrafficDay

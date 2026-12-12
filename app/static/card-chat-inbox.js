@@ -49,6 +49,12 @@
     find('[data-thread-name]').textContent = state.name;
     find('[data-thread-status]').textContent = state.status==='CLOSED'?C.statusLabels.CLOSED:state.needsReply?'Нужен ваш ответ':C.statusLabels[state.status];
     C.messages(log,{...state,prepending},{mine:'OWNER',onOlder:older}); markRead();
+    const suggestion = find('[data-ai-suggestion-panel]');
+    if (suggestion) {
+      suggestion.hidden = !state.aiSuggestion && !state.aiPending;
+      find('[data-ai-suggestion-text]').textContent = state.aiSuggestion || 'ИИ готовит подсказку…';
+      find('[data-ai-use-suggestion]').hidden = !state.aiSuggestion;
+    }
   }
   function accept(data) {
     if (state && data.lastSeq < state.lastSeq) return;
@@ -105,6 +111,11 @@
     finally { lock(false); form.querySelector('button').textContent = pending.has(id) ? 'Повторить' : 'Отправить'; }
   });
   text.addEventListener('input',() => { if (selected) drafts.set(selected,text.value);if(!pending.has(selected))sendStatus(''); });
+  find('[data-ai-use-suggestion]')?.addEventListener('click',() => {
+    if (busy || pending.has(selected) || !state?.aiSuggestion) return;
+    if (text.value.trim() && !window.confirm('Заменить ваш черновик подсказкой ИИ?')) return;
+    text.value = state.aiSuggestion; drafts.set(selected,text.value); text.focus();
+  });
   find('[data-chat-close]').addEventListener('click',async () => {
     if (!state || busy) return;
     const id = selected; generation++; lock(true);
