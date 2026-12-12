@@ -4,12 +4,13 @@
   const panels = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
   const submitted = document.getElementById('ai-submitted');
   const post = submitted ? JSON.parse(submitted.textContent) : null;
-  const initial = post && post.operation !== 'settings' ? '#ai-knowledge' : location.hash;
+  const initial = post?.operation === 'goals' ? '#ai-goals' : post && post.operation !== 'settings' ? '#ai-knowledge' : location.hash;
   function show(hash) {
     if (!links.some(a => a.getAttribute('href') === hash)) hash = '#ai-main';
     panels.forEach(panel => { panel.hidden = '#' + panel.id !== hash; });
-    document.querySelector('[data-ai-config]').hidden = hash === '#ai-knowledge';
-    document.querySelector('[data-ai-check]').hidden = hash === '#ai-knowledge';
+    const separateForm = ['#ai-knowledge', '#ai-goals'].includes(hash);
+    document.querySelector('[data-ai-config]').hidden = separateForm;
+    document.querySelector('[data-ai-check]').hidden = separateForm;
     links.forEach(a => a.setAttribute('aria-current', String(a.getAttribute('href') === hash)));
   }
   links.forEach(link => link.addEventListener('click',event => {
@@ -20,6 +21,31 @@
     const panel = event.target.closest('.panel'); if (panel) show('#' + panel.id);
   }, true);
   show(initial);
+  const goals = document.querySelector('[data-ai-goals]');
+  goals?.querySelector('[data-add-goal]').addEventListener('click', () => {
+    const total = goals.elements.namedItem('goals-TOTAL_FORMS');
+    const index = Number(total.value);
+    const status = goals.querySelector('[data-goals-status]');
+    if (index >= 16) { status.textContent = 'Можно добавить до 16 целей. Ненужные цели можно выключить.'; return; }
+    const template = document.getElementById('ai-empty-goal');
+    const fragment = template.content.cloneNode(true);
+    fragment.querySelectorAll('*').forEach(element => {
+      for (const attr of ['name', 'id', 'for']) {
+        if (element.hasAttribute(attr)) element.setAttribute(attr, element.getAttribute(attr).replaceAll('__prefix__', String(index)));
+      }
+    });
+    const id = 'custom_' + crypto.randomUUID();
+    fragment.querySelector('[name="goals-' + index + '-id"]').value = id;
+    fragment.querySelector('[name="primary"]').value = id;
+    fragment.querySelector('[name="goals-' + index + '-enabled"]').checked = true;
+    fragment.querySelector('[data-goal-row]').open = true;
+    goals.querySelector('[data-goal-list]').append(fragment);
+    total.value = String(index + 1);
+    goals.elements.namedItem('goals-' + index + '-name').focus();
+    status.textContent = 'Новая цель добавлена в форму. Заполните её и сохраните цели визитки.';
+  });
+  // Bound goal forms are rendered by Django with their field errors and values.
+  if (post?.operation === 'goals') return;
   const saved = document.getElementById('ai-submitted');
   if (!saved) return;
   const data = JSON.parse(saved.textContent);

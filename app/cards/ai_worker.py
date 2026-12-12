@@ -89,7 +89,7 @@ def _process_one():
         if job.attempts > 2 or job.created_at < now - timedelta(minutes=5):
             answer, matched, source = config['unavailable'], False, 'expired'
         else:
-            answer, matched, source = answer_question(job.workspace, config, job.message.text, history)
+            answer, matched, source = answer_question(job.workspace, config, job.message.text, history, card=job.card)
     except AIBusy:
         AIJob.objects.filter(pk=job.pk, lease_token=job.lease_token, status='running').update(
             status='pending', attempts=F('attempts') - 1, updated_at=timezone.now())

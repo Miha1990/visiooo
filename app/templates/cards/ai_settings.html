@@ -25,11 +25,9 @@
 <label>Сообщение при недоступности ИИ<textarea name="unavailable" maxlength="2000" required>{{ config.unavailable }}</textarea></label></div>
 <div class="panel" id="ai-mode"><h2>Режим работы</h2><label>Режим<select name="mode">{% for value,label in modes %}<option value="{{ value }}" {% if config.mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <p>Ручной режим готовит подсказку в диалогах: её можно изменить и отправить. Полуавтоматический отвечает только при совпадении с известным вопросом. Автоматический и менеджер по продажам используют базу знаний. Ответы по кодовым словам продолжают работать первыми.</p></div>
-<div class="panel" id="ai-goals"><h2>Цели ассистента</h2><label>Приоритетная цель<select name="goal">{% for value,label in goals %}<option value="{{ value }}" {% if config.goal == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
-<label>Пользовательская цель<textarea name="custom_goal" maxlength="400">{{ config.custom_goal }}</textarea></label>
-<p>Ассистент консультирует и предлагает следующий шаг. Запись, отправку заявки и оплату подтверждает владелец.</p></div>
 <button class="button">Сохранить настройки</button></form>
 <form method="post" data-ai-check>{% csrf_token %}<input type="hidden" name="operation" value="check"><p><button class="button secondary">Проверить сервер и модели</button></p></form>
+{% include 'cards/ai_goals.html' %}
 <section class="panel" id="ai-knowledge"><h2>База знаний аккаунта</h2>
 <p role="status">Сохранено записей: {{ entries|length }}. Включено: {{ enabled_entries_count }}.</p>
 <p>Вопросы и ответы, информация о компании и описания услуг для всех ваших чатов. До 300 записей. Для добавления заполните форму ниже и нажмите «Добавить запись в базу знаний».</p>

@@ -39,6 +39,13 @@ class AccountAssistant(models.Model):
         verbose_name_plural = 'ИИ-ассистенты чатов аккаунтов'
 
 
+class CardAIGoals(models.Model):
+    """Per-card goals; account assistant and knowledge remain shared."""
+    card = models.OneToOneField('cards.Card', on_delete=models.CASCADE, related_name='ai_goals')
+    config = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class AIKnowledge(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     workspace = models.ForeignKey('workspaces.Workspace', on_delete=models.CASCADE, related_name='ai_knowledge')

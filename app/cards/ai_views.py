@@ -1,19 +1,23 @@
 """Owner controls. Destination/model selection always stays server-side."""
+import uuid
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.http import Http404
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from .ai_models import AccountAssistant, AIKnowledge, assistant_defaults
+from .ai_models import AccountAssistant, CardAIGoals, AIKnowledge, assistant_defaults
 from .ai_assistant import validate_config, MODES, GOALS
+from .ai_goals import GoalFormSet, GoalPolicyForm, card_goals, clean_goals
 from .ai_provider import AIUnavailable, get_provider
 from .chat_views import owned, locked_workspace, throttle
 from .services import Conflict, own_card
+from .models import Card
 
 
 def version(value):
@@ -30,6 +34,18 @@ def assistant(request):
     workspace = owned(request)
     record, _ = AccountAssistant.objects.get_or_create(workspace=workspace)
     config = record.config
+    cards = Card.objects.filter(workspace=workspace, template__isnull=True).exclude(status='deleted').order_by('created_at', 'pk')
+    card_id = request.POST.get('goal_card') if request.method == 'POST' and request.POST.get('operation') == 'goals' else request.GET.get('card')
+    if card_id:
+        try:
+            card_id = uuid.UUID(card_id)
+        except (ValueError, TypeError, AttributeError):
+            raise Http404
+    goal_card = get_object_or_404(cards, pk=card_id) if card_id else cards.first()
+    policy = card_goals(goal_card, config)
+    goals_bound = request.method == 'POST' and request.POST.get('operation') == 'goals'
+    goal_formset = GoalFormSet(request.POST if goals_bound else None, initial=policy['goals'], prefix='goals')
+    goal_policy = GoalPolicyForm(request.POST if goals_bound else None, initial=policy)
     error, notice, status = '', '', 200
     if request.method == 'POST':
         try:
@@ -52,10 +68,18 @@ def assistant(request):
                         raise Conflict('Настройки изменились. Обновите страницу.')
                     if operation == 'settings':
                         raw = {key: request.POST.get(key, '') for key in assistant_defaults()}
+                        # Old clients may still send these fields; the new goals form is per-card.
+                        for key in ('goal', 'custom_goal'):
+                            raw[key] = request.POST.get(key, record.config.get(key, assistant_defaults()[key]))
                         raw.update(enabled=request.POST.get('enabled') == 'on',
                                    max_length=version(request.POST.get('max_length')))
                         config = validate_config(raw)
                         record.config = config
+                    elif operation == 'goals':
+                        if goal_card is None or not request.POST.get('goal_card'):
+                            raise ValidationError('Выберите визитку для сохранения целей.')
+                        goal_config = clean_goals(goal_formset, goal_policy)
+                        CardAIGoals.objects.update_or_create(card=goal_card, defaults={'config': goal_config})
                     elif operation in ('knowledge', 'delete'):
                         entry_id = request.POST.get('entry_id')
                         entry = get_object_or_404(AIKnowledge, workspace=workspace, pk=entry_id) if entry_id else None
@@ -83,6 +107,9 @@ def assistant(request):
                     from .ai_worker import invalidate_jobs
                     invalidate_jobs(workspace)
                 target = reverse('ai_assistants')
+                if operation == 'goals':
+                    messages.success(request, 'Цели визитки сохранены.')
+                    return redirect(f'{target}?card={goal_card.pk}#ai-goals')
                 if operation == 'knowledge':
                     messages.success(request, 'Запись базы знаний сохранена. Отправьте вопрос в чате ещё раз, чтобы проверить ответ.')
                     return redirect(f'{target}?entry={entry.pk}#ai-knowledge')
@@ -101,6 +128,7 @@ def assistant(request):
     return render(request, 'cards/ai_settings.html', {
         'workspace': workspace, 'config': config, 'version': record.version, 'entries': entries,
         'modes': MODES.items(), 'goals': GOALS.items(), 'error': error, 'notice': notice,
+        'goal_cards': cards, 'goal_card': goal_card, 'goal_formset': goal_formset, 'goal_policy': goal_policy,
         'ai_enabled': settings.AI_ENABLED,
         'legacy_configs': record.legacy_configs,
         'selected_entry': request.GET.get('entry', ''),

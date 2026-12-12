@@ -1,0 +1,22 @@
+<section class="panel" id="ai-goals"><h2>Цели ассистента для визитки</h2>
+<p>Основные настройки и база знаний общие для аккаунта. Цели, стратегия и запреты сохраняются отдельно для выбранной визитки.</p>
+<form method="get" action="{% url 'ai_assistants' %}#ai-goals" class="stack">
+<label>Визитка<select name="card">{% for card in goal_cards %}<option value="{{ card.pk }}" {% if card.pk == goal_card.pk %}selected{% endif %}>{{ card }} · {{ card.public_id }}</option>{% endfor %}</select></label>
+<button class="button secondary">Открыть цели визитки</button></form>
+{% if goal_card %}
+<form method="post" class="stack" data-ai-goals>{% csrf_token %}
+<input type="hidden" name="operation" value="goals"><input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="goal_card" value="{{ goal_card.pk }}">
+<p>Выберите одну включённую приоритетную цель и включите нужные дополнительные. ИИ выбирает подходящую цель по смыслу сообщения и истории. Приоритет используется между подходящими целями и не меняет намерение клиента. До 16 целей; ненужные цели можно выключить.</p>
+<p>Пишите условия и инструкции кратко: они должны помещаться в контекст модели. Если текста слишком много, сохранение покажет ошибку и сохранит введённые поля для исправления.</p>
+{{ goal_policy.primary.errors }}{{ goal_policy.non_field_errors }}
+<label>{{ goal_policy.strategy.label }}{{ goal_policy.strategy }}{{ goal_policy.strategy.errors }}</label>
+<label>{{ goal_policy.forbidden.label }}{{ goal_policy.forbidden }}{{ goal_policy.forbidden.errors }}</label>
+{{ goal_formset.management_form }}{{ goal_formset.non_form_errors }}
+<div data-goal-list>{% for form in goal_formset %}{% include 'cards/ai_goal_fields.html' %}{% endfor %}</div>
+<template id="ai-empty-goal">{% include 'cards/ai_goal_fields.html' with form=goal_formset.empty_form %}</template>
+<button type="button" class="button secondary" data-add-goal>Добавить пользовательскую цель</button>
+<p role="status" data-goals-status></p>
+<p>Целевые ссылки предлагаются посетителю, заявки и покупки автоматически не выполняются. При выполнении условий передачи диалог переходит в ожидание владельца. В ручном режиме ИИ готовит подсказку.</p>
+<button class="button">Сохранить цели визитки</button></form>
+{% else %}<p>Сначала создайте визитку, чтобы настроить цели.</p>{% endif %}
+</section>

@@ -1,0 +1,6 @@
+<details class="panel" data-goal-row {% if form.errors or form.enabled.value %}open{% endif %}>
+<summary>{{ form.name.value|default:'Новая пользовательская цель' }}{% if form.enabled.value %} · включена{% else %} · выключена{% endif %}</summary>
+{{ form.id }}{{ form.id.errors }}
+<label class="vchat-check"><input type="radio" name="primary" value="{{ form.id.value|default:'' }}" {% if goal_policy.primary.value == form.id.value %}checked{% endif %} required> Приоритетная цель</label>
+{% for field in form.visible_fields %}<label>{{ field.label }}{{ field }}{{ field.errors }}</label>{% endfor %}
+</details>
