@@ -221,6 +221,44 @@ class AssistantTests(TestCase):
         self.assertEqual(AIJob.objects.get().status, 'cancelled')
         self.assertEqual(CardChatThread.objects.get().status, 'WAITING')
 
+    @patch('cards.ai_assistant.get_provider')
+    def test_saved_faq_is_visible_and_answers_new_message_without_index(self, provider):
+        record = self.assistant()
+        AIKnowledge.objects.filter(workspace=self.workspace).delete()
+        # Reproduce an unanswered question before the owner adds the missing facts.
+        self.send('Как заказать доставку?')
+        process_one()
+        self.assertEqual(AIJob.objects.get().source, 'unknown')
+        response = self.client.post('/app/ai', {
+            'operation': 'knowledge', 'version': record.version, 'kind': 'faq',
+            'title': 'Как заказать доставку?', 'content': 'Напишите адрес менеджеру.',
+            'entry_enabled': 'on'}, follow=True)
+        entry = AIKnowledge.objects.get(workspace=self.workspace)
+        self.assertContains(response, 'Запись базы знаний сохранена.')
+        self.assertContains(response, 'Сохранено записей: 1. Включено: 1.')
+        self.assertContains(response, 'Напишите адрес менеджеру.')
+        self.assertContains(response, '<details open>', html=False)
+        self.assertIn(f'?entry={entry.pk}#ai-knowledge', response.redirect_chain[0][0])
+        self.assertIsNone(entry.indexed_at)
+        provider.return_value.generate_response.assert_not_called()
+        provider.return_value.generate_response.return_value = entry.content
+        self.assertTrue(self.send(entry.title).json()['aiPending'])
+        process_one()
+        self.assertIn(entry.content, provider.return_value.generate_response.call_args.args[0][0]['content'])
+        public = self.visitor.get(self.public).json()
+        self.assertEqual(public['messages'][-1]['text'], entry.content)
+        self.assertFalse(public['aiPending'])
+
+    def test_invalid_faq_does_not_report_saved_or_create_entry(self):
+        record = self.assistant()
+        response = self.client.post('/app/ai', {
+            'operation': 'knowledge', 'version': record.version, 'kind': 'faq',
+            'title': 'Новый вопрос', 'content': '', 'entry_enabled': 'on'})
+        self.assertEqual(response.status_code, 422)
+        self.assertFalse(AIKnowledge.objects.filter(title='Новый вопрос').exists())
+        self.assertContains(response, 'Заполните тип', status_code=422)
+        self.assertNotContains(response, 'Запись базы знаний сохранена.', status_code=422)
+
     def test_gate_requires_chat_access_and_owner(self):
         self.assertEqual(self.client.get('/app/ai').status_code, 404)
         self.assistant()

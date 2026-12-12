@@ -29,16 +29,22 @@
 <label>Пользовательская цель<textarea name="custom_goal" maxlength="400">{{ config.custom_goal }}</textarea></label>
 <p>Ассистент консультирует и предлагает следующий шаг. Запись, отправку заявки и оплату подтверждает владелец.</p></div>
 <button class="button">Сохранить настройки</button></form>
-<form method="post">{% csrf_token %}<input type="hidden" name="operation" value="check"><p><button class="button secondary">Проверить сервер и модели</button></p></form>
-<section class="panel" id="ai-knowledge"><h2>База знаний аккаунта</h2><p>Вопросы и ответы, информация о компании и описания услуг для всех ваших чатов. До 300 записей. Поисковый индекс обновляет фоновый обработчик. Пока модель эмбеддингов не установлена, используется поиск по словам.</p>
-{% for entry in entries %}<details><summary>{{ entry.get_kind_display }}: {{ entry.title }}{% if not entry.enabled %} · выключено{% elif not entry.indexed_at %} · ожидает индексации{% endif %}</summary>
+<form method="post" data-ai-check>{% csrf_token %}<input type="hidden" name="operation" value="check"><p><button class="button secondary">Проверить сервер и модели</button></p></form>
+<section class="panel" id="ai-knowledge"><h2>База знаний аккаунта</h2>
+<p role="status">Сохранено записей: {{ entries|length }}. Включено: {{ enabled_entries_count }}.</p>
+<p>Вопросы и ответы, информация о компании и описания услуг для всех ваших чатов. До 300 записей. Для добавления заполните форму ниже и нажмите «Добавить запись в базу знаний».</p>
+<p>После сохранения отправьте вопрос в чате ещё раз. Старые сообщения автоматически не обрабатываются. Точный вопрос из включённой записи доступен сразу; для поиска по смыслу дождитесь индексации. В ручном режиме ответ появится как подсказка владельцу в диалогах.</p>
+{% if not config.enabled or config.mode == 'off' %}<p class="vchat-notice">Ассистент выключен в настройках аккаунта. Включите его и выберите режим работы, чтобы он использовал базу знаний.</p>{% endif %}
+{% for entry in entries %}<article class="panel" id="knowledge-{{ entry.pk }}">
+<p><strong>{{ entry.title }}</strong></p><p>{{ entry.content|truncatechars:240|linebreaksbr }}</p>
+<details {% if selected_entry == entry.pk|stringformat:"s" %}open{% endif %}><summary>{{ entry.get_kind_display }}: {{ entry.title }}{% if not entry.enabled %} · выключено{% elif not entry.indexed_at %} · сохранено, ожидает индексации{% else %} · сохранено, проиндексировано{% endif %}</summary>
 <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="entry_id" value="{{ entry.pk }}">
 <label>Тип<select name="kind"><option value="faq" {% if entry.kind == 'faq' %}selected{% endif %}>Вопрос и ответ</option><option value="company" {% if entry.kind == 'company' %}selected{% endif %}>Компания</option><option value="service" {% if entry.kind == 'service' %}selected{% endif %}>Услуга</option></select></label>
 <label>Вопрос или заголовок<input name="title" value="{{ entry.title }}" maxlength="200" required></label><label>Ответ или описание<textarea name="content" rows="5" maxlength="4000" required>{{ entry.content }}</textarea></label>
 <label class="vchat-check"><input type="checkbox" name="entry_enabled" {% if entry.enabled %}checked{% endif %}> Использовать</label>
-<div><button name="operation" value="knowledge" class="button secondary">Сохранить запись</button> <button name="operation" value="delete" class="text-button" formnovalidate>Удалить запись</button></div></form></details>{% empty %}<p>Знаний пока нет.</p>{% endfor %}
+<div><button name="operation" value="knowledge" class="button secondary">Сохранить запись</button> <button name="operation" value="delete" class="text-button" formnovalidate>Удалить запись</button></div></form></details></article>{% empty %}<p>Знаний пока нет.</p>{% endfor %}
 <h3>Добавить знание</h3><form method="post" class="stack" data-ai-knowledge>{% csrf_token %}<input type="hidden" name="operation" value="knowledge"><input type="hidden" name="version" value="{{ version }}">
 <label>Тип<select name="kind"><option value="faq">Вопрос и ответ</option><option value="company">Компания</option><option value="service">Услуга</option></select></label>
-<label>Вопрос или заголовок<input name="title" maxlength="200" required></label><label>Ответ или описание<textarea name="content" rows="5" maxlength="4000" required></textarea></label><label class="vchat-check"><input type="checkbox" name="entry_enabled" checked> Использовать</label><button class="button secondary">Добавить запись</button></form></section>
+<label>Вопрос или заголовок<input name="title" maxlength="200" required></label><label>Ответ или описание<textarea name="content" rows="5" maxlength="4000" required></textarea></label><label class="vchat-check"><input type="checkbox" name="entry_enabled" checked> Использовать</label><button class="button secondary">Добавить запись в базу знаний</button></form></section>
 {% if submitted %}{{ submitted|json_script:'ai-submitted' }}{% endif %}
 </section>{% endblock %}

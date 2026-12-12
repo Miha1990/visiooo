@@ -1,5 +1,6 @@
 """Owner controls. Destination/model selection always stays server-side."""
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -82,7 +83,14 @@ def assistant(request):
                     from .ai_worker import invalidate_jobs
                     invalidate_jobs(workspace)
                 target = reverse('ai_assistants')
-                return redirect(target + ('#ai-knowledge' if operation in ('knowledge', 'delete') else ''))
+                if operation == 'knowledge':
+                    messages.success(request, 'Запись базы знаний сохранена. Отправьте вопрос в чате ещё раз, чтобы проверить ответ.')
+                    return redirect(f'{target}?entry={entry.pk}#ai-knowledge')
+                if operation == 'delete':
+                    messages.success(request, 'Запись базы знаний удалена.')
+                    return redirect(target + '#ai-knowledge')
+                messages.success(request, 'Настройки ИИ-ассистента сохранены.')
+                return redirect(target)
         except ValidationError as exc:
             error, status = ' '.join(exc.messages), 422
         except Conflict as exc:
@@ -95,6 +103,8 @@ def assistant(request):
         'modes': MODES.items(), 'goals': GOALS.items(), 'error': error, 'notice': notice,
         'ai_enabled': settings.AI_ENABLED,
         'legacy_configs': record.legacy_configs,
+        'selected_entry': request.GET.get('entry', ''),
+        'enabled_entries_count': entries.filter(enabled=True).count(),
         'submitted': request.POST if request.method == 'POST' and status in (409,422) else None,
     }, status=status)
 

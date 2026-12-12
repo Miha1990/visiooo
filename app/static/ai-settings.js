@@ -8,6 +8,8 @@
   function show(hash) {
     if (!links.some(a => a.getAttribute('href') === hash)) hash = '#ai-main';
     panels.forEach(panel => { panel.hidden = '#' + panel.id !== hash; });
+    document.querySelector('[data-ai-config]').hidden = hash === '#ai-knowledge';
+    document.querySelector('[data-ai-check]').hidden = hash === '#ai-knowledge';
     links.forEach(a => a.setAttribute('aria-current', String(a.getAttribute('href') === hash)));
   }
   links.forEach(link => link.addEventListener('click',event => {
