@@ -334,6 +334,7 @@ class KnowledgeTests(TestCase):
         task.refresh_from_db()
         self.assertEqual(task.status, 'done')
         self.assertIn('at most ONE record', provider.return_value.generate_response.call_args.args[0][0]['content'])
+        self.assertIs(provider.return_value.generate_response.call_args.kwargs['json_mode'], True)
 
     @patch('cards.ai_training.get_provider')
     def test_chat_has_priority_over_training_and_semaphore_enforces_it(self, provider):

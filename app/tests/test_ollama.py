@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 
 from cards.chat_models import default_chatbot
 from cards.chatbot import RICH_PREFIX, validate_chatbot
-from cards.ai_provider import AIUnavailable, AIBusy, OllamaProvider, get_provider, request_slot
+from cards.ai_provider import AIUnavailable, AIBusy, AIResponseTruncated, OllamaProvider, get_provider, request_slot
 
 
 @override_settings(AI_ENABLED=True, AI_BASE_URL='http://private-ai:11434', AI_CHAT_MODEL='qwen3:4b-instruct',
@@ -63,6 +63,26 @@ class OllamaTests(SimpleTestCase):
         self.reply({'done': True, 'message': {'content': 'Ответ'}})
         get_provider().generate_response([])
         self.assertEqual(json.loads(self.connection.request.call_args.kwargs['body'])['options']['num_predict'], 150)
+
+    def test_training_json_mode_disables_thinking_and_keeps_complete_json(self):
+        output = json.dumps({'records': [], 'warnings': ['я' * 4100]}, ensure_ascii=False)
+        self.reply({'done': True, 'done_reason': 'stop', 'message': {'content': output}})
+        self.assertEqual(get_provider().generate_response([], json_mode=True, max_output_tokens=512), output)
+        body = json.loads(self.connection.request.call_args.kwargs['body'])
+        self.assertEqual(body['format'], 'json')
+        self.assertIs(body['think'], False)
+        self.assertEqual(body['options']['temperature'], 0)
+        self.reply({'done': True, 'message': {'content': 'Ответ'}})
+        get_provider().generate_response([])
+        body = json.loads(self.connection.request.call_args.kwargs['body'])
+        self.assertNotIn('format', body)
+        self.assertNotIn('think', body)
+        self.assertEqual(body['options']['temperature'], .2)
+
+    def test_truncated_json_is_rejected_even_when_ollama_reports_done(self):
+        self.reply({'done': True, 'done_reason': 'length', 'message': {'content': '{"records":['}})
+        with self.assertRaises(AIResponseTruncated):
+            get_provider().generate_response([], json_mode=True)
 
     def test_bad_json_api_errors_redirect_and_empty_output(self):
         for data in [{}, [], None, {'error': 'internal secret'},
