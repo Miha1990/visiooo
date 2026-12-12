@@ -380,6 +380,46 @@ class KnowledgeTests(TestCase):
             self.assertEqual(AIRequestLease.objects.count(), 1)
 
     @patch('cards.ai_training.get_provider')
+    def test_field_errors_are_specific_and_retry_uses_stricter_schema(self, provider):
+        self.assistant()
+        source = 'Доставка стоит 500 рублей.'
+        task = AIKnowledgeTraining.objects.create(workspace=self.workspace, source='Текст', chunks=[source])
+        provider.return_value.generate_response.return_value = self.model_result(source, title='', kind='secret-model-value')
+        process_training_one()
+        task.refresh_from_db()
+        self.assertEqual(task.cursor, 0)
+        self.assertIn('Название: обязательное поле', task.error)
+        self.assertIn('Тип записи: недопустимое значение', task.error)
+        self.assertNotIn('secret-model-value', task.error)
+        self.assertFalse(task.proposals.exists())
+        schema = provider.return_value.generate_response.call_args.kwargs['response_schema']
+        item = schema['properties']['records']['items']
+        self.assertIn('title', item['required'])
+        self.assertEqual(item['properties']['title']['minLength'], 1)
+        self.assertNotIn('secret-model-value', item['properties']['kind']['enum'])
+        self.assertEqual(item['properties']['evidence_ids']['items']['maximum'], 1)
+        task.retry_at = timezone.now() - timedelta(seconds=1)
+        task.save()
+        provider.return_value.generate_response.return_value = self.model_result(source, evidence_ids=[1])
+        process_training_one()
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'done')
+        self.assertEqual(task.proposals.count(), 1)
+        call = provider.return_value.generate_response.call_args
+        self.assertEqual(call.kwargs['response_schema']['properties']['records']['maxItems'], 1)
+        self.assertIn('Название: обязательное поле', call.args[0][0]['content'])
+
+    def test_model_fields_cannot_be_coerced_from_null_numbers_or_containers(self):
+        from cards.ai_training import _proposal
+        self.assistant()
+        source = 'Доставка стоит 500 рублей.'
+        for field in ('kind', 'category', 'title', 'question'):
+            for value in (None, 42, [], {}):
+                row = json.loads(self.model_result(source, **{field: value}))['records'][0]
+                with self.subTest(field=field, value=value), self.assertRaises(ValidationError):
+                    _proposal(row, source, self.workspace)
+
+    @patch('cards.ai_training.get_provider')
     def test_stop_during_analysis_discards_late_result_and_resume_preserves_progress(self, provider):
         record = self.assistant()
         quote = 'Доставка стоит 500 рублей.'

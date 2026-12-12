@@ -49,7 +49,7 @@ class AIProvider(ABC):
     def health_check(self): ...
 
     @abstractmethod
-    def generate_response(self, messages, *, max_output_tokens=None, background=False, json_mode=False): ...
+    def generate_response(self, messages, *, max_output_tokens=None, background=False, json_mode=False, response_schema=None): ...
 
     @abstractmethod
     def generate_embedding(self, text, *, background=False): ...
@@ -134,22 +134,23 @@ class OllamaProvider(AIProvider):
         return {'available': True, 'chat_model': settings.AI_CHAT_MODEL in names,
                 'embedding_model': settings.AI_EMBEDDING_MODEL in names}
 
-    def generate_response(self, messages, *, max_output_tokens=None, background=False, json_mode=False):
+    def generate_response(self, messages, *, max_output_tokens=None, background=False, json_mode=False, response_schema=None):
+        structured = json_mode or response_schema is not None
         body = {
             'model': settings.AI_CHAT_MODEL, 'messages': messages, 'stream': False,
             'options': {'temperature': settings.AI_TEMPERATURE, 'num_ctx': settings.AI_CONTEXT_SIZE,
                         'num_predict': settings.AI_MAX_OUTPUT_TOKENS if max_output_tokens is None else max(16, min(1024, int(max_output_tokens)))}}
-        if json_mode:
-            body.update(format='json', think=False)
+        if structured:
+            body.update(format=response_schema if response_schema is not None else 'json', think=False)
             body['options']['temperature'] = 0
         data = self._request('POST', '/api/chat', body, background=background)
-        if json_mode and data.get('done_reason') == 'length':
+        if structured and data.get('done_reason') == 'length':
             raise AIResponseTruncated('Ответ модели превысил лимит длины. Повторите обработку.')
         message = data.get('message')
         text = message.get('content') if isinstance(message, dict) else None
         if data.get('done') is not True or not isinstance(text, str) or not text.strip() or '\x00' in text:
             raise AIUnavailable('Пустой ответ ИИ')
-        if json_mode:
+        if structured:
             # Never silently cut a structured response into invalid JSON.
             if len(text) > 16000:
                 raise AIResponseTruncated('Слишком длинный JSON модели. Повторите обработку.')

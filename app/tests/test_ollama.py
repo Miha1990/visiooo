@@ -84,6 +84,18 @@ class OllamaTests(SimpleTestCase):
         with self.assertRaises(AIResponseTruncated):
             get_provider().generate_response([], json_mode=True)
 
+    def test_schema_is_sent_to_ollama_with_structured_response_guards(self):
+        schema = {'type': 'object', 'properties': {'records': {'type': 'array'}}, 'required': ['records']}
+        self.reply({'done': True, 'message': {'content': '{"records":[]}'}})
+        get_provider().generate_response([], response_schema=schema)
+        body = json.loads(self.connection.request.call_args.kwargs['body'])
+        self.assertEqual(body['format'], schema)
+        self.assertIs(body['think'], False)
+        self.assertEqual(body['options']['temperature'], 0)
+        self.reply({'done': True, 'done_reason': 'length', 'message': {'content': '{"records":['}})
+        with self.assertRaises(AIResponseTruncated):
+            get_provider().generate_response([], response_schema=schema)
+
     def test_bad_json_api_errors_redirect_and_empty_output(self):
         for data in [{}, [], None, {'error': 'internal secret'},
                      {'done': True, 'message': {'content': RICH_PREFIX}},

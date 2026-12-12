@@ -51,6 +51,33 @@ def source_fragments(chunk):
     return [part for part in re.split(r'(?<=[.!?])\s+|\n+', chunk) if part.strip()]
 
 
+def training_schema(fragment_count, *, retry=False):
+    """Constrain extraction to the existing knowledge form, not just valid JSON."""
+    def text(limit, *, required=False):
+        schema = {'type': 'string', 'maxLength': limit}
+        if required:
+            schema.update(minLength=1, pattern=r'\S')
+        return schema
+
+    def strings(limit, count):
+        return {'type': 'array', 'maxItems': count, 'items': text(limit, required=True)}
+
+    properties = {
+        'kind': {'type': 'string', 'enum': [kind for kind, _ in AIKnowledge.KINDS]},
+        'title': text(100, required=True), 'question': text(80, required=True),
+        'content': text(180, required=True), 'category': text(100),
+        'alternatives': strings(200, 1), 'keywords': strings(80, 1),
+        'evidence_ids': {'type': 'array', 'minItems': 1, 'maxItems': fragment_count,
+                         'items': {'type': 'integer', 'minimum': 1, 'maximum': fragment_count}},
+        **{key: strings(150, 2) for key in ('prices', 'conditions', 'conflicts', 'missing')},
+    }
+    return {'type': 'object', 'additionalProperties': False, 'required': ['records'], 'properties': {
+        'records': {'type': 'array', 'maxItems': 1 if retry else 2, 'items': {
+            'type': 'object', 'additionalProperties': False, 'properties': properties,
+            'required': ['kind', 'title', 'question', 'content', 'evidence_ids']}},
+        'warnings': strings(150, 2)}}
+
+
 def _proposal(row, chunk, workspace):
     if not isinstance(row, dict):
         raise ValidationError('Модель вернула некорректную запись.')
@@ -73,6 +100,9 @@ def _proposal(row, chunk, workspace):
     if not isinstance(answer, str) or not numbers(answer) <= numbers(evidence):
         raise ValidationError('В ответе обнаружены числа, отсутствующие в цитате источника.')
     allowed = ('kind', 'category', 'title', 'question', 'content', 'alternatives', 'keywords')
+    if any(key in row and not isinstance(row[key], str)
+           for key in ('kind', 'category', 'title', 'question', 'content')):
+        raise ValidationError('Текстовые поля записи должны содержать строки, а не null, списки или числа.')
     data = {k: row[k] for k in allowed if k in row}
     data.update(knowledge_v2='1', priority=50, scope_all=True, entry_enabled=True,
                 visibility='public', link_policy='allow', contact_policy='allow', material_policy='direct', keyword_mode='exact')
@@ -83,7 +113,15 @@ def _proposal(row, chunk, workspace):
         data[key] = '\n'.join(values)
     form = KnowledgeForm(data, workspace=workspace)
     if not form.is_valid():
-        raise ValidationError('Модель вернула запись с некорректными полями. Измените исходный текст или повторите анализ.')
+        reasons = {'required': 'обязательное поле', 'max_length': 'превышена длина',
+                   'invalid_choice': 'недопустимое значение', 'null_characters_not_allowed': 'нулевой символ'}
+        details = []
+        for field, errors in form.errors.as_data().items():
+            label = str(form.fields[field].label) if field in form.fields else 'Запись'
+            for error in errors:
+                # Do not echo model-supplied values into the UI or retry instructions.
+                details.append(f'{label}: {reasons.get(error.code, "неверный формат")}')
+        raise ValidationError('Модель вернула некорректные поля. ' + '; '.join(details))
     notes = {}
     for key in ('prices', 'conditions', 'conflicts', 'missing'):
         values = row.get(key, [])
@@ -93,7 +131,7 @@ def _proposal(row, chunk, workspace):
     return form, evidence, notes
 
 
-def analyze_chunk(chunk, workspace, *, retry=False):
+def analyze_chunk(chunk, workspace, *, retry=False, retry_error=''):
     system = (
         'Extract at most TWO factual records from SOURCE only. Never invent facts. '
         'Supply customer questions, answers, categories, alternatives, code words, prices, conditions, '
@@ -110,11 +148,15 @@ def analyze_chunk(chunk, workspace, *, retry=False):
     if retry:
         system += (' Previous extraction failed validation. Return at most ONE record. '
                    'Use only facts and numbers from the fragments listed in evidence_ids.')
-    source = json.dumps([{'id': i, 'text': text} for i, text in enumerate(source_fragments(chunk), 1)],
+        if retry_error:
+            system += ' Validation error: ' + retry_error[:300]
+    fragments = source_fragments(chunk)
+    source = json.dumps([{'id': i, 'text': text} for i, text in enumerate(fragments, 1)],
                         ensure_ascii=False, separators=(',', ':'))
     output = get_provider().generate_response([
         {'role': 'system', 'content': system}, {'role': 'user', 'content': 'SOURCE:\n' + source}],
-        max_output_tokens=512, background=True, json_mode=True)
+        max_output_tokens=512, background=True, json_mode=True,
+        response_schema=training_schema(len(fragments), retry=retry))
     try:
         result = json.loads(re.sub(r'^```(?:json)?\s*|\s*```$', '', output.strip()))
     except (ValueError, TypeError):
@@ -173,7 +215,8 @@ def _process_training_one():
         from .services import active_subscription
         if not active_subscription(task.workspace):
             raise ValidationError('Нет активного доступа к чату.')
-        proposals, warnings = analyze_chunk(task.chunks[task.cursor], task.workspace, retry=task.attempts > 1)
+        proposals, warnings = analyze_chunk(task.chunks[task.cursor], task.workspace,
+                                            retry=task.attempts > 1, retry_error=task.error)
     except AIBusy:
         AIKnowledgeTraining.objects.filter(pk=task.pk, status='running', lease_token=task.lease_token).update(
             status='queued', attempts=max(0, task.attempts - 1), lease_until=None)
