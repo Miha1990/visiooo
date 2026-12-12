@@ -303,6 +303,35 @@ class KnowledgeTests(TestCase):
         self.assertEqual(task.proposals.get().evidence, source)
 
     @patch('cards.ai_training.get_provider')
+    def test_training_resolves_numbered_fragments_to_original_text(self, provider):
+        self.assistant()
+        source = 'Мы работаем онлайн.\nДоставка стоит 500 рублей. Самовывоз бесплатный.'
+        task = AIKnowledgeTraining.objects.create(workspace=self.workspace, source='Текст', chunks=[source])
+        provider.return_value.generate_response.return_value = self.model_result(
+            'Цитата с ошибкой модели', evidence_ids=[2, 3], content='Доставка 500 рублей. Самовывоз бесплатный.')
+        process_training_one()
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'done')
+        entry = task.proposals.get()
+        self.assertEqual(entry.evidence, 'Доставка стоит 500 рублей.\nСамовывоз бесплатный.')
+        self.assertFalse(entry.enabled)
+        prompt = provider.return_value.generate_response.call_args.args[0][1]['content']
+        fragments = json.loads(prompt.removeprefix('SOURCE:\n'))
+        self.assertEqual(fragments[1], {'id': 2, 'text': 'Доставка стоит 500 рублей.'})
+
+    def test_numbered_evidence_rejects_bad_ids_and_numbers_from_other_fragments(self):
+        from cards.ai_training import _proposal
+        self.assistant()
+        source = 'Самовывоз бесплатный. Доставка стоит 500 рублей.'
+        for ids in [[], [0], [3], [True], ['1'], [1, 1], [2, 1], None]:
+            row = json.loads(self.model_result(source, evidence_ids=ids))['records'][0]
+            with self.subTest(ids=ids), self.assertRaises(ValidationError):
+                _proposal(row, source, self.workspace)
+        row = json.loads(self.model_result(source, evidence_ids=[1], content='Цена 500 рублей.'))['records'][0]
+        with self.assertRaises(ValidationError):
+            _proposal(row, source, self.workspace)
+
+    @patch('cards.ai_training.get_provider')
     def test_invalid_proposal_does_not_discard_valid_sibling(self, provider):
         self.assistant()
         source = 'Доставка стоит 500 рублей.'
