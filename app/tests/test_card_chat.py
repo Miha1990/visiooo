@@ -1,5 +1,6 @@
 import json
 import uuid
+from unittest.mock import patch
 from copy import deepcopy
 from datetime import timedelta
 from django.core.cache import caches
@@ -83,6 +84,30 @@ class CardChatTests(TestCase):
         self.workspace.chat_enabled = True
         self.workspace.save(update_fields=['chat_enabled'])
         return CardChatSettings.objects.create(workspace=self.workspace,config=configured_bot())
+
+    @patch('cards.ollama.generate_reply', return_value='Ответ ИИ')
+    def test_ollama_history_retry_keywords_and_handoff(self, generate):
+        from cards.ollama import OllamaUnavailable
+        record = self.enable()
+        record.config['ai'] = {'enabled': True, 'prompt': 'Наши услуги'}
+        record.save()
+        key = str(uuid.uuid4())
+        first = self.send('Что вы умеете?', key=key)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.json()['messages'][-1]['text'], 'Ответ ИИ')
+        self.assertEqual(first.json()['status'], 'BOT')
+        self.send('Что вы умеете?', key=key)
+        generate.assert_called_once()
+        self.send('Расскажите подробнее')
+        self.assertEqual(generate.call_args.args[2][0]['text'], 'Что вы умеете?')
+        self.send('доставка')
+        self.assertEqual(generate.call_count, 2)
+        generate.side_effect = OllamaUnavailable()
+        failed = self.send('Новый вопрос').json()
+        self.assertEqual(failed['status'], 'WAITING')
+        self.assertEqual(failed['messages'][-1]['text'], record.config['fallback'])
+        self.send('Ещё вопрос')
+        self.assertEqual(generate.call_count, 3)
 
     def post(self,url,data,client=None):
         client = client or self.client

@@ -17,6 +17,11 @@ if not SECRET_KEY:
     SECRET_KEY = secrets.token_urlsafe(64)
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]').split(',')
 PUBLIC_BASE_URL = os.getenv('PUBLIC_BASE_URL', 'http://127.0.0.1:8000').rstrip('/')
+# Server-controlled destination: visitors cannot select arbitrary API hosts.
+OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://127.0.0.1:11434').rstrip('/')
+OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', '').strip()
+OLLAMA_API_KEY = os.getenv('OLLAMA_API_KEY', '').strip()
+OLLAMA_TIMEOUT = max(1, min(45, int(os.getenv('OLLAMA_TIMEOUT', '30'))))
 # One shared MAX bot; an empty username keeps MAX sharing hidden until connected.
 MAX_BOT_USERNAME = os.getenv('MAX_BOT_USERNAME', '').strip().lstrip('@')
 MAX_BOT_TOKEN = os.getenv('MAX_BOT_TOKEN', '').strip()

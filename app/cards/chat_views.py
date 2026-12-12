@@ -197,6 +197,9 @@ def settings_save(request):
 @api
 def preview(request):
     workspace = owned(request)
+    limited = throttle(request,workspace)
+    if limited is not None:
+        return limited
     data = payload(request)
     return JsonResponse(chatbot_reply(validate_chatbot(data.get('config'),workspace),data.get('message')))
 
@@ -228,6 +231,15 @@ def public_chat(request, public_id):
         name = body.get('name','')
         if not isinstance(name,str) or len(name) > 80:
             raise ValidationError('Имя — до 80 символов.')
+        # Generate outside the database transaction; recheck the snapshot before writing.
+        snapshot = CardChatThread.objects.filter(workspace=workspace,visitor_hash=identity).first()
+        snapshot_seq = snapshot.last_seq if snapshot else 0
+        prepared_reply = None
+        if (not snapshot or (snapshot.status in ('BOT', 'CLOSED') and not snapshot.handoff_notified)):
+            if not snapshot or not snapshot.messages.filter(role='VISITOR',request_id=key).exists():
+                history = list(reversed(list(snapshot.messages.order_by('-seq').values('role','text')[:12]))) if snapshot else []
+                prepared_reply = chatbot_reply(bot,text,history=history)
+        prepared_bot = bot
         with transaction.atomic():
             # Serialize thread creation and sends across every card of the account.
             locked_workspace(workspace)
@@ -240,6 +252,8 @@ def public_chat(request, public_id):
             if duplicate and duplicate.text != text:
                 raise Conflict('Этот идентификатор отправки уже использован для другого сообщения.')
             if not duplicate:
+                if bot != prepared_bot or thread.last_seq != snapshot_seq:
+                    raise Conflict('Диалог изменился. Повторите отправку сообщения.')
                 thread.card = card
                 if name.strip():
                     thread.visitor_name = name.strip()
@@ -249,7 +263,7 @@ def public_chat(request, public_id):
                 # WAITING and ACTIVE belong to the owner even when a legacy
                 # record has no handoff flag. Only bot/new sessions may auto-reply.
                 if thread.status in ('BOT', 'CLOSED') and not thread.handoff_notified:
-                    reply = chatbot_reply(bot,text)
+                    reply = prepared_reply or chatbot_reply(bot,text,allow_ai=False)
                     append(thread,'BOT',reply['answer'])
                     if not reply['matched']:
                         thread.handoff_notified = True

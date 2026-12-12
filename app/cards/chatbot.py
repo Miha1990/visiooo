@@ -125,6 +125,11 @@ def validate_chatbot(raw, workspace=None):
     if not isinstance(raw, dict) or type(raw.get('enabled')) is not bool:
         raise ValidationError('Проверьте настройки чат-бота.')
     result = {'enabled':raw['enabled']}
+    ai = raw.get('ai', {'enabled': False, 'prompt': ''})
+    if (not isinstance(ai, dict) or type(ai.get('enabled')) is not bool
+            or not isinstance(ai.get('prompt', ''), str) or len(ai.get('prompt', '')) > 6000):
+        raise ValidationError('Проверьте настройки ИИ: инструкция — до 6000 символов.')
+    result['ai'] = {'enabled': ai['enabled'], 'prompt': ai.get('prompt', '').strip()}
     for key, limit in [('title',60), ('welcome',2000), ('fallback',2000)]:
         value = raw.get(key)
         if not isinstance(value,str) or not value.strip() or len(value) > limit:
@@ -155,7 +160,7 @@ def validate_chatbot(raw, workspace=None):
     return result
 
 
-def chatbot_reply(bot, message):
+def chatbot_reply(bot, message, *, history=(), allow_ai=True):
     message = message_text(message, 1000)
     padded = ' ' + normalize_trigger(message) + ' '
     best, length = None, 0
@@ -165,7 +170,16 @@ def chatbot_reply(bot, message):
                 normalized = normalize_trigger(trigger)
                 if len(normalized) > length and f' {normalized} ' in padded:
                     best, length = rule, len(normalized)
-    return {'answer':best['answer'] if best else bot['fallback'], 'matched':bool(best)}
+    if best:
+        return {'answer': best['answer'], 'matched': True}
+    if allow_ai and bot.get('ai', {}).get('enabled'):
+        from .ollama import generate_reply, OllamaUnavailable
+        try:
+            return {'answer': generate_reply(bot['ai'].get('prompt', ''), message, history),
+                    'matched': True, 'source': 'ollama'}
+        except OllamaUnavailable:
+            return {'answer': bot['fallback'], 'matched': False, 'source': 'fallback'}
+    return {'answer': bot['fallback'], 'matched': False}
 
 
 def message_text(value, limit=4000):

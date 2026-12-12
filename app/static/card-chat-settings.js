@@ -6,11 +6,14 @@
   const initial = JSON.parse(document.getElementById('card-chat-config').textContent);
   const field = key => root.querySelector('[data-bot-' + key + ']');
   field('enabled').checked = initial.enabled;
+  field('ai-enabled').checked = initial.ai?.enabled === true;
+  field('ai-prompt').value = initial.ai?.prompt || '';
   for (const key of ['title','welcome','fallback']) field(key).value = initial[key];
   let version = Number(root.dataset.version), dirty = false, uploads = 0;
   const status = root.querySelector('[data-chat-settings-status]'), submit = root.querySelector('[data-chat-settings-submit]');
   function collect() {
     return {enabled:field('enabled').checked,title:field('title').value,welcome:field('welcome').value,fallback:field('fallback').value,
+      ai:{enabled:field('ai-enabled').checked,prompt:field('ai-prompt').value},
       rules:[...list.children].map(section => ({id:section.dataset.id,enabled:section.querySelector('[data-rule-enabled]').checked,
         triggers:section.querySelector('[data-rule-triggers]').value.split(',').map(s=>s.trim()).filter(Boolean),
         answer:C.prefix + section.querySelector('[contenteditable]').innerHTML}))};
@@ -113,7 +116,8 @@
   });
   root.querySelector('[data-chat-test-send]').addEventListener('click',async event => {
     const button = event.currentTarget, result = root.querySelector('[data-chat-test-status]'); button.disabled = true;
-    try { const data = await C.request(root.dataset.previewUrl,{config:collect(),message:root.querySelector('[data-chat-test]').value}); result.textContent = data.matched ? 'Найден ответ по кодовому слову.' : 'Совпадений нет — вопрос будет передан вам.'; C.rich(root.querySelector('[data-chat-test-answer]'),data.answer); }
+    result.textContent = 'Готовим ответ…';
+    try { const data = await C.request(root.dataset.previewUrl,{config:collect(),message:root.querySelector('[data-chat-test]').value}); result.textContent = data.source === 'ollama' ? 'Ответ модели Ollama.' : data.source === 'fallback' ? 'ИИ недоступен — вопрос будет передан вам. Проверьте настройки API на сервере.' : data.matched ? 'Найден ответ по кодовому слову.' : 'Совпадений нет — вопрос будет передан вам.'; C.rich(root.querySelector('[data-chat-test-answer]'),data.answer); }
     catch (e) { result.textContent = e.message; }
     finally { button.disabled = false; }
   });

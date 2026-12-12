@@ -10,6 +10,10 @@
 <label>Имя помощника<input data-bot-title maxlength="60" required></label>
 <label>Приветствие<textarea data-bot-welcome maxlength="2000" rows="3" required></textarea></label>
 <label>Ответ на неизвестное сообщение<textarea data-bot-fallback maxlength="2000" rows="3" required></textarea></label>
+<div class="panel"><h2>ИИ через Ollama</h2>
+<label class="vchat-check"><input type="checkbox" data-bot-ai-enabled> Отвечать с помощью ИИ, если кодовое слово не найдено</label>
+<label>Инструкция и сведения для модели<textarea data-bot-ai-prompt maxlength="6000" rows="6" placeholder="Опишите услуги, часы работы и условия. Укажите, когда нужно обратиться к владельцу."></textarea></label>
+<p>Адрес API и модель задаёт администратор сервера. При включении ИИ сообщения посетителя и последние сообщения этого диалога отправляются на настроенный сервер Ollama. Если API недоступен, вопрос передаётся вам. После передачи диалога ИИ не отвечает до завершения переписки.</p></div>
 <div class="panel"><h2>Ответы на кодовые слова</h2><p>До 100 ответов, до 10 слов или фраз через запятую в каждом. Регистр и знаки препинания не учитываются. При нескольких совпадениях выбирается самая длинная фраза.</p><div data-chat-rules></div><button type="button" class="button secondary" data-add-chat-rule>Добавить ответ</button></div>
 <div class="panel"><h2>Проверить перед сохранением</h2><label>Сообщение посетителя<input data-chat-test maxlength="1000" placeholder="Расскажите про доставку"></label><button type="button" class="button secondary" data-chat-test-send>Проверить</button><p data-chat-test-status role="status"></p><div data-chat-test-answer class="vchat-rich"></div></div>
 <p data-chat-settings-status role="status"></p><button class="button" data-chat-settings-submit>Сохранить настройки</button>
