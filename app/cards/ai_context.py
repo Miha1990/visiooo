@@ -38,7 +38,7 @@ def clip_tokens(text, limit, *, tail=False):
             high = mid - 1
     start, end = (len(text) - low, len(text)) if tail else (0, low)
     # Never create a broken signed URL by cutting in the middle of its token.
-    for match in re.finditer(r'https?://\S+', text):
+    for match in re.finditer(r'https?://\S+|\[\[LINK_\d+\]\]', text):
         if match.start() < end < match.end():
             end = match.start()
         if match.start() < start < match.end():

@@ -115,7 +115,8 @@ class GoalTests(TestCase):
         calls = provider.return_value.generate_response.call_args_list
         self.assertIn(history[0]['text'], calls[0].args[0][1]['content'])
         prompt = calls[1].args[0][0]['content']
-        self.assertIn('https://example.test/shop', prompt)
+        self.assertIn('[[LINK_1]]', prompt)
+        self.assertNotIn('https://example.test/shop', prompt)
         self.assertIn('Помоги выбрать товар.', prompt)
         self.assertIn('Не обещай скидку.', prompt)
         self.assertIn('Уточни потребность.', prompt)
