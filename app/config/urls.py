@@ -28,8 +28,8 @@ from . import seo
 from workspaces import booking_views as booking
 
 urlpatterns = [
-    path('app/ai', ai_views.index, name='ai_assistants'),
-    path('app/cards/<uuid:pk>/assistant', ai_views.assistant, name='ai_assistant'),
+    path('app/ai', ai_views.assistant, name='ai_assistants'),
+    path('app/cards/<uuid:pk>/assistant', ai_views.legacy, name='ai_assistant'),
     path('max/app', max_app.entry, name='max_app_entry'),
     path('max/share/<uuid:pk>', max_app.share_preview, name='max_share_preview'),
     path('max/cards/<uuid:pk>', max_app.card, name='max_app_card'),

@@ -89,12 +89,12 @@ class CardChatTests(TestCase):
     @patch('cards.ai_assistant.get_provider')
     def test_ollama_history_retry_keywords_and_handoff(self, provider):
         from cards.ai_provider import AIUnavailable
-        from cards.ai_models import CardAssistant, assistant_defaults
+        from cards.ai_models import AccountAssistant, assistant_defaults
         from cards.ai_worker import process_one
         self.enable()
         config = assistant_defaults()
         config.update(enabled=True, mode='auto', business='Наши услуги')
-        record = CardAssistant.objects.create(card=self.card, config=config)
+        record = AccountAssistant.objects.create(workspace=self.workspace, config=config)
         generate = provider.return_value.generate_response
         generate.return_value = 'Ответ ИИ'
         key = str(uuid.uuid4())
@@ -150,6 +150,8 @@ class CardChatTests(TestCase):
                                {'name':self.workspace.name,'chat_enabled':'on','chat_access_until_0':'',
                                 'chat_access_until_1':'','_save':'Сохранить'})
         self.assertEqual(response.status_code,302)
+        from cards.ai_models import AccountAssistant
+        self.assertTrue(AccountAssistant.objects.filter(workspace=self.workspace).exists())
         self.workspace.refresh_from_db(); self.assertTrue(self.workspace.chat_enabled)
         self.assertContains(client.get(f'/admin/accounts/user/{self.owner.pk}/change/'),'Подключён чат аккаунта')
         self.assertNotContains(client.get(f'/admin/cards/card/{self.card.pk}/change/'),'name="chat_enabled"')

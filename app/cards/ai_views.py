@@ -3,26 +3,16 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods, require_GET
+from django.views.decorators.http import require_http_methods
 
-from .ai_models import CardAssistant, AIKnowledge, assistant_defaults
+from .ai_models import AccountAssistant, AIKnowledge, assistant_defaults
 from .ai_assistant import validate_config, MODES, GOALS
 from .ai_provider import AIUnavailable, get_provider
 from .chat_views import owned, locked_workspace, throttle
-from .services import Conflict
-
-
-@login_required
-@never_cache
-@require_GET
-def index(request):
-    workspace = owned(request)
-    cards = workspace.card_set.filter(template__isnull=True).exclude(status='deleted')
-    return render(request, 'cards/ai_index.html', {'cards': cards})
+from .services import Conflict, own_card
 
 
 def version(value):
@@ -35,12 +25,9 @@ def version(value):
 @login_required
 @never_cache
 @require_http_methods(['GET', 'POST'])
-def assistant(request, pk):
+def assistant(request):
     workspace = owned(request)
-    card = get_object_or_404(workspace.card_set, pk=pk, template__isnull=True)
-    if card.status == 'deleted':
-        raise Http404
-    record, _ = CardAssistant.objects.get_or_create(card=card)
+    record, _ = AccountAssistant.objects.get_or_create(workspace=workspace)
     config = record.config
     error, notice, status = '', '', 200
     if request.method == 'POST':
@@ -59,7 +46,7 @@ def assistant(request, pk):
             else:
                 with transaction.atomic():
                     locked_workspace(workspace)
-                    record = CardAssistant.objects.select_for_update().get(pk=record.pk)
+                    record = AccountAssistant.objects.select_for_update().get(pk=record.pk)
                     if version(request.POST.get('version')) != record.version:
                         raise Conflict('Настройки изменились. Обновите страницу.')
                     if operation == 'settings':
@@ -70,19 +57,19 @@ def assistant(request, pk):
                         record.config = config
                     elif operation in ('knowledge', 'delete'):
                         entry_id = request.POST.get('entry_id')
-                        entry = get_object_or_404(AIKnowledge, card=card, pk=entry_id) if entry_id else None
+                        entry = get_object_or_404(AIKnowledge, workspace=workspace, pk=entry_id) if entry_id else None
                         if operation == 'delete':
                             if entry is None:
                                 raise ValidationError('Выберите запись базы знаний.')
                             entry.delete()
                         else:
-                            if entry is None and AIKnowledge.objects.filter(card=card).count() >= 100:
-                                raise ValidationError('До 100 записей знаний на визитку.')
+                            if entry is None and AIKnowledge.objects.filter(workspace=workspace).count() >= 300:
+                                raise ValidationError('До 300 записей знаний на аккаунт.')
                             kind, title, content = (request.POST.get(k, '').strip() for k in ('kind', 'title', 'content'))
                             if (kind not in ('faq','company','service') or not title or len(title) > 200
                                     or not content or len(content) > 4000 or '\x00' in title + content):
                                 raise ValidationError('Заполните тип, заголовок (до 200) и содержание (до 4000 символов).')
-                            entry = entry or AIKnowledge(card=card)
+                            entry = entry or AIKnowledge(workspace=workspace)
                             entry.kind, entry.title, entry.content = kind, title, content
                             entry.enabled = request.POST.get('entry_enabled') == 'on'
                             entry.version += 1
@@ -93,8 +80,8 @@ def assistant(request, pk):
                     record.version += 1
                     record.save()
                     from .ai_worker import invalidate_jobs
-                    invalidate_jobs(card)
-                target = reverse('ai_assistant', kwargs={'pk': card.pk})
+                    invalidate_jobs(workspace)
+                target = reverse('ai_assistants')
                 return redirect(target + ('#ai-knowledge' if operation in ('knowledge', 'delete') else ''))
         except ValidationError as exc:
             error, status = ' '.join(exc.messages), 422
@@ -102,10 +89,23 @@ def assistant(request, pk):
             error, status = str(exc), 409
         except AIUnavailable:
             error, status = 'ИИ выключен, недоступен или занят. Проверьте конфигурацию сервера и повторите позже.', 503
-    entries = AIKnowledge.objects.filter(card=card)
+    entries = AIKnowledge.objects.filter(workspace=workspace)
     return render(request, 'cards/ai_settings.html', {
-        'card': card, 'config': config, 'version': record.version, 'entries': entries,
+        'workspace': workspace, 'config': config, 'version': record.version, 'entries': entries,
         'modes': MODES.items(), 'goals': GOALS.items(), 'error': error, 'notice': notice,
         'ai_enabled': settings.AI_ENABLED,
+        'legacy_configs': record.legacy_configs,
         'submitted': request.POST if request.method == 'POST' and status in (409,422) else None,
     }, status=status)
+
+
+@login_required
+@never_cache
+@require_http_methods(['GET', 'POST'])
+def legacy(request, pk):
+    own_card(request.user, pk, allow_template=False)
+    owned(request)
+    response = redirect('ai_assistants')
+    if request.method == 'POST':
+        response.status_code = 307
+    return response

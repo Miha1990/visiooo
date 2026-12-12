@@ -225,7 +225,7 @@ def public_chat(request, public_id):
     workspace = card.workspace
     bot = bot_for(workspace)
     from .ai_assistant import active_config
-    assistant = active_config(card)
+    assistant = active_config(workspace)
     if assistant:
         bot = {**bot, 'title': assistant.config['name'], 'welcome': assistant.config['welcome']}
     if not bot['enabled']:
@@ -253,7 +253,7 @@ def public_chat(request, public_id):
             locked_workspace(workspace)
             available(request,public_id)
             bot = bot_for(workspace)
-            assistant = active_config(card)
+            assistant = active_config(workspace)
             if assistant:
                 bot = {**bot, 'title': assistant.config['name'], 'welcome': assistant.config['welcome']}
             if not bot['enabled']:

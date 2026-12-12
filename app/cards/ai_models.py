@@ -1,4 +1,4 @@
-"""Per-card knowledge and jobs referencing the existing account chat."""
+"""Account assistant and knowledge referencing the existing account chat."""
 import uuid
 from django.db import models
 
@@ -16,6 +16,7 @@ def assistant_defaults():
 
 
 class CardAssistant(models.Model):
+    # Retained only as migration provenance. Runtime settings live on AccountAssistant.
     card = models.OneToOneField('cards.Card', on_delete=models.CASCADE, related_name='assistant')
     config = models.JSONField(default=assistant_defaults)
     version = models.PositiveIntegerField(default=1)
@@ -26,9 +27,22 @@ class CardAssistant(models.Model):
         verbose_name_plural = 'ИИ-ассистенты'
 
 
+class AccountAssistant(models.Model):
+    workspace = models.OneToOneField('workspaces.Workspace', on_delete=models.CASCADE, related_name='ai_assistant')
+    config = models.JSONField(default=assistant_defaults)
+    version = models.PositiveIntegerField(default=1)
+    legacy_configs = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'ИИ-ассистент чата аккаунта'
+        verbose_name_plural = 'ИИ-ассистенты чатов аккаунтов'
+
+
 class AIKnowledge(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    card = models.ForeignKey('cards.Card', on_delete=models.CASCADE, related_name='ai_knowledge')
+    workspace = models.ForeignKey('workspaces.Workspace', on_delete=models.CASCADE, related_name='ai_knowledge')
+    card = models.ForeignKey('cards.Card', on_delete=models.SET_NULL, null=True, blank=True, related_name='ai_knowledge')
     kind = models.CharField(max_length=12, choices=[('faq', 'Вопрос и ответ'), ('company', 'Компания'), ('service', 'Услуга')])
     title = models.CharField(max_length=200)
     content = models.TextField()
@@ -48,7 +62,8 @@ class AIKnowledge(models.Model):
 class AIJob(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     message = models.OneToOneField('cards.CardChatMessage', on_delete=models.CASCADE, related_name='ai_job')
-    card = models.ForeignKey('cards.Card', on_delete=models.CASCADE)
+    workspace = models.ForeignKey('workspaces.Workspace', on_delete=models.CASCADE, related_name='ai_jobs')
+    card = models.ForeignKey('cards.Card', on_delete=models.SET_NULL, null=True, blank=True)
     config_version = models.PositiveIntegerField()
     status = models.CharField(max_length=12, default='pending', choices=[
         ('pending', 'В очереди'), ('running', 'Генерация'), ('suggested', 'Подсказка владельцу'),

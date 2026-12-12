@@ -1,11 +1,17 @@
 from django.contrib import admin
-from .ai_models import CardAssistant, AIKnowledge, AIJob
+from .ai_models import AccountAssistant, AIKnowledge, AIJob
 
 
-@admin.register(CardAssistant)
-class CardAssistantAdmin(admin.ModelAdmin):
-    list_display = ['card', 'version', 'updated_at']
-    readonly_fields = ['card', 'config', 'version', 'updated_at']
+@admin.register(AccountAssistant)
+class AccountAssistantAdmin(admin.ModelAdmin):
+    list_display = ['owner_email', 'workspace', 'version', 'updated_at']
+    search_fields = ['workspace__owner__email', 'workspace__name']
+    list_select_related = ['workspace__owner']
+    readonly_fields = ['workspace', 'config', 'version', 'legacy_configs', 'updated_at']
+
+    @admin.display(description='Логин владельца')
+    def owner_email(self, obj):
+        return obj.workspace.owner.email
 
     def has_add_permission(self, request):
         return False
@@ -16,10 +22,10 @@ class CardAssistantAdmin(admin.ModelAdmin):
 
 @admin.register(AIKnowledge)
 class AIKnowledgeAdmin(admin.ModelAdmin):
-    list_display = ['title', 'card', 'kind', 'enabled', 'indexed_at']
+    list_display = ['title', 'workspace', 'kind', 'enabled', 'indexed_at']
     list_filter = ['kind', 'enabled']
     search_fields = ['title']
-    readonly_fields = ['card', 'kind', 'title', 'content', 'enabled', 'version', 'embedding', 'embedding_model', 'indexed_at', 'updated_at']
+    readonly_fields = ['workspace', 'card', 'kind', 'title', 'content', 'enabled', 'version', 'embedding', 'embedding_model', 'indexed_at', 'updated_at']
 
     def has_add_permission(self, request):
         return False
@@ -30,7 +36,7 @@ class AIKnowledgeAdmin(admin.ModelAdmin):
 
 @admin.register(AIJob)
 class AIJobAdmin(admin.ModelAdmin):
-    list_display = ['id', 'card', 'status', 'source', 'attempts', 'created_at']
+    list_display = ['id', 'workspace', 'card', 'status', 'source', 'attempts', 'created_at']
     list_filter = ['status', 'source']
     readonly_fields = [field.name for field in AIJob._meta.fields]
 

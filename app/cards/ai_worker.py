@@ -7,7 +7,7 @@ from django.db import transaction
 from django.db.models import Q, F
 from django.utils import timezone
 
-from .ai_models import AIJob, AIRequestControl, CardAssistant
+from .ai_models import AIJob, AIRequestControl, AccountAssistant
 from .ai_provider import AIBusy
 from .ai_assistant import answer_question
 from .models import CardChatThread
@@ -21,20 +21,21 @@ def enqueue(message, assistant):
     if AIJob.objects.filter(status__in=['pending', 'running']).count() >= 100:
         return False
     AIJob.objects.get_or_create(message=message, defaults={
-        'card_id': assistant.card_id, 'config_version': assistant.version})
+        'card_id': message.source_card_id or message.thread.card_id,
+        'workspace_id': assistant.workspace_id, 'config_version': assistant.version})
     return True
 
 
-def invalidate_jobs(card):
+def invalidate_jobs(workspace):
     """Called under the workspace lock when settings/knowledge change."""
     from .chat_views import append
-    jobs = AIJob.objects.filter(card=card, status__in=['pending','running','suggested']).select_related('message')
+    jobs = AIJob.objects.filter(workspace=workspace, status__in=['pending','running','suggested']).select_related('message')
     for job in jobs:
         thread = CardChatThread.objects.select_for_update().get(pk=job.message.thread_id)
         if (thread.last_seq == job.message.seq and thread.status == 'BOT'
-                and not thread.handoff_notified and thread.card_id == card.pk):
+                and not thread.handoff_notified):
             from .chat_views import bot_for
-            append(thread, 'BOT', bot_for(card.workspace)['fallback'])
+            append(thread, 'BOT', bot_for(workspace)['fallback'])
             thread.status, thread.escalated, thread.handoff_notified = 'WAITING', True, True
             thread.save()
         job.status = 'cancelled'
@@ -62,31 +63,32 @@ def _process_one():
         job.lease_until = now + timedelta(seconds=3 * settings.AI_REQUEST_TIMEOUT + 45)
         job.attempts += 1
         job.save()
-    job = AIJob.objects.select_related('card__workspace__owner', 'message__thread').get(pk=job.pk)
-    config_record = CardAssistant.objects.filter(card=job.card).first()
+    job = AIJob.objects.select_related('workspace__owner', 'card', 'message__thread').get(pk=job.pk)
+    config_record = AccountAssistant.objects.filter(workspace=job.workspace).first()
     thread = job.message.thread
     def eligible(record, thread):
         return (record and record.version == job.config_version and record.config.get('enabled')
-                and record.config.get('mode') != 'off' and job.card.workspace.chat_available
-                and job.card.workspace.owner.is_active
+                and record.config.get('mode') != 'off' and job.workspace.chat_available
+                and job.workspace.owner.is_active and job.card is not None
+                and job.card.workspace_id == job.workspace_id == thread.workspace_id
                 and job.card.status == 'published' and not job.card.blocked
                 and thread.last_seq == job.message.seq and thread.card_id == job.card_id
                 and (thread.status == 'BOT' and not thread.handoff_notified
                      or record.config['mode'] == 'manual' and thread.status in ('WAITING', 'ACTIVE')))
     from .services import active_subscription
     from .chat_views import bot_for
-    if (not eligible(config_record, thread) or not active_subscription(job.card.workspace)
-            or not bot_for(job.card.workspace)['enabled']):
+    if (not eligible(config_record, thread) or not active_subscription(job.workspace)
+            or not bot_for(job.workspace)['enabled']):
         AIJob.objects.filter(pk=job.pk, lease_token=job.lease_token, status='running').update(status='cancelled')
         return True
     config = config_record.config
-    history = list(reversed(list(thread.messages.filter(source_card=job.card,
+    history = list(reversed(list(thread.messages.filter(
         seq__lt=job.message.seq).order_by('-seq').values('role', 'text')[:6])))
     try:
         if job.attempts > 2 or job.created_at < now - timedelta(minutes=5):
             answer, matched, source = config['unavailable'], False, 'expired'
         else:
-            answer, matched, source = answer_question(job.card, config, job.message.text, history)
+            answer, matched, source = answer_question(job.workspace, config, job.message.text, history)
     except AIBusy:
         AIJob.objects.filter(pk=job.pk, lease_token=job.lease_token, status='running').update(
             status='pending', attempts=F('attempts') - 1, updated_at=timezone.now())
@@ -96,10 +98,10 @@ def _process_one():
         from .chat_views import append, bot_for
         from .services import active_subscription
         from workspaces.models import Workspace
-        workspace = Workspace.objects.select_for_update().get(pk=job.card.workspace_id)
+        workspace = Workspace.objects.select_for_update().get(pk=job.workspace_id)
         thread = CardChatThread.objects.select_for_update().get(pk=thread.pk)
         current = AIJob.objects.select_for_update().get(pk=job.pk)
-        record = CardAssistant.objects.filter(card=job.card).first()
+        record = AccountAssistant.objects.filter(workspace=workspace).first()
         job.card.refresh_from_db()
         if (current.status != 'running' or current.lease_token != job.lease_token):
             return True

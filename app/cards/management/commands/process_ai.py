@@ -21,8 +21,9 @@ class Command(BaseCommand):
             close_old_connections()
             processed = process_one()
             if not processed and settings.AI_ENABLED and time.monotonic() >= next_index:
-                entry = AIKnowledge.objects.filter(enabled=True, card__assistant__config__enabled=True).exclude(
-                    card__assistant__config__mode='off').filter(
+                entry = AIKnowledge.objects.filter(enabled=True, workspace__ai_assistant__config__enabled=True,
+                    workspace__chat_enabled=True, workspace__owner__is_active=True).exclude(
+                    workspace__ai_assistant__config__mode='off').filter(
                     Q(indexed_at__isnull=True) | ~Q(embedding_model=settings.AI_EMBEDDING_MODEL)).first()
                 if entry:
                     try:

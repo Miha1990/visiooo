@@ -11,6 +11,12 @@ class WorkspaceAdmin(admin.ModelAdmin):
     readonly_fields = ('owner',)
     list_select_related = ('owner',)
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if obj.chat_enabled:
+            from cards.ai_models import AccountAssistant
+            AccountAssistant.objects.get_or_create(workspace=obj)
+
     def has_add_permission(self, request):
         return False
 

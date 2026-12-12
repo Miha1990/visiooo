@@ -27,11 +27,27 @@ two = Card.objects.create(workspace_id=workspace.pk)
 other_owner = User.objects.create(email='other-ai@example.test')
 other = Workspace.objects.create(owner_id=other_owner.pk)
 other_card = Card.objects.create(workspace_id=other.pk)
+empty_owner = User.objects.create(email='connected-chat@example.test')
+empty_workspace = Workspace.objects.create(owner_id=empty_owner.pk, chat_enabled=True)
 original = {'enabled': True, 'title': 'Помощник', 'welcome': 'Привет', 'fallback': 'Владельцу',
             'rules': [], 'ai': {'enabled': True, 'prompt': 'з' * 6000}}
 Chat.objects.create(workspace_id=workspace.pk, config=original)
 thread = Thread.objects.create(workspace_id=workspace.pk, card_id=one.pk, visitor_hash='test', last_seq=1)
 message = Message.objects.create(thread_id=thread.pk, seq=1, role='VISITOR', text='Сохранить сообщение')
+executor = MigrationExecutor(connection)
+legacy_target = [('cards', '0021_migrate_legacy_ai')]
+executor.migrate(legacy_target)
+legacy_apps = executor.loader.project_state(legacy_target).apps
+LegacyAssistant = legacy_apps.get_model('cards', 'CardAssistant')
+from datetime import timedelta
+from django.utils import timezone
+latest_config = LegacyAssistant.objects.get(card_id=two.pk).config
+latest_config['role'] = 'Последний активный консультант'
+LegacyAssistant.objects.filter(card_id=two.pk).update(config=latest_config, version=7,
+    updated_at=timezone.now() + timedelta(seconds=1))
+pending = legacy_apps.get_model('cards', 'AIJob').objects.create(
+    card_id=one.pk, message_id=message.pk, config_version=1)
+knowledge_ids = set(legacy_apps.get_model('cards', 'AIKnowledge').objects.values_list('pk', flat=True))
 executor = MigrationExecutor(connection)
 targets = executor.loader.graph.leaf_nodes()
 executor.migrate(targets)
@@ -49,4 +65,25 @@ for card in (one, two):
 assert Message.objects.get(pk=message.pk).text == 'Сохранить сообщение'
 assert Message.objects.get(pk=message.pk).source_card_id is None
 assert Chat.objects.get(workspace_id=workspace.pk).config == original
+Account = apps.get_model('cards', 'AccountAssistant')
+account = Account.objects.get(workspace_id=workspace.pk)
+assert account.config['enabled']
+assert account.config['mode'] == 'auto'
+assert account.config['role'] == 'Последний активный консультант'
+assert account.version == 8
+assert len(account.legacy_configs) == 2
+assert not Account.objects.filter(workspace_id=other.pk).exists()
+assert Knowledge.objects.filter(workspace_id=workspace.pk).count() == 4
+assert not Knowledge.objects.filter(workspace_id=other.pk).exists()
+assert set(Knowledge.objects.values_list('pk', flat=True)) == knowledge_ids
+assert Account.objects.get(workspace_id=empty_workspace.pk).config['mode'] == 'off'
+job = apps.get_model('cards', 'AIJob').objects.get(pk=pending.pk)
+assert job.workspace_id == workspace.pk
+assert job.status == 'cancelled'
+assert apps.get_model('cards', 'CardChatThread').objects.get(pk=thread.pk).status == 'WAITING'
+assert Message.objects.filter(thread_id=thread.pk).count() == 2
+apps.get_model('cards', 'Card').objects.filter(pk=one.pk).delete()
+assert Knowledge.objects.filter(workspace_id=workspace.pk).count() == 4
+assert Knowledge.objects.filter(workspace_id=workspace.pk, card__isnull=True).count() == 2
+assert Account.objects.get(pk=account.pk).config == account.config
 print('Legacy AI migration verified')

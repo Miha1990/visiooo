@@ -10,7 +10,7 @@
 <label>Имя помощника<input data-bot-title maxlength="60" required></label>
 <label>Приветствие<textarea data-bot-welcome maxlength="2000" rows="3" required></textarea></label>
 <label>Ответ на неизвестное сообщение<textarea data-bot-fallback maxlength="2000" rows="3" required></textarea></label>
-<div class="panel"><h2>ИИ-ассистент</h2><p>Настройки, режим и база знаний задаются отдельно для каждой визитки.</p><a class="button secondary" href="{% url 'ai_assistants' %}">Настроить ИИ-ассистента</a></div>
+<div class="panel"><h2>ИИ-ассистент чата аккаунта</h2><p>Один ассистент и общая база знаний для всех ваших чатов. Доступ уже входит в подключённый к вашему логину чат.</p><a class="button secondary" href="{% url 'ai_assistants' %}">Настроить ИИ-ассистента</a></div>
 <div class="panel"><h2>Ответы на кодовые слова</h2><p>До 100 ответов, до 10 слов или фраз через запятую в каждом. Регистр и знаки препинания не учитываются. При нескольких совпадениях выбирается самая длинная фраза.</p><div data-chat-rules></div><button type="button" class="button secondary" data-add-chat-rule>Добавить ответ</button></div>
 <div class="panel"><h2>Проверить перед сохранением</h2><label>Сообщение посетителя<input data-chat-test maxlength="1000" placeholder="Расскажите про доставку"></label><button type="button" class="button secondary" data-chat-test-send>Проверить</button><p data-chat-test-status role="status"></p><div data-chat-test-answer class="vchat-rich"></div></div>
 <p data-chat-settings-status role="status"></p><button class="button" data-chat-settings-submit>Сохранить настройки</button>

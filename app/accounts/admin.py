@@ -45,6 +45,13 @@ class AccountAdmin(RussianPermissionLabelsMixin, UserAdmin):
                  ('Даты', {'fields': ('email_verified_at', 'last_login', 'date_joined')}))
     add_fieldsets = ((None, {'fields': ('email', 'password1', 'password2')}),)
 
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        workspace = Workspace.objects.filter(owner=form.instance, chat_enabled=True).first()
+        if workspace:
+            from cards.ai_models import AccountAssistant
+            AccountAssistant.objects.get_or_create(workspace=workspace)
+
 
 @admin.register(LegalAcceptance)
 class LegalAcceptanceAdmin(admin.ModelAdmin):

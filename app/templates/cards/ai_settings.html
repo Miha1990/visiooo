@@ -2,9 +2,10 @@
 {% block title %}ИИ-ассистент — Visiooo{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'card-chat.css' %}"><script src="{% static 'ai-settings.js' %}" defer></script>{% endblock %}
 {% block content %}<section class="shell vchat-settings" data-ai-settings>
-<p><a href="{% url 'ai_assistants' %}">← Выбор визитки</a> · <a href="{% url 'card_chat_inbox' %}">Диалоги</a></p>
-<h1>ИИ-ассистент</h1><p>{{ card.draft.name|default:card.public_id }}</p>
-<p>Индивидуальные знания используются только для этой визитки. Сообщения отправляются на настроенный сервер ИИ через Visiooo. Добавление знаний не меняет веса модели.</p>
+<p><a href="{% url 'card_chat_settings' %}">← Настройки чата аккаунта</a> · <a href="{% url 'card_chat_inbox' %}">Диалоги</a></p>
+<h1>ИИ-ассистент чата аккаунта</h1><p>{{ user.email }}</p>
+<p>Один ассистент и общая база знаний для всех чатов вашего аккаунта. Доступ подключается к вашему логину вместе с чатом. Сообщения отправляются на настроенный сервер ИИ через Visiooo. Добавление знаний не меняет веса модели.</p>
+{% if legacy_configs %}<details class="panel"><summary>Прежние настройки ассистентов визиток</summary><p>Все знания объединены в аккаунте. Используются настройки последнего активного ассистента. Исходные настройки сохранены ниже.</p><pre>{{ legacy_configs }}</pre></details>{% endif %}
 {% if not ai_enabled %}<p class="vchat-notice">ИИ выключен на сервере. Настройки и знания можно подготовить заранее.</p>{% endif %}
 {% if error %}<p class="vchat-error" role="alert">{{ error }}</p>{% endif %}{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
 <nav class="ai-tabs" aria-label="Настройки ассистента"><a href="#ai-main">Основные</a><a href="#ai-mode">Режим работы</a><a href="#ai-goals">Цели</a><a href="#ai-knowledge">База знаний</a></nav>
@@ -29,7 +30,7 @@
 <p>Ассистент консультирует и предлагает следующий шаг. Запись, отправку заявки и оплату подтверждает владелец.</p></div>
 <button class="button">Сохранить настройки</button></form>
 <form method="post">{% csrf_token %}<input type="hidden" name="operation" value="check"><p><button class="button secondary">Проверить сервер и модели</button></p></form>
-<section class="panel" id="ai-knowledge"><h2>База знаний этой визитки</h2><p>Вопросы и ответы, информация о компании и описания услуг. До 100 записей. Поисковый индекс обновляет фоновый обработчик. Пока модель эмбеддингов не установлена, используется поиск по словам.</p>
+<section class="panel" id="ai-knowledge"><h2>База знаний аккаунта</h2><p>Вопросы и ответы, информация о компании и описания услуг для всех ваших чатов. До 300 записей. Поисковый индекс обновляет фоновый обработчик. Пока модель эмбеддингов не установлена, используется поиск по словам.</p>
 {% for entry in entries %}<details><summary>{{ entry.get_kind_display }}: {{ entry.title }}{% if not entry.enabled %} · выключено{% elif not entry.indexed_at %} · ожидает индексации{% endif %}</summary>
 <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="entry_id" value="{{ entry.pk }}">
 <label>Тип<select name="kind"><option value="faq" {% if entry.kind == 'faq' %}selected{% endif %}>Вопрос и ответ</option><option value="company" {% if entry.kind == 'company' %}selected{% endif %}>Компания</option><option value="service" {% if entry.kind == 'service' %}selected{% endif %}>Услуга</option></select></label>

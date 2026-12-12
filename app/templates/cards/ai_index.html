@@ -1,5 +1,0 @@
-{% extends 'base.html' %}
-{% block title %}ИИ-ассистент — Visiooo{% endblock %}
-{% block content %}<section class="shell"><p><a href="{% url 'client_menu' %}">← Меню</a> · <a href="{% url 'card_chat_inbox' %}">Диалоги</a></p>
-<h1>ИИ-ассистент</h1><p>Выберите визитку. У каждой свои настройки и база знаний; переписка остаётся в существующем чате аккаунта.</p>
-{% for card in cards %}<p><a class="button secondary" href="{% url 'ai_assistant' card.pk %}">{{ card.draft.name|default:card.public_id }}</a></p>{% empty %}<p>Сначала <a href="{% url 'dashboard' %}">создайте визитку</a>.</p>{% endfor %}</section>{% endblock %}

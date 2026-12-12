@@ -10,14 +10,20 @@ class Command(BaseCommand):
     help = 'Индексировать новые/изменённые знания через настроенную модель эмбеддингов.'
 
     def add_arguments(self, parser):
-        parser.add_argument('--card', help='UUID визитки; без параметра обрабатываются все визитки.')
+        parser.add_argument('--workspace', help='UUID аккаунта; без параметра обрабатываются все аккаунты.')
+        parser.add_argument('--card', help='Совместимость: индексировать аккаунт, которому принадлежит UUID визитки.')
 
     def handle(self, *args, **options):
-        entries = AIKnowledge.objects.filter(enabled=True, card__assistant__config__enabled=True).exclude(
-            card__assistant__config__mode='off').filter(
+        entries = AIKnowledge.objects.filter(enabled=True, workspace__ai_assistant__config__enabled=True,
+            workspace__chat_enabled=True, workspace__owner__is_active=True).exclude(
+            workspace__ai_assistant__config__mode='off').filter(
             Q(indexed_at__isnull=True) | ~Q(embedding_model=settings.AI_EMBEDDING_MODEL))
         if options['card']:
-            entries = entries.filter(card_id=options['card'])
+            from cards.models import Card
+            card = Card.objects.filter(pk=options['card']).first()
+            entries = entries.filter(workspace_id=card.workspace_id) if card else entries.none()
+        if options['workspace']:
+            entries = entries.filter(workspace_id=options['workspace'])
         total = 0
         for entry in entries.iterator():
             try:

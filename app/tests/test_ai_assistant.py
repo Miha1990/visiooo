@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from tests import test_card_chat as chat_tests
 from cards.ai_assistant import answer_question, build_messages, index_entry, validate_config
-from cards.ai_models import CardAssistant, AIKnowledge, AIJob, assistant_defaults
+from cards.ai_models import AccountAssistant, AIKnowledge, AIJob, assistant_defaults
 from cards.ai_provider import AIUnavailable, AIBusy
 from cards.ai_worker import process_one
 from cards.models import CardChatMessage, CardChatThread
@@ -28,29 +28,34 @@ class AssistantTests(TestCase):
         self.enable()
         config = assistant_defaults()
         config.update(enabled=True, mode=mode)
-        record = CardAssistant.objects.create(card=self.card, config=config)
-        AIKnowledge.objects.create(card=self.card, kind='faq', title='Сколько стоит обучение?', content='Обучение стоит 1000 рублей.')
+        record = AccountAssistant.objects.create(workspace=self.workspace, config=config)
+        AIKnowledge.objects.create(workspace=self.workspace, kind='faq', title='Сколько стоит обучение?', content='Обучение стоит 1000 рублей.')
         return record
 
     @patch('cards.ai_assistant.get_provider')
-    def test_isolated_knowledge_and_same_account_card_history(self, provider):
+    def test_shared_account_knowledge_history_and_isolation_from_other_accounts(self, provider):
         self.assistant()
         other = create_card(self.owner)
         publish_card(self.owner, other.pk, other.draft_version)
-        AIKnowledge.objects.create(card=other, kind='faq', title='Сколько стоит обучение?', content='СЕКРЕТ ДРУГОЙ ВИЗИТКИ')
+        from accounts.models import User
+        from workspaces.models import Workspace
+        foreign_owner = User.objects.create_user('foreign-ai@example.test', 'password')
+        foreign_workspace = Workspace.objects.create(owner=foreign_owner)
+        AIKnowledge.objects.create(workspace=foreign_workspace, kind='faq', title='Сколько стоит обучение?', content='СЕКРЕТ ДРУГОГО АККАУНТА')
         provider.return_value.generate_response.return_value = '1000 рублей'
         self.send('Сколько стоит обучение?')
         self.assertTrue(process_one())
         messages = provider.return_value.generate_response.call_args.args[0]
         self.assertIn('1000 рублей', messages[0]['content'])
         self.assertNotIn('СЕКРЕТ', json.dumps(messages, ensure_ascii=False))
-        record = CardAssistant.objects.create(card=other, config={**assistant_defaults(), 'enabled': True, 'mode': 'auto'})
         endpoint = f'/c/{other.public_id}/chat'
         self.post(endpoint, {'message': 'Сколько стоит обучение?', 'requestId': str(uuid.uuid4())}, self.visitor)
         process_one()
         messages = provider.return_value.generate_response.call_args.args[0]
-        self.assertIn('СЕКРЕТ', messages[0]['content'])
-        self.assertNotIn('1000 рублей', json.dumps(messages, ensure_ascii=False))
+        self.assertIn('1000 рублей', messages[0]['content'])
+        self.assertNotIn('СЕКРЕТ', json.dumps(messages, ensure_ascii=False))
+        self.assertIn('1000 рублей', [m['content'] for m in messages if m['role'] == 'assistant'])
+        self.assertEqual(AccountAssistant.objects.filter(workspace=self.workspace).count(), 1)
         self.assertEqual(CardChatThread.objects.count(), 1)
 
     @patch('cards.ai_assistant.get_provider')
@@ -144,9 +149,9 @@ class AssistantTests(TestCase):
 
     def test_owner_forms_validation_versions_and_foreign_knowledge(self):
         record = self.assistant()
-        url = f'/app/cards/{self.card.pk}/assistant'
+        url = '/app/ai'
         self.assertContains(self.client.get('/app/ai'), 'ИИ-ассистент')
-        self.assertContains(self.client.get(url), 'База знаний этой визитки')
+        self.assertContains(self.client.get(url), 'База знаний аккаунта')
         config = {**record.config, 'enabled': 'on', 'version': record.version, 'operation': 'settings', 'mode': 'sales', 'goal': 'services'}
         self.assertEqual(self.client.post(url, config).status_code, 302)
         record.refresh_from_db()
@@ -154,15 +159,17 @@ class AssistantTests(TestCase):
         self.assertEqual(self.client.post(url, config).status_code, 409)
         config.update(version=record.version, max_length=50)
         self.assertEqual(self.client.post(url, config).status_code, 422)
-        other = create_card(self.owner)
-        foreign = AIKnowledge.objects.create(card=other, title='Чужое', content='Секрет', kind='company')
+        from accounts.models import User
+        from workspaces.models import Workspace
+        foreign_workspace = Workspace.objects.create(owner=User.objects.create_user('foreign-knowledge@example.test', 'password'))
+        foreign = AIKnowledge.objects.create(workspace=foreign_workspace, title='Чужое', content='Секрет', kind='company')
         self.assertEqual(self.client.post(url, {'operation': 'delete', 'version': record.version, 'entry_id': foreign.pk}).status_code, 404)
         self.assertTrue(AIKnowledge.objects.filter(pk=foreign.pk).exists())
 
     def test_save_knowledge_cancels_pending_reply_and_hands_off(self):
         record = self.assistant()
         self.send('Сколько стоит обучение?')
-        response = self.client.post(f'/app/cards/{self.card.pk}/assistant', {
+        response = self.client.post('/app/ai', {
             'operation': 'knowledge', 'version': record.version, 'title': 'Компания',
             'content': 'Новые сведения', 'kind': 'company', 'entry_enabled': 'on'})
         self.assertEqual(response.status_code, 302)
@@ -175,6 +182,83 @@ class AssistantTests(TestCase):
         from django.test import Client
         public = Client()
         self.assertEqual(public.get(f'/app/cards/{self.card.pk}/assistant').status_code, 302)
+
+    def test_account_settings_work_without_cards_and_legacy_links_redirect(self):
+        record = self.assistant()
+        url = f'/app/cards/{self.card.pk}/assistant'
+        self.assertRedirects(self.client.get(url), '/app/ai')
+        self.assertEqual(self.client.post(url, {'operation': 'check'}).status_code, 307)
+        self.card.delete()
+        response = self.client.get('/app/ai')
+        self.assertContains(response, self.owner.email)
+        self.assertNotContains(response, 'Выбор визитки')
+        self.assertTrue(AccountAssistant.objects.filter(pk=record.pk).exists())
+        self.assertEqual(AIKnowledge.objects.filter(workspace=self.workspace).count(), 1)
+
+    def test_enable_chat_in_user_admin_by_email_creates_account_assistant(self):
+        from accounts.models import User
+        from django.test import Client
+        admin = User.objects.create_superuser('ai-manager@example.test', 'password')
+        client = Client()
+        client.force_login(admin)
+        url = f'/admin/accounts/user/{self.owner.pk}/change/'
+        response = client.get(url)
+        prefix = response.context['inline_admin_formsets'][0].formset.prefix
+        joined = timezone.localtime(self.owner.date_joined)
+        response = client.post(url, {
+            'email': self.owner.email, 'is_active': 'on',
+            'date_joined_0': joined.strftime('%Y-%m-%d'), 'date_joined_1': joined.strftime('%H:%M:%S'),
+            f'{prefix}-TOTAL_FORMS': '1', f'{prefix}-INITIAL_FORMS': '1',
+            f'{prefix}-MIN_NUM_FORMS': '0', f'{prefix}-MAX_NUM_FORMS': '1',
+            f'{prefix}-0-id': str(self.workspace.pk), f'{prefix}-0-owner': str(self.owner.pk),
+            f'{prefix}-0-chat_enabled': 'on', '_save': 'Сохранить',
+        })
+        self.assertEqual(response.status_code, 302)
+        self.workspace.refresh_from_db()
+        self.assertTrue(self.workspace.chat_enabled)
+        self.assertTrue(AccountAssistant.objects.filter(workspace=self.workspace).exists())
+        self.assertContains(self.client.get('/app/ai'), self.owner.email)
+
+    def test_same_account_can_edit_knowledge_from_another_card_but_foreign_account_cannot(self):
+        record = self.assistant()
+        other = create_card(self.owner)
+        knowledge = AIKnowledge.objects.create(workspace=self.workspace, card=other,
+            kind='company', title='Общая компания', content='Сведения')
+        self.assertEqual(self.client.post('/app/ai', {'operation': 'knowledge', 'version': record.version,
+            'entry_id': knowledge.pk, 'kind': 'company', 'title': 'Компания', 'content': 'Общие знания',
+            'entry_enabled': 'on'}).status_code, 302)
+        knowledge.refresh_from_db()
+        self.assertEqual(knowledge.content, 'Общие знания')
+        from accounts.models import User
+        from workspaces.models import Workspace, Membership
+        other_owner = User.objects.create_user('other-ai-owner@example.test', 'password')
+        other_workspace = Workspace.objects.create(owner=other_owner, chat_enabled=True)
+        Membership.objects.create(workspace=other_workspace, user=other_owner)
+        self.client.force_login(other_owner)
+        self.client.get('/app/ai')
+        foreign_record = AccountAssistant.objects.get(workspace=other_workspace)
+        self.assertEqual(self.client.post('/app/ai', {'operation': 'delete', 'version': foreign_record.version,
+            'entry_id': knowledge.pk}).status_code, 404)
+        self.assertTrue(AIKnowledge.objects.filter(pk=knowledge.pk).exists())
+
+    @patch('cards.ai_assistant.get_provider')
+    def test_account_settings_change_cancels_jobs_from_all_cards(self, provider):
+        record = self.assistant()
+        other = create_card(self.owner)
+        publish_card(self.owner, other.pk, other.draft_version)
+        self.send('Сколько стоит обучение?')
+        from django.test import Client
+        second_visitor = Client(enforce_csrf_checks=True)
+        endpoint = f'/c/{other.public_id}/chat'
+        second_visitor.get(endpoint)
+        self.post(endpoint, {'message': 'Сколько стоит обучение?', 'requestId': str(uuid.uuid4())}, second_visitor)
+        self.assertEqual(AIJob.objects.filter(status='pending').count(), 2)
+        self.client.post('/app/ai', {**record.config, 'enabled': 'on', 'version': record.version,
+            'operation': 'settings', 'mode': 'manual'})
+        self.assertEqual(AIJob.objects.filter(status='cancelled').count(), 2)
+        self.assertEqual(CardChatThread.objects.filter(status='WAITING').count(), 2)
+        process_one()
+        provider.assert_not_called()
 
     @patch('cards.ai_assistant.get_provider')
     def test_index_commands_respect_disabled_card_and_index_active_knowledge(self, provider):
