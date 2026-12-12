@@ -267,4 +267,4 @@ class CardBlockSettings(models.Model):
 
 
 from .chat_models import CardChatSettings, CardChatThread, CardChatMessage, CardChatImage  # noqa: E402,F401
-from .ai_models import CardAssistant, AccountAssistant, CardAIGoals, AIKnowledge, AIJob, AIRequestControl, AIRequestLease  # noqa: E402,F401
+from .ai_models import CardAssistant, AccountAssistant, CardAIGoals, AIKnowledge, AIKnowledgeTraining, AIJob, AIRequestControl, AIRequestLease  # noqa: E402,F401

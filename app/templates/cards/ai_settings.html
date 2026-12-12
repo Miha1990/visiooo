@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% load static %}
 {% block title %}ИИ-ассистент — Visiooo{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'card-chat.css' %}"><script src="{% static 'ai-settings.js' %}" defer></script>{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'card-chat.css' %}"><script src="{% static 'ai-settings.js' %}" defer></script><script src="{% static 'ai-knowledge.js' %}" defer></script>{% endblock %}
 {% block content %}<section class="shell vchat-settings" data-ai-settings>
 <p><a href="{% url 'card_chat_settings' %}">← Настройки чата аккаунта</a> · <a href="{% url 'card_chat_inbox' %}">Диалоги</a></p>
 <h1>ИИ-ассистент чата аккаунта</h1><p>{{ user.email }}</p>
@@ -8,7 +8,7 @@
 {% if legacy_configs %}<details class="panel"><summary>Прежние настройки ассистентов визиток</summary><p>Все знания объединены в аккаунте. Используются настройки последнего активного ассистента. Исходные настройки сохранены ниже.</p><pre>{{ legacy_configs }}</pre></details>{% endif %}
 {% if not ai_enabled %}<p class="vchat-notice">ИИ выключен на сервере. Настройки и знания можно подготовить заранее.</p>{% endif %}
 {% if error %}<p class="vchat-error" role="alert">{{ error }}</p>{% endif %}{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
-<nav class="ai-tabs" aria-label="Настройки ассистента"><a href="#ai-main">Основные</a><a href="#ai-mode">Режим работы</a><a href="#ai-goals">Цели</a><a href="#ai-knowledge">База знаний</a></nav>
+<nav class="ai-tabs" data-ai-tabs aria-label="Настройки ассистента"><a href="#ai-main">Основные</a><a href="#ai-mode">Режим работы</a><a href="#ai-goals">Цели</a><a href="#ai-knowledge">База знаний</a></nav>
 <form method="post" class="stack" data-ai-config>{% csrf_token %}<input type="hidden" name="operation" value="settings"><input type="hidden" name="version" value="{{ version }}">
 <div class="panel" id="ai-main"><h2>Основные</h2>
 <label class="vchat-check"><input type="checkbox" name="enabled" {% if config.enabled %}checked{% endif %}> Включить ИИ-ассистента</label>
@@ -28,21 +28,6 @@
 <button class="button">Сохранить настройки</button></form>
 <form method="post" data-ai-check>{% csrf_token %}<input type="hidden" name="operation" value="check"><p><button class="button secondary">Проверить сервер и модели</button></p></form>
 {% include 'cards/ai_goals.html' %}
-<section class="panel" id="ai-knowledge"><h2>База знаний аккаунта</h2>
-<p role="status">Сохранено записей: {{ entries|length }}. Включено: {{ enabled_entries_count }}.</p>
-<p>Вопросы и ответы, информация о компании и описания услуг для всех ваших чатов. До 300 записей. Для добавления заполните форму ниже и нажмите «Добавить запись в базу знаний».</p>
-<p>После сохранения отправьте вопрос в чате ещё раз. Старые сообщения автоматически не обрабатываются. Точный вопрос из включённой записи доступен сразу; для поиска по смыслу дождитесь индексации. В ручном режиме ответ появится как подсказка владельцу в диалогах.</p>
-{% if not config.enabled or config.mode == 'off' %}<p class="vchat-notice">Ассистент выключен в настройках аккаунта. Включите его и выберите режим работы, чтобы он использовал базу знаний.</p>{% endif %}
-{% for entry in entries %}<article class="panel" id="knowledge-{{ entry.pk }}">
-<p><strong>{{ entry.title }}</strong></p><p>{{ entry.content|truncatechars:240|linebreaksbr }}</p>
-<details {% if selected_entry == entry.pk|stringformat:"s" %}open{% endif %}><summary>{{ entry.get_kind_display }}: {{ entry.title }}{% if not entry.enabled %} · выключено{% elif not entry.indexed_at %} · сохранено, ожидает индексации{% else %} · сохранено, проиндексировано{% endif %}</summary>
-<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="entry_id" value="{{ entry.pk }}">
-<label>Тип<select name="kind"><option value="faq" {% if entry.kind == 'faq' %}selected{% endif %}>Вопрос и ответ</option><option value="company" {% if entry.kind == 'company' %}selected{% endif %}>Компания</option><option value="service" {% if entry.kind == 'service' %}selected{% endif %}>Услуга</option></select></label>
-<label>Вопрос или заголовок<input name="title" value="{{ entry.title }}" maxlength="200" required></label><label>Ответ или описание<textarea name="content" rows="5" maxlength="4000" required>{{ entry.content }}</textarea></label>
-<label class="vchat-check"><input type="checkbox" name="entry_enabled" {% if entry.enabled %}checked{% endif %}> Использовать</label>
-<div><button name="operation" value="knowledge" class="button secondary">Сохранить запись</button> <button name="operation" value="delete" class="text-button" formnovalidate>Удалить запись</button></div></form></details></article>{% empty %}<p>Знаний пока нет.</p>{% endfor %}
-<h3>Добавить знание</h3><form method="post" class="stack" data-ai-knowledge>{% csrf_token %}<input type="hidden" name="operation" value="knowledge"><input type="hidden" name="version" value="{{ version }}">
-<label>Тип<select name="kind"><option value="faq">Вопрос и ответ</option><option value="company">Компания</option><option value="service">Услуга</option></select></label>
-<label>Вопрос или заголовок<input name="title" maxlength="200" required></label><label>Ответ или описание<textarea name="content" rows="5" maxlength="4000" required></textarea></label><label class="vchat-check"><input type="checkbox" name="entry_enabled" checked> Использовать</label><button class="button secondary">Добавить запись в базу знаний</button></form></section>
+{% include 'cards/ai_knowledge.html' %}
 {% if submitted %}{{ submitted|json_script:'ai-submitted' }}{% endif %}
 </section>{% endblock %}

@@ -55,6 +55,15 @@ class OllamaTests(SimpleTestCase):
         self.assertEqual(provider.generate_embedding('текст'), [.1, .2, .3])
         self.assertEqual(self.connection.request.call_args.args, ('POST', '/api/embed'))
 
+    def test_analysis_token_limit_does_not_change_default_chat_limit(self):
+        self.reply({'done': True, 'message': {'content': '{"records":[]}'}})
+        get_provider().generate_response([], max_output_tokens=512)
+        body = json.loads(self.connection.request.call_args.kwargs['body'])
+        self.assertEqual(body['options']['num_predict'], 512)
+        self.reply({'done': True, 'message': {'content': 'Ответ'}})
+        get_provider().generate_response([])
+        self.assertEqual(json.loads(self.connection.request.call_args.kwargs['body'])['options']['num_predict'], 150)
+
     def test_bad_json_api_errors_redirect_and_empty_output(self):
         for data in [{}, [], None, {'error': 'internal secret'},
                      {'done': True, 'message': {'content': RICH_PREFIX}},

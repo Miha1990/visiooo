@@ -17,6 +17,7 @@ from cards import visual_views as visual
 from cards import client_content
 from cards import chat_views as chat
 from cards import ai_views
+from cards import ai_knowledge_views
 from cards import max_app
 from workspaces import push_views as push
 from domains import views as domain_views
@@ -29,6 +30,8 @@ from workspaces import booking_views as booking
 
 urlpatterns = [
     path('app/ai', ai_views.assistant, name='ai_assistants'),
+    path('app/ai/knowledge/export', ai_knowledge_views.export, name='ai_knowledge_export'),
+    path('app/ai/knowledge/progress', ai_knowledge_views.progress, name='ai_knowledge_progress'),
     path('app/cards/<uuid:pk>/assistant', ai_views.legacy, name='ai_assistant'),
     path('max/app', max_app.entry, name='max_app_entry'),
     path('max/share/<uuid:pk>', max_app.share_preview, name='max_share_preview'),

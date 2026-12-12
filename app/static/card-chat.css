@@ -48,4 +48,5 @@
 .vchat-thread-pending{background:#fff0cf;color:#79520b}
 .vchat-settings pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto}
 .ai-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}.ai-tabs a{padding:10px 14px;border:1px solid #d5dfdc;border-radius:12px}.ai-tabs a[aria-current=true]{background:#143e32;color:#fff}.vchat-settings .panel[hidden]{display:none}[data-ai-suggestion-text]{white-space:pre-wrap}
+.ai-tabs button{padding:10px 14px;border:1px solid #d5dfdc;border-radius:12px;font:inherit}.ai-tabs button:disabled{opacity:.55}.vchat-settings select{max-width:100%}#ai-knowledge [name=assigned_cards]{width:100%;min-height:6rem}#ai-knowledge .panel,#ai-knowledge blockquote{overflow-wrap:anywhere}
 .vchat-receipt{display:inline-block;margin-left:5px;font:700 12px/1 system-ui;letter-spacing:-3px;padding-right:3px;color:#667970}.vchat-receipt[data-state=read]{color:#1d73ce}.vchat-send-status{flex-shrink:0;margin:6px 12px;font:12px/1.4 system-ui;color:#52666e;max-height:52px;overflow:auto}.vchat-send-status[data-state=pending]{color:#8a4c10}.vchat-send-status[hidden]{display:none}

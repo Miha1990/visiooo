@@ -7,7 +7,7 @@ class AccountAssistantAdmin(admin.ModelAdmin):
     list_display = ['owner_email', 'workspace', 'version', 'updated_at']
     search_fields = ['workspace__owner__email', 'workspace__name']
     list_select_related = ['workspace__owner']
-    readonly_fields = ['workspace', 'config', 'version', 'legacy_configs', 'updated_at']
+    readonly_fields = ['workspace', 'config', 'version', 'legacy_configs', 'protect_history', 'updated_at']
 
     @admin.display(description='Логин владельца')
     def owner_email(self, obj):
@@ -22,10 +22,10 @@ class AccountAssistantAdmin(admin.ModelAdmin):
 
 @admin.register(AIKnowledge)
 class AIKnowledgeAdmin(admin.ModelAdmin):
-    list_display = ['title', 'workspace', 'kind', 'enabled', 'indexed_at']
-    list_filter = ['kind', 'enabled']
+    list_display = ['title', 'workspace', 'kind', 'status', 'visibility', 'enabled', 'indexed_at']
+    list_filter = ['kind', 'status', 'visibility', 'enabled']
     search_fields = ['title']
-    readonly_fields = ['workspace', 'card', 'kind', 'title', 'content', 'enabled', 'version', 'embedding', 'embedding_model', 'indexed_at', 'updated_at']
+    readonly_fields = [field.name for field in AIKnowledge._meta.fields if not field.primary_key] + ['assigned_cards']
 
     def has_add_permission(self, request):
         return False

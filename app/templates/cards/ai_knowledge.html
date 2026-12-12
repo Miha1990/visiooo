@@ -1,0 +1,77 @@
+<section class="panel" id="ai-knowledge" data-progress-url="{% url 'ai_knowledge_progress' %}"><h2>База знаний аккаунта</h2>
+<p role="status">Сохранено записей: {{ knowledge_stats.total }}. Включено: {{ knowledge_stats.active }}.</p>
+<ul><li>Всего: {{ knowledge_stats.total }}</li><li>Активных: {{ knowledge_stats.active }}</li>
+<li>Проиндексированных: {{ knowledge_stats.indexed }}</li><li>Ожидающих индексации: {{ knowledge_stats.waiting }}</li>
+<li>Ошибок индексации: {{ knowledge_stats.errors }}</li><li>Ожидающих подтверждения: {{ knowledge_stats.pending }}</li>
+<li>Обнаруженных дублей: {{ knowledge_stats.duplicates }}</li></ul>
+<p>Предложения не используются в чате до вашего подтверждения. Сохранение знаний не запускает ответ на старое сообщение — для проверки задайте вопрос в чате ещё раз.</p>
+{% if not config.enabled or config.mode == 'off' %}<p class="vchat-notice">Ассистент выключен. Для ответов и индексации включите его и выберите режим работы.</p>{% endif %}
+<nav aria-label="Действия с базой знаний" class="ai-tabs">
+<a href="#knowledge-add" data-knowledge-open="knowledge-add">Добавить запись</a>
+<a href="#knowledge-text" data-knowledge-open="knowledge-text">Обучить из текста</a>
+<button type="button" disabled title="Следующий этап">Загрузить документ</button>
+<a href="#knowledge-import" data-knowledge-open="knowledge-import">Импортировать JSON</a>
+<a href="{% url 'ai_knowledge_export' %}">Экспортировать базу</a>
+<button type="button" disabled title="Следующий этап">Обучить с сайта</button>
+<button type="button" disabled title="Следующий этап">Обучить из переписки</button></nav>
+<p>Обучение из документов, с сайта и из переписки будет доступно на следующих этапах.</p>
+<details id="knowledge-text" {% if submitted.operation == 'analyze_text' %}open{% endif %}><summary>Обучить из текста</summary>
+<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="operation" value="analyze_text"><input type="hidden" name="version" value="{{ version }}">
+<label>Текст о компании, товарах, услугах, ценах и условиях (до 60 КБ UTF-8)<textarea name="training_text" rows="14" maxlength="60000" required>{{ training_text }}</textarea></label>
+<p>ИИ подготовит записи с цитатами, возможными противоречиями и недостающими сведениями. Проверьте ответы по источнику перед подтверждением.</p>
+<button class="button">Анализировать текст</button></form></details>
+<details id="knowledge-import" {% if submitted.operation == 'import_json' %}open{% endif %}><summary>Импортировать JSON</summary>
+<form method="post" enctype="multipart/form-data" class="stack">{% csrf_token %}<input type="hidden" name="operation" value="import_json"><input type="hidden" name="version" value="{{ version }}">
+<label>JSON UTF-8, до 8 МБ и 300 записей<input type="file" name="json_file" accept=".json,application/json" required></label>
+<p>Формат: список объектов или экспорт Visiooo с полем entries. Минимальная запись: <code>{"kind":"faq","title":"Вопрос?","content":"Ответ."}</code>. Импорт создаёт только предложения, не заменяя существующие записи. Векторы и статус из файла не считаются утверждёнными.</p>
+<button class="button secondary">Проверить и открыть предпросмотр</button></form></details>
+<p>Экспорт содержит утверждённые записи. <a href="{% url 'ai_knowledge_export' %}?all=1">Выгрузить также предложения и отклонённые записи</a>. Импортировать можно до 300 записей за раз.</p>
+{% if knowledge_tasks %}<h3>Обработка источников</h3>{% for task in knowledge_tasks %}<article class="panel" data-training-id="{{ task.pk }}" data-training-status="{{ task.status }}">
+<p><a href="?training={{ task.pk }}#ai-knowledge">{{ task.source }}</a> · <span data-training-label aria-live="polite">{{ task.get_status_display }} · {{ task.cursor }}/{{ task.chunks|length }} частей · {{ task.progress }}%</span></p>
+<progress value="{{ task.progress }}" max="100">{{ task.progress }}%</progress>
+<p class="vchat-error" data-training-error {% if not task.error %}hidden{% endif %}>{{ task.error }}</p>
+{% for warning in task.warnings %}<p>{{ warning }}</p>{% endfor %}
+{% if task.status == 'queued' or task.status == 'running' or task.status == 'failed' or task.status == 'stopped' %}
+<form method="post">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="training_id" value="{{ task.pk }}">
+{% if task.status == 'queued' or task.status == 'running' %}<button name="operation" value="training_stop" class="button secondary">Остановить обработку</button>{% else %}<button name="operation" value="training_retry" class="button secondary">Продолжить обработку</button>{% endif %}</form>{% endif %}
+</article>{% endfor %}<p><a href="?{% if knowledge_training %}training={{ knowledge_training }}{% endif %}#ai-knowledge">Обновить прогресс и предложения</a></p>{% endif %}
+<h3>Записи и предложения</h3>
+<form method="get" action="{% url 'ai_assistants' %}#ai-knowledge" class="stack">
+<label>Поиск<input name="q" value="{{ knowledge_q }}" maxlength="200" type="search"></label>
+<label>Категория<select name="category"><option value="">Все категории</option>{% for category in knowledge_categories %}<option {% if category == knowledge_category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
+<label>Статус<select name="status"><option value="">Все статусы</option><option value="pending" {% if knowledge_status == 'pending' %}selected{% endif %}>Ожидают подтверждения</option><option value="approved" {% if knowledge_status == 'approved' %}selected{% endif %}>Утверждено</option><option value="rejected" {% if knowledge_status == 'rejected' %}selected{% endif %}>Отклонено</option></select></label>
+{% if knowledge_training %}<input type="hidden" name="training" value="{{ knowledge_training }}">{% endif %}<button class="button secondary">Найти</button><a href="{% url 'ai_assistants' %}#ai-knowledge">Сбросить фильтры</a></form>
+<form method="post" id="knowledge-bulk">{% csrf_token %}<input type="hidden" name="operation" value="bulk"><input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="snapshot" value="{{ knowledge_snapshot }}"><input type="hidden" name="all_snapshot" value="{{ knowledge_all_snapshot }}">
+<p><label><input type="checkbox" data-knowledge-select-all> Выделить все записи на странице</label></p>
+<select name="bulk_action" aria-label="Массовое действие"><option value="approve_selected">Подтвердить выбранные</option><option value="enable">Включить</option><option value="disable">Выключить</option><option value="reject">Отклонить</option><option value="reindex">Повторить индексацию</option><option value="delete">Удалить выбранные</option></select>
+<button class="button secondary">Выполнить для выбранных</button> <button name="bulk_action" value="approve_all" class="button secondary" {% if not knowledge_pending_filtered %}disabled{% endif %}>Подтвердить все ({{ knowledge_pending_filtered }})</button>
+<p>Выделение относится к текущей странице; «Подтвердить все» — ко всем предложениям отфильтрованного списка, включая другие страницы. Массовое подтверждение пропускает дубли и предложения с противоречиями: проверьте их отдельно. Новые предложения, появившиеся после открытия списка, не подтверждаются.</p></form>
+{% for entry, form in knowledge_rows %}<article class="panel" id="knowledge-{{ entry.pk }}">
+<label><input type="checkbox" form="knowledge-bulk" name="selected" value="{{ entry.pk }}" data-knowledge-select> Выделить запись</label>
+<p><strong>{{ entry.title }}</strong> · {{ entry.get_status_display }}{% if entry.status == 'approved' and not entry.enabled %} · выключено{% endif %}</p>
+<p>{{ entry.content|truncatechars:240|linebreaksbr }}</p>
+<p>{{ entry.category }} · {{ entry.get_visibility_display }} · Приоритет {{ entry.priority }} · Использований: {{ entry.usage_count }} · Изменено: {{ entry.updated_at|date:'d.m.Y H:i' }}</p>
+{% if entry.status == 'approved' %}{% if entry.index_error %}<p class="vchat-error">{{ entry.index_error }}</p>{% elif entry.indexed_at and entry.embedding_model == knowledge_embedding_model %}<p>Семантический вектор: {{ entry.embedding|length }} измерений. Проиндексировано: {{ entry.indexed_at|date:'d.m.Y H:i' }}.</p>{% else %}<p>Сохранено, ожидает индексации. Закрытые записи не индексируются для клиентского поиска.</p>{% endif %}{% endif %}
+{% if entry.evidence %}<p>Цитата источника:</p><blockquote>{{ entry.evidence|linebreaksbr }}</blockquote>{% endif %}
+{% if entry.source %}<p>Источник: {{ entry.source }}</p>{% endif %}
+{% if entry.duplicate_of %}<p class="vchat-notice">Возможный дубль или обновление записи «{{ entry.duplicate_of.title }}».</p><blockquote>{{ entry.duplicate_of.content|linebreaksbr }}</blockquote>{% endif %}
+{% for key, values in entry.analysis.items %}{% if values %}<p>{% if key == 'prices' %}Цены{% elif key == 'conditions' %}Условия{% elif key == 'conflicts' %}Возможные противоречия{% elif key == 'missing' %}Недостающие сведения{% else %}{{ key }}{% endif %}:</p><ul>{% for value in values %}<li>{{ value }}</li>{% endfor %}</ul>{% endif %}{% endfor %}
+<details{% if selected_entry == entry.pk|stringformat:'s' or form.is_bound %} open{% endif %}><summary>Редактировать</summary>
+<form method="post" class="stack">{% csrf_token %}<input type="hidden" name="operation" value="knowledge"><input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="entry_id" value="{{ entry.pk }}"><input type="hidden" name="entry_version" value="{{ entry.version }}">
+{% include 'cards/ai_knowledge_fields.html' %}<button class="button secondary">{% if entry.status == 'pending' %}Сохранить предложение{% else %}Сохранить запись{% endif %}</button></form></details>
+<form method="post">{% csrf_token %}<input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="entry_id" value="{{ entry.pk }}"><input type="hidden" name="entry_version" value="{{ entry.version }}">
+{% if entry.status == 'pending' %}<p><label><input type="checkbox" name="reviewed"> Проверил источник, ответ, доступность и предупреждения</label></p><button name="operation" value="approve" class="button">Подтвердить</button> <button name="operation" value="reject" class="button secondary">Отклонить</button>{% endif %}
+<button name="operation" value="delete" class="text-button">Удалить запись</button></form>
+{% if entry.status == 'pending' %}<details><summary>Объединить с существующей записью</summary><form method="post" class="stack">{% csrf_token %}<input type="hidden" name="operation" value="merge"><input type="hidden" name="version" value="{{ version }}"><input type="hidden" name="entry_id" value="{{ entry.pk }}"><input type="hidden" name="entry_version" value="{{ entry.version }}">
+<label>Утверждённая запись<select name="merge_target" required><option value="">Выберите запись</option>{% for target in merge_targets %}<option value="{{ target.pk }}" {% if entry.duplicate_of_id == target.pk %}selected{% endif %}>{{ target.title }}</option>{% endfor %}</select></label>
+<label>Объединённый утверждённый ответ<textarea name="merged_content" rows="5" maxlength="4000" required>{% if entry.duplicate_of %}{{ entry.duplicate_of.content }}
+{% endif %}{{ entry.content }}</textarea></label><p>Этот текст заменит ответ выбранной записи. Проверьте итоговый текст, область визиток и доступность.</p>
+<label><input type="checkbox" name="reviewed" required> Проверил итоговый ответ и выбранную запись</label><button class="button secondary">Объединить</button></form></details>{% endif %}
+</article>{% empty %}<p>Знаний пока нет или нет записей по заданному фильтру.</p>{% endfor %}
+{% if knowledge_page.has_other_pages %}<nav aria-label="Страницы базы знаний">{% if knowledge_page.has_previous %}<a href="?{{ knowledge_page_query }}&amp;page={{ knowledge_page.previous_page_number }}#ai-knowledge">← Назад</a>{% endif %} Страница {{ knowledge_page.number }} из {{ knowledge_page.paginator.num_pages }} {% if knowledge_page.has_next %}<a href="?{{ knowledge_page_query }}&amp;page={{ knowledge_page.next_page_number }}#ai-knowledge">Далее →</a>{% endif %}</nav>{% endif %}
+<details id="knowledge-add" {% if submitted.operation == 'knowledge' and not submitted.entry_id %}open{% endif %}><summary>Добавить запись</summary>
+<form method="post" class="stack" data-ai-knowledge>{% csrf_token %}<input type="hidden" name="operation" value="knowledge"><input type="hidden" name="version" value="{{ version }}">
+{% include 'cards/ai_knowledge_fields.html' with form=knowledge_add_form %}
+<p>«Только для владельца», «Запрещено сообщать» и контекстные записи не передаются модели в клиентских запросах. Для прямого запроса используйте основной вопрос или альтернативную формулировку.</p>
+<button class="button secondary">Добавить запись в базу знаний</button></form></details>
+</section>

@@ -1,5 +1,6 @@
 """Account-scoped knowledge retrieval and prompts; no chat transport logic here."""
 import math
+from datetime import timedelta
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
@@ -62,18 +63,26 @@ def cosine(a, b):
     return sum(x*y for x, y in zip(a, b)) / norm if norm else -1
 
 
-def retrieve(workspace, question, provider):
+def retrieve(workspace, question, provider, card=None):
     # Knowledge is shared by this account's cards, never by different owners.
-    entries = list(AIKnowledge.objects.filter(workspace=workspace, enabled=True))
-    scored = [(lexical_score(question, entry.title), entry) for entry in entries]
-    known = [(score, entry) for score, entry in scored if entry.kind == 'faq' and score >= .6]
-    if known:
-        return [entry for _, entry in sorted(known, key=lambda x: -x[0])[:3]], True
+    from .ai_knowledge_access import client_entries, keyword_matches, direct_match
+    entries = client_entries(workspace, question, card)
+    order = lambda entry: -entry.priority
+    codes = sorted([entry for entry in entries if entry.kind == 'keyword' and keyword_matches(entry, question)], key=order)
+    if codes:
+        return codes[:1], True
+    exact = sorted([entry for entry in entries if normalize_trigger(question) == normalize_trigger(entry.question or entry.title)], key=order)
+    if exact:
+        return exact[:3], True
+    aliases = sorted([entry for entry in entries if direct_match(entry, question)], key=order)
+    if aliases:
+        return aliases[:3], True
+    scored = [(max(lexical_score(question, text) for text in [entry.title, entry.question, *entry.alternatives]), entry) for entry in entries]
     indexed = [e for e in entries if e.embedding and e.embedding_model == settings.AI_EMBEDDING_MODEL]
     if indexed:
         try:
             query = provider.generate_embedding(question)
-            ranked = sorted(((cosine(query, e.embedding), e) for e in indexed), key=lambda x: -x[0])
+            ranked = sorted(((cosine(query, e.embedding), e) for e in indexed), key=lambda x: (-x[0], -x[1].priority))
             found = [e for score, e in ranked[:3] if score >= .55]
             if found:
                 return found, False
@@ -81,7 +90,7 @@ def retrieve(workspace, question, provider):
             raise
         except AIUnavailable:
             pass  # bge-m3 is optional until installed; lexical retrieval remains usable.
-    return [e for score, e in sorted(scored, key=lambda x: -x[0])[:3] if score > 0], False
+    return [e for score, e in sorted(scored, key=lambda x: (-x[0], -x[1].priority))[:3] if score > 0], False
 
 
 def clip_bytes(text, budget):
@@ -139,7 +148,11 @@ def build_messages(config, question, entries, history, goals_context=''):
 def answer_question(workspace, config, question, history=(), card=None):
     try:
         provider = get_provider()
-        entries, known = retrieve(workspace, question, provider)
+        entries, known = retrieve(workspace, question, provider, card)
+        from django.db.models import F
+        if entries and entries[0].kind == 'keyword':
+            AIKnowledge.objects.filter(pk=entries[0].pk).update(usage_count=F('usage_count') + 1)
+            return entries[0].content[:config['max_length']], True, 'keyword'
         if config['mode'] == 'semi' and not known:
             return config['no_answer'], False, 'unknown'
         if not entries and not config['business'].strip():
@@ -156,6 +169,7 @@ def answer_question(workspace, config, question, history=(), card=None):
             selected, handoff = route_goals(provider, policy, question, history)
             goals_context = goal_context(policy, selected, handoff)
         answer = provider.generate_response(build_messages(config, question, entries, history, goals_context))
+        AIKnowledge.objects.filter(pk__in=[entry.pk for entry in entries]).update(usage_count=F('usage_count') + 1)
         return answer[:config['max_length']], not handoff, 'ollama'
     except AIBusy:
         raise
@@ -165,8 +179,19 @@ def answer_question(workspace, config, question, history=(), card=None):
 
 def index_entry(entry):
     version = entry.version
-    vector = get_provider().generate_embedding(clip_bytes(entry.title + '\n' + entry.content,
-                                                         settings.AI_CONTEXT_SIZE - 256))
     from django.utils import timezone
-    return AIKnowledge.objects.filter(pk=entry.pk, workspace=entry.workspace, version=version).update(
-        embedding=vector, embedding_model=settings.AI_EMBEDDING_MODEL, indexed_at=timezone.now())
+    eligible = AIKnowledge.objects.filter(pk=entry.pk, workspace=entry.workspace, version=version,
+                                         enabled=True, status='approved', visibility__in=['public', 'direct'])
+    if not eligible.exists():
+        return 0
+    try:
+        text = '\n'.join([entry.title, entry.question, *entry.alternatives, entry.content])
+        vector = get_provider().generate_embedding(clip_bytes(text, settings.AI_CONTEXT_SIZE - 256), background=True)
+    except AIBusy:
+        raise
+    except AIUnavailable:
+        eligible.update(index_error='Модель эмбеддингов недоступна. Повторная попытка через 5 минут.',
+                        retry_index_at=timezone.now() + timedelta(minutes=5))
+        raise
+    return eligible.update(embedding=vector, embedding_model=settings.AI_EMBEDDING_MODEL,
+                           indexed_at=timezone.now(), index_error='', retry_index_at=None)

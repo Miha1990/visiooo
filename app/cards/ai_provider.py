@@ -22,11 +22,13 @@ class AIBusy(AIUnavailable):
 
 
 @contextmanager
-def request_slot():
-    from .ai_models import AIRequestControl, AIRequestLease
+def request_slot(*, background=False):
+    from .ai_models import AIRequestControl, AIRequestLease, AIJob
     with transaction.atomic():
         control, _ = AIRequestControl.objects.get_or_create(pk=1)
         AIRequestControl.objects.select_for_update().get(pk=control.pk)
+        if background and AIJob.objects.filter(status__in=['pending', 'running']).exists():
+            raise AIBusy('Приоритет у сообщений посетителей')
         AIRequestLease.objects.filter(expires_at__lte=timezone.now()).delete()
         if AIRequestLease.objects.count() >= settings.AI_MAX_CONCURRENT_REQUESTS:
             raise AIBusy('ИИ занят')
@@ -43,10 +45,10 @@ class AIProvider(ABC):
     def health_check(self): ...
 
     @abstractmethod
-    def generate_response(self, messages): ...
+    def generate_response(self, messages, *, max_output_tokens=None, background=False): ...
 
     @abstractmethod
-    def generate_embedding(self, text): ...
+    def generate_embedding(self, text, *, background=False): ...
 
     @abstractmethod
     def list_models(self): ...
@@ -56,7 +58,7 @@ class AIProvider(ABC):
 
 
 class OllamaProvider(AIProvider):
-    def _request(self, method, path, body=None):
+    def _request(self, method, path, body=None, *, background=False):
         if not settings.AI_ENABLED:
             raise AIUnavailable('ИИ выключен')
         try:
@@ -68,7 +70,7 @@ class OllamaProvider(AIProvider):
             connection = connection_class(parsed.hostname, parsed.port,
                 timeout=min(settings.AI_CONNECT_TIMEOUT, settings.AI_REQUEST_TIMEOUT))
             duration = settings.AI_REQUEST_TIMEOUT if method == 'POST' else min(10, settings.AI_REQUEST_TIMEOUT)
-            with request_slot():
+            with request_slot(background=True) if background else request_slot():
                 started = time.monotonic()
                 try:
                     connection.connect()
@@ -128,11 +130,11 @@ class OllamaProvider(AIProvider):
         return {'available': True, 'chat_model': settings.AI_CHAT_MODEL in names,
                 'embedding_model': settings.AI_EMBEDDING_MODEL in names}
 
-    def generate_response(self, messages):
+    def generate_response(self, messages, *, max_output_tokens=None, background=False):
         data = self._request('POST', '/api/chat', {
             'model': settings.AI_CHAT_MODEL, 'messages': messages, 'stream': False,
             'options': {'temperature': settings.AI_TEMPERATURE, 'num_ctx': settings.AI_CONTEXT_SIZE,
-                        'num_predict': settings.AI_MAX_OUTPUT_TOKENS}})
+                        'num_predict': settings.AI_MAX_OUTPUT_TOKENS if max_output_tokens is None else max(16, min(1024, int(max_output_tokens)))}}, background=background)
         message = data.get('message')
         text = message.get('content') if isinstance(message, dict) else None
         if data.get('done') is not True or not isinstance(text, str) or not text.strip() or '\x00' in text:
@@ -142,9 +144,9 @@ class OllamaProvider(AIProvider):
             raise AIUnavailable('Пустой ответ ИИ')
         return text
 
-    def generate_embedding(self, text):
+    def generate_embedding(self, text, *, background=False):
         data = self._request('POST', '/api/embed', {
-            'model': settings.AI_EMBEDDING_MODEL, 'input': text, 'truncate': False, 'keep_alive': '0'})
+            'model': settings.AI_EMBEDDING_MODEL, 'input': text, 'truncate': False, 'keep_alive': '0'}, background=background)
         vectors = data.get('embeddings')
         if not isinstance(vectors, list) or len(vectors) != 1:
             raise AIUnavailable('Некорректный эмбеддинг')

@@ -14,7 +14,7 @@ class Command(BaseCommand):
         parser.add_argument('--card', help='Совместимость: индексировать аккаунт, которому принадлежит UUID визитки.')
 
     def handle(self, *args, **options):
-        entries = AIKnowledge.objects.filter(enabled=True, workspace__ai_assistant__config__enabled=True,
+        entries = AIKnowledge.objects.filter(enabled=True, status='approved', visibility__in=['public', 'direct'], workspace__ai_assistant__config__enabled=True,
             workspace__chat_enabled=True, workspace__owner__is_active=True).exclude(
             workspace__ai_assistant__config__mode='off').filter(
             Q(indexed_at__isnull=True) | ~Q(embedding_model=settings.AI_EMBEDDING_MODEL))

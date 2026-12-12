@@ -29,9 +29,11 @@ sha256sum "$backup" > "$backup.sha256"
 git rev-parse HEAD > "$backup.revision"
 echo "Резервная копия базы проверена: $backup"
 "${dc[@]}" run --rm --no-deps web python manage.py check --deploy --fail-level WARNING
+"${dc[@]}" stop ai-worker
 "${dc[@]}" run --rm --no-deps web python manage.py migrate --noinput
 "${dc[@]}" run --rm --no-deps web python manage.py init_push
 "${dc[@]}" run --rm --no-deps web python manage.py install_premium_template
+"${dc[@]}" up -d --no-deps --wait --wait-timeout 120 ai-worker
 "${dc[@]}" up -d --wait --wait-timeout 120 web notifications ai-worker
 # Reload the bind-mounted configuration even if only the file contents changed.
 "${dc[@]}" up -d --no-deps --force-recreate --wait --wait-timeout 120 gateway

@@ -14,6 +14,7 @@ from django.views.decorators.http import require_http_methods
 from .ai_models import AccountAssistant, CardAIGoals, AIKnowledge, assistant_defaults
 from .ai_assistant import validate_config, MODES, GOALS
 from .ai_goals import GoalFormSet, GoalPolicyForm, card_goals, clean_goals
+from .ai_knowledge_views import OPERATIONS, knowledge_action, knowledge_context
 from .ai_provider import AIUnavailable, get_provider
 from .chat_views import owned, locked_workspace, throttle
 from .services import Conflict, own_card
@@ -50,7 +51,9 @@ def assistant(request):
     if request.method == 'POST':
         try:
             operation = request.POST.get('operation')
-            if operation == 'check':
+            if operation in OPERATIONS:
+                return knowledge_action(request, workspace)
+            elif operation == 'check':
                 limited = throttle(request, workspace)
                 if limited is not None:
                     return limited
@@ -80,26 +83,6 @@ def assistant(request):
                             raise ValidationError('Выберите визитку для сохранения целей.')
                         goal_config = clean_goals(goal_formset, goal_policy)
                         CardAIGoals.objects.update_or_create(card=goal_card, defaults={'config': goal_config})
-                    elif operation in ('knowledge', 'delete'):
-                        entry_id = request.POST.get('entry_id')
-                        entry = get_object_or_404(AIKnowledge, workspace=workspace, pk=entry_id) if entry_id else None
-                        if operation == 'delete':
-                            if entry is None:
-                                raise ValidationError('Выберите запись базы знаний.')
-                            entry.delete()
-                        else:
-                            if entry is None and AIKnowledge.objects.filter(workspace=workspace).count() >= 300:
-                                raise ValidationError('До 300 записей знаний на аккаунт.')
-                            kind, title, content = (request.POST.get(k, '').strip() for k in ('kind', 'title', 'content'))
-                            if (kind not in ('faq','company','service') or not title or len(title) > 200
-                                    or not content or len(content) > 4000 or '\x00' in title + content):
-                                raise ValidationError('Заполните тип, заголовок (до 200) и содержание (до 4000 символов).')
-                            entry = entry or AIKnowledge(workspace=workspace)
-                            entry.kind, entry.title, entry.content = kind, title, content
-                            entry.enabled = request.POST.get('entry_enabled') == 'on'
-                            entry.version += 1
-                            entry.embedding, entry.embedding_model, entry.indexed_at = [], '', None
-                            entry.save()
                     else:
                         raise ValidationError('Неизвестное действие.')
                     record.version += 1
@@ -110,12 +93,6 @@ def assistant(request):
                 if operation == 'goals':
                     messages.success(request, 'Цели визитки сохранены.')
                     return redirect(f'{target}?card={goal_card.pk}#ai-goals')
-                if operation == 'knowledge':
-                    messages.success(request, 'Запись базы знаний сохранена. Отправьте вопрос в чате ещё раз, чтобы проверить ответ.')
-                    return redirect(f'{target}?entry={entry.pk}#ai-knowledge')
-                if operation == 'delete':
-                    messages.success(request, 'Запись базы знаний удалена.')
-                    return redirect(target + '#ai-knowledge')
                 messages.success(request, 'Настройки ИИ-ассистента сохранены.')
                 return redirect(target)
         except ValidationError as exc:
@@ -124,15 +101,14 @@ def assistant(request):
             error, status = str(exc), 409
         except AIUnavailable:
             error, status = 'ИИ выключен, недоступен или занят. Проверьте конфигурацию сервера и повторите позже.', 503
-    entries = AIKnowledge.objects.filter(workspace=workspace)
     return render(request, 'cards/ai_settings.html', {
-        'workspace': workspace, 'config': config, 'version': record.version, 'entries': entries,
+        **knowledge_context(request, workspace, record),
+        'workspace': workspace, 'config': config, 'version': record.version,
         'modes': MODES.items(), 'goals': GOALS.items(), 'error': error, 'notice': notice,
         'goal_cards': cards, 'goal_card': goal_card, 'goal_formset': goal_formset, 'goal_policy': goal_policy,
         'ai_enabled': settings.AI_ENABLED,
         'legacy_configs': record.legacy_configs,
         'selected_entry': request.GET.get('entry', ''),
-        'enabled_entries_count': entries.filter(enabled=True).count(),
         'submitted': request.POST if request.method == 'POST' and status in (409,422) else None,
     }, status=status)
 

@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const links = [...document.querySelectorAll('.ai-tabs a')];
+  const links = [...document.querySelectorAll('[data-ai-tabs] a')];
   const panels = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
   const submitted = document.getElementById('ai-submitted');
   const post = submitted ? JSON.parse(submitted.textContent) : null;
@@ -21,6 +21,15 @@
     const panel = event.target.closest('.panel'); if (panel) show('#' + panel.id);
   }, true);
   show(initial);
+  document.querySelectorAll('[data-knowledge-open]').forEach(link => link.addEventListener('click', event => {
+    event.preventDefault();
+    const section = document.getElementById(link.dataset.knowledgeOpen);
+    section.open = true;
+    section.scrollIntoView({block: 'start'});
+  }));
+  document.querySelector('[data-knowledge-select-all]')?.addEventListener('change', event => {
+    document.querySelectorAll('[data-knowledge-select]').forEach(input => { input.checked = event.target.checked; });
+  });
   const goals = document.querySelector('[data-ai-goals]');
   goals?.querySelector('[data-add-goal]').addEventListener('click', () => {
     const total = goals.elements.namedItem('goals-TOTAL_FORMS');
@@ -45,7 +54,7 @@
     status.textContent = 'Новая цель добавлена в форму. Заполните её и сохраните цели визитки.';
   });
   // Bound goal forms are rendered by Django with their field errors and values.
-  if (post?.operation === 'goals') return;
+  if (post && post.operation !== 'settings') return;
   const saved = document.getElementById('ai-submitted');
   if (!saved) return;
   const data = JSON.parse(saved.textContent);

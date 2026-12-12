@@ -48,6 +48,11 @@ LegacyAssistant.objects.filter(card_id=two.pk).update(config=latest_config, vers
 pending = legacy_apps.get_model('cards', 'AIJob').objects.create(
     card_id=one.pk, message_id=message.pk, config_version=1)
 knowledge_ids = set(legacy_apps.get_model('cards', 'AIKnowledge').objects.values_list('pk', flat=True))
+preserved = legacy_apps.get_model('cards', 'AIKnowledge').objects.first()
+preserved.kind, preserved.enabled = 'faq', False
+preserved.embedding, preserved.embedding_model = [.25, .5], 'legacy-vector'
+preserved.indexed_at = timezone.now()
+preserved.save()
 executor = MigrationExecutor(connection)
 targets = executor.loader.graph.leaf_nodes()
 executor.migrate(targets)
@@ -76,6 +81,14 @@ assert not Account.objects.filter(workspace_id=other.pk).exists()
 assert Knowledge.objects.filter(workspace_id=workspace.pk).count() == 4
 assert not Knowledge.objects.filter(workspace_id=other.pk).exists()
 assert set(Knowledge.objects.values_list('pk', flat=True)) == knowledge_ids
+retained = Knowledge.objects.get(pk=preserved.pk)
+assert retained.content == preserved.content
+assert retained.question == retained.title
+assert retained.status == 'approved' and retained.scope_all
+assert retained.enabled is False
+assert retained.embedding == [.25, .5] and retained.embedding_model == 'legacy-vector'
+assert retained.indexed_at == preserved.indexed_at
+assert retained.usage_count == 0
 assert Account.objects.get(workspace_id=empty_workspace.pk).config['mode'] == 'off'
 job = apps.get_model('cards', 'AIJob').objects.get(pk=pending.pk)
 assert job.workspace_id == workspace.pk

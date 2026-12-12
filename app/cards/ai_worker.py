@@ -83,8 +83,12 @@ def _process_one():
         AIJob.objects.filter(pk=job.pk, lease_token=job.lease_token, status='running').update(status='cancelled')
         return True
     config = config_record.config
-    history = list(reversed(list(thread.messages.filter(
-        seq__lt=job.message.seq).order_by('-seq').values('role', 'text')[:6])))
+    history_query = thread.messages.filter(seq__lt=job.message.seq)
+    from .ai_knowledge_access import restricted_history
+    if restricted_history(job.workspace):
+        # Old answers may contain facts that were since made private or scoped to another card.
+        history_query = history_query.filter(source_card_id=job.card_id, role='VISITOR')
+    history = list(reversed(list(history_query.order_by('-seq').values('role', 'text')[:6])))
     try:
         if job.attempts > 2 or job.created_at < now - timedelta(minutes=5):
             answer, matched, source = config['unavailable'], False, 'expired'
