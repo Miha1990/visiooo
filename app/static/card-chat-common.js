@@ -28,12 +28,44 @@
     try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) && !/[\s\\]/.test(value); } catch { return false; }
   }
   function plain(target, text) {
-    const parts = text.split(/(https?:\/\/[^\s<>]+)/g);
-    for (const part of parts) {
-      if (safeUrl(part)) {
-        const a = node('a', '', part); a.href = part; a.target = '_blank'; a.rel = 'noopener noreferrer'; target.append(a);
-      } else target.append(document.createTextNode(part));
+    const links = /\[([^\]\r\n]+)\]\((https?:\/\/[^\s<>"'`]+)|(https?:\/\/[^\s<>"'`]+)/g;
+    let cursor = 0, match;
+    while ((match = links.exec(text))) {
+      target.append(document.createTextNode(text.slice(cursor, match.index)));
+      let url = match[2] || match[3], label, end = links.lastIndex;
+      if (match[2]) {
+        // Find the Markdown delimiter while preserving balanced URL parentheses.
+        let depth = 0, closing = -1;
+        for (let i = 0; i < url.length; i++) {
+          if (url[i] === '(') depth++;
+          else if (url[i] === ')') {
+            if (!depth) { closing = i; break; }
+            depth--;
+          }
+        }
+        if (closing >= 0) {
+          end = match.index + match[0].length - url.length + closing + 1;
+          url = url.slice(0, closing); label = match[1];
+        } else target.append(document.createTextNode(`[${match[1]}](`));
+      }
+      if (label === undefined) {
+        // Sentence punctuation and unmatched wrappers are not part of a bare URL.
+        // Never trim token characters such as underscores, hyphens or internal dots.
+        const pairs = {')': '(', ']': '[', '}': '{'};
+        while (url) {
+          const last = url.at(-1), opening = pairs[last];
+          const unbalanced = opening && url.split(last).length > url.split(opening).length;
+          if (!/[.,!?;:…»”’]/.test(last) && !unbalanced) break;
+          url = url.slice(0, -1); end--;
+        }
+      }
+      if (safeUrl(url)) {
+        const a = node('a', '', label === undefined ? url : label);
+        a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; target.append(a);
+      } else target.append(document.createTextNode(label === undefined ? url : text.slice(match.index, end)));
+      cursor = end; links.lastIndex = end;
     }
+    target.append(document.createTextNode(text.slice(cursor)));
   }
   function rich(target, value) {
     target.replaceChildren();

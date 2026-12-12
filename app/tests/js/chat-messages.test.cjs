@@ -54,3 +54,37 @@ test('composer distinguishes sending, unconfirmed retry and confirmed send state
  update('pending');assert.match(status.textContent,/не подтверждена/);assert.match(status.textContent,/не продублируется/);
  update('sent');assert.equal(status.textContent,'Отправлено');update('');assert.equal(status.hidden,true);
 });
+
+const inviteUrl='https://cabinet.example.test/client-partner/invite/b882c16b-6872-4a92-aec5-7d8561a26712.1.Test_Mixed-Case-Signature';
+const textOf=el=>el.textContent===undefined?(el.children||[]).map(textOf).join(''):el.textContent;
+function renderLinks(text){const C=chat();C.rich(C.target,text);return {target:C.target,links:C.target.children.filter(el=>el.tagName==='a')};}
+
+test('signed invitation URLs exclude surrounding punctuation without changing the token',()=>{
+  for(const [before,after] of [['Ссылка: ','.'],['Приглашение (',').'],['«','»'],['',','],['',']']]){
+    const text=before+inviteUrl+after,{target,links}=renderLinks(text);
+    assert.equal(links.length,1);assert.equal(links[0].href,inviteUrl);
+    assert.equal(textOf(target),text);assert.equal(links[0].target,'_blank');assert.equal(links[0].rel,'noopener noreferrer');
+  }
+});
+
+test('Markdown links use the exact destination and render their label as plain text',()=>{
+  for(const label of ['Регистрация',inviteUrl,'<img src=x onerror=alert(1)>']){
+    const {target,links}=renderLinks(`Открыть [${label}](${inviteUrl}).`);
+    assert.equal(links.length,1);assert.equal(links[0].href,inviteUrl);assert.equal(links[0].textContent,label);
+    assert.equal(textOf(target),`Открыть ${label}.`);
+  }
+});
+
+test('link rendering preserves balanced URL parentheses, IPv6, query and fragment',()=>{
+  for(const url of ['https://example.test/a_(b)?token=Mixed_Case-1.2&x=3#section','https://[::1]/path','https://example.test/token_']){
+    for(const text of [`(${url}).`,`[Перейти](${url})`]){
+      const {links}=renderLinks(text);assert.equal(links.length,1);assert.equal(links[0].href,url);
+    }
+  }
+});
+
+test('adjacent Markdown links and unsafe schemes cannot become one invitation URL',()=>{
+  const {target,links}=renderLinks(`[Один](${inviteUrl})[Два](https://example.test/two) [Нет](javascript:alert(1))`);
+  assert.equal(links.length,2);assert.equal(links[0].href,inviteUrl);assert.equal(links[1].href,'https://example.test/two');
+  assert.equal(textOf(target),'ОдинДва [Нет](javascript:alert(1))');
+});
