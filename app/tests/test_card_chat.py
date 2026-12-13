@@ -316,7 +316,7 @@ class CardChatTests(TestCase):
         self.assertEqual(self.post(url,body).json()['lastSeq'],reply['lastSeq'])
         self.assertEqual(CardChatMessage.objects.filter(role='OWNER').count(),1)
 
-    def test_waiting_thread_cannot_resume_keyword_replies_with_missing_handoff_flag(self):
+    def test_waiting_thread_answers_keywords_without_losing_owner_handoff(self):
         self.enable()
         waiting = self.send('Нужен владелец').json()
         # A legacy writer can leave the status and the notification flag out of sync.
@@ -325,8 +325,8 @@ class CardChatTests(TestCase):
         for keyword in ['доставка', 'срочная доставка', 'ёлка']:
             response = self.send(keyword).json()
             self.assertEqual(response['status'], 'WAITING')
-            self.assertEqual(response['messages'][-1]['role'], 'VISITOR')
-        self.assertEqual(CardChatMessage.objects.filter(role='BOT').count(), bot_count)
+            self.assertEqual(response['messages'][-1]['role'], 'BOT')
+        self.assertEqual(CardChatMessage.objects.filter(role='BOT').count(), bot_count + 3)
         self.assertTrue(CardChatThread.objects.get(pk=waiting['id']).handoff_notified)
 
     def test_owner_reply_preserves_handoff_for_a_legacy_active_thread(self):
@@ -350,9 +350,10 @@ class CardChatTests(TestCase):
         self.send('Дополнительные детали')
         self.send('доставка')
         self.send('Ещё один неизвестный вопрос')
-        # All follow-ups, including keywords, stay with the owner without bot replies.
+        # Unknown follow-ups do not repeat the handoff notice; keywords still work.
         self.assertEqual(CardChatMessage.objects.filter(role='BOT',text=record.config['fallback']).count(),1)
-        self.assertEqual(CardChatMessage.objects.filter(role='BOT').count(),1)
+        self.assertEqual(CardChatMessage.objects.filter(role='BOT').count(),2)
+        self.assertEqual(CardChatMessage.objects.filter(role='BOT', text='Доставляем за 7 дней').count(),1)
         self.assertEqual(CardChatThread.objects.get(pk=first['id']).status,'WAITING')
         self.assertEqual(CardChatMessage.objects.filter(role='VISITOR').count(),4)
         current=self.visitor.get(self.public).json()

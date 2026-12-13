@@ -43,6 +43,8 @@ def validate_config(raw):
 
 
 def active_config(workspace):
+    if not settings.AI_ENABLED:
+        return None
     record = AccountAssistant.objects.filter(workspace=workspace).first()
     if record and record.config.get('enabled') and record.config.get('mode') != 'off':
         return record

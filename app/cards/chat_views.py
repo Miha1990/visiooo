@@ -269,12 +269,22 @@ def public_chat(request, public_id):
                 message = append(thread,'VISITOR',text,key)
                 from workspaces.push import chat_event
                 chat_event(workspace,message)
-                # WAITING and ACTIVE belong to the owner even when a legacy
-                # record has no handoff flag. Only bot/new sessions may auto-reply.
-                if thread.status in ('BOT', 'CLOSED') and not thread.handoff_notified:
-                    reply = chatbot_reply(bot,text,allow_ai=False)
+                # Local keyword rules always take precedence, including WAITING.
+                # They never contact Ollama or depend on the AI server switch.
+                # ACTIVE is a live owner conversation and remains undisturbed.
+                reply = chatbot_reply(bot, text, allow_ai=False) if thread.status != 'ACTIVE' else None
+                if reply and reply['matched']:
+                    from .ai_models import AIJob
+                    AIJob.objects.filter(message__thread=thread,
+                        status__in=['pending', 'running', 'suggested']).update(status='cancelled')
+                    append(thread, 'BOT', reply['answer'])
+                    if thread.status == 'WAITING' or thread.handoff_notified:
+                        thread.status, thread.handoff_notified = 'WAITING', True
+                    else:
+                        thread.status = 'BOT'
+                elif thread.status in ('BOT', 'CLOSED') and not thread.handoff_notified:
                     queued = False
-                    if not reply['matched'] and assistant and settings.AI_ENABLED:
+                    if assistant and settings.AI_ENABLED:
                         from .ai_worker import enqueue
                         queued = enqueue(message, assistant)
                     if queued:
@@ -283,15 +293,12 @@ def public_chat(request, public_id):
                         thread.escalated |= manual
                         thread.handoff_notified = manual
                     else:
-                        if not reply['matched'] and assistant:
-                            reply['answer'] = assistant.config['unavailable']
-                        append(thread,'BOT',reply['answer'])
-                        if not reply['matched']:
-                            thread.handoff_notified = True
-                        thread.status = 'BOT' if reply['matched'] else 'WAITING'
-                        thread.escalated |= not reply['matched']
+                        answer = assistant.config['unavailable'] if assistant else bot['fallback']
+                        append(thread, 'BOT', answer)
+                        thread.status, thread.handoff_notified, thread.escalated = 'WAITING', True, True
                 else:
-                    # The owner may still need to join; AI can help in WAITING.
+                    # The owner may still need to join; AI can help with unknown
+                    # messages in WAITING when both server/account switches are on.
                     # ACTIVE remains a live owner conversation (manual suggestions only).
                     thread.handoff_notified = True
                     if thread.status != 'ACTIVE':

@@ -156,6 +156,77 @@ class AssistantTests(TestCase):
         provider.return_value.generate_response.assert_called_once()
         self.assertEqual(CardChatMessage.objects.filter(role='BOT').count(), 1)
 
+    @override_settings(AI_ENABLED=False)
+    @patch('cards.ai_assistant.get_provider')
+    @patch('cards.ollama.generate_reply')
+    def test_keywords_and_fallback_work_independently_of_disabled_ai_server(self, legacy_provider, provider):
+        self.assistant()
+        from cards.models import CardChatSettings
+        bot = CardChatSettings.objects.get(workspace=self.workspace).config
+        greeting = self.visitor.get(self.public).json()['bot']
+        self.assertEqual(greeting['welcome'], bot['welcome'])
+        answer = self.send('доставка').json()
+        self.assertEqual(answer['messages'][-1]['text'], 'Доставляем за 7 дней')
+        self.assertFalse(answer['aiPending'])
+        unknown = self.send('Неизвестный вопрос').json()
+        self.assertEqual(unknown['messages'][-1]['text'], bot['fallback'])
+        waiting_keyword = self.send('срочная доставка').json()
+        self.assertEqual(waiting_keyword['messages'][-1]['text'], 'За 2 дня')
+        self.assertEqual(waiting_keyword['status'], 'WAITING')
+        self.assertFalse(AIJob.objects.exists())
+        provider.assert_not_called()
+        legacy_provider.assert_not_called()
+
+    @patch('cards.ai_assistant.get_provider')
+    def test_keywords_work_after_ollama_failure_without_another_request(self, provider):
+        self.assistant()
+        provider.return_value.generate_response.side_effect = AIUnavailable()
+        self.send('Сколько стоит обучение?')
+        process_one()
+        self.assertEqual(CardChatThread.objects.get().status, 'WAITING')
+        response = self.send('доставка').json()
+        self.assertEqual(response['messages'][-1]['text'], 'Доставляем за 7 дней')
+        self.assertFalse(response['aiPending'])
+        self.assertEqual(AIJob.objects.count(), 1)
+        provider.return_value.generate_response.assert_called_once()
+
+    @patch('cards.ai_assistant.get_provider')
+    def test_keyword_cancels_pending_ai_job_and_is_not_rewritten_by_model(self, provider):
+        self.assistant()
+        self.send('Сколько стоит обучение?')
+        response = self.send('доставка').json()
+        self.assertEqual(response['messages'][-1]['text'], 'Доставляем за 7 дней')
+        self.assertEqual(AIJob.objects.get().status, 'cancelled')
+        self.assertFalse(process_one())
+        provider.assert_not_called()
+
+    @patch('cards.ai_assistant.get_provider')
+    def test_keyword_during_generation_discards_late_model_reply(self, provider):
+        self.assistant()
+        self.send('Сколько стоит обучение?')
+        def keyword(messages):
+            response = self.send('доставка').json()
+            self.assertEqual(response['messages'][-1]['text'], 'Доставляем за 7 дней')
+            return 'Поздний ответ ИИ'
+        provider.return_value.generate_response.side_effect = keyword
+        process_one()
+        self.assertEqual(AIJob.objects.get().status, 'cancelled')
+        self.assertFalse(CardChatMessage.objects.filter(text='Поздний ответ ИИ').exists())
+
+    @patch('cards.ai_assistant.get_provider')
+    def test_pending_job_completes_locally_if_ai_server_disabled_after_enqueue(self, provider):
+        self.assistant()
+        self.send('Сколько стоит обучение?')
+        from cards.models import CardChatSettings
+        bot = CardChatSettings.objects.get(workspace=self.workspace).config
+        with override_settings(AI_ENABLED=False):
+            process_one()
+        job = AIJob.objects.get()
+        self.assertEqual(job.status, 'done')
+        self.assertEqual(job.source, 'disabled')
+        self.assertEqual(CardChatMessage.objects.order_by('-seq').first().text, bot['fallback'])
+        provider.assert_not_called()
+
     @patch('cards.ai_assistant.get_provider')
     def test_busy_requeues_and_lease_recovers_with_fencing(self, provider):
         self.assistant()

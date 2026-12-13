@@ -90,7 +90,11 @@ def _process_one():
         history_query = history_query.filter(source_card_id=job.card_id, role='VISITOR')
     history = list(reversed(list(history_query.order_by('-seq').values('role', 'text')[:6])))
     try:
-        if job.attempts > 2 or job.created_at < now - timedelta(minutes=5):
+        if not settings.AI_ENABLED:
+            # A job can have been queued immediately before the server switch
+            # was turned off. Complete it locally, without contacting Ollama.
+            answer, matched, source = bot_for(job.workspace)['fallback'], False, 'disabled'
+        elif job.attempts > 2 or job.created_at < now - timedelta(minutes=5):
             answer, matched, source = config['unavailable'], False, 'expired'
         else:
             answer, matched, source = answer_question(job.workspace, config, job.message.text, history, card=job.card)
