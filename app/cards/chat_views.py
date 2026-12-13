@@ -265,16 +265,18 @@ def public_chat(request, public_id):
                 message = append(thread,'VISITOR',text,key)
                 from workspaces.push import chat_event
                 chat_event(workspace,message)
-                # Local keyword rules always take precedence, including WAITING.
+                # Local keyword rules always take precedence, including ACTIVE.
                 # They never contact Ollama or depend on the AI server switch.
-                # ACTIVE is a live owner conversation and remains undisturbed.
-                reply = chatbot_reply(bot, text, allow_ai=False) if thread.status != 'ACTIVE' else None
+                # Keep the owner conversation active after a prepared reply.
+                reply = chatbot_reply(bot, text, allow_ai=False)
                 if reply and reply['matched']:
                     from .ai_models import AIJob
                     AIJob.objects.filter(message__thread=thread,
                         status__in=['pending', 'running', 'suggested']).update(status='cancelled')
                     append(thread, 'BOT', reply['answer'])
-                    if thread.status == 'WAITING' or thread.handoff_notified:
+                    if thread.status == 'ACTIVE':
+                        thread.handoff_notified = True
+                    elif thread.status == 'WAITING' or thread.handoff_notified:
                         thread.status, thread.handoff_notified = 'WAITING', True
                     else:
                         thread.status = 'BOT'

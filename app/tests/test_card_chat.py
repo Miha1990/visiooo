@@ -197,10 +197,11 @@ class CardChatTests(TestCase):
         self.assertEqual(visitor['unreadCount'],1)
         self.post(self.public+'/read',{'seq':visitor['lastSeq']},self.visitor)
         self.assertEqual(self.visitor.get(self.public).json()['unreadCount'],0)
-        # Once the owner has replied, even a keyword stays in human mode.
+        # Prepared keyword replies preserve the conversation with the owner.
         manual = self.send().json()
         self.assertEqual(manual['status'],'ACTIVE')
-        self.assertEqual(manual['messages'][-1]['role'],'VISITOR')
+        self.assertEqual(manual['messages'][-1]['role'],'BOT')
+        self.assertEqual(manual['messages'][-1]['text'],'Доставляем за 7 дней')
         self.assertEqual(self.post(url,{'operation':'close','expectedLastSeq':waiting['lastSeq']}).status_code,409)
         closed = self.post(url,{'operation':'close','expectedLastSeq':manual['lastSeq']}).json()
         self.assertEqual(closed['status'],'CLOSED')
@@ -342,7 +343,14 @@ class CardChatTests(TestCase):
         self.assertTrue(thread.handoff_notified)
         manual = self.send('доставка').json()
         self.assertEqual(manual['status'], 'ACTIVE')
-        self.assertEqual(manual['messages'][-1]['role'], 'VISITOR')
+        self.assertEqual(manual['messages'][-1]['role'], 'BOT')
+        self.assertEqual(manual['messages'][-1]['text'], 'Доставляем за 7 дней')
+        thread.refresh_from_db()
+        self.assertTrue(thread.handoff_notified)
+        self.assertTrue(thread.escalated)
+        followup = self.send('Уточняю вопрос владельцу').json()
+        self.assertEqual(followup['status'], 'ACTIVE')
+        self.assertEqual(followup['messages'][-1]['role'], 'VISITOR')
 
     def test_handoff_notice_once_until_owner_closes_the_dialog(self):
         record=self.enable()

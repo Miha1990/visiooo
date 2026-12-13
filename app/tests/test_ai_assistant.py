@@ -178,6 +178,28 @@ class AssistantTests(TestCase):
         legacy_provider.assert_not_called()
 
     @patch('cards.ai_assistant.get_provider')
+    def test_active_owner_conversation_answers_keywords_without_ai(self, provider):
+        self.assistant()
+        sent = self.send('доставка').json()
+        CardChatThread.objects.filter(pk=sent['id']).update(escalated=True)
+        owner_reply = self.post('/app/chats/' + sent['id'], {
+            'operation': 'reply', 'message': 'Помогу с заказом',
+            'requestId': str(uuid.uuid4()),
+        })
+        self.assertEqual(owner_reply.status_code, 200)
+        for enabled in (True, False):
+            with override_settings(AI_ENABLED=enabled):
+                reply = self.send('срочная доставка').json()
+                self.assertEqual(reply['status'], 'ACTIVE')
+                self.assertEqual(reply['messages'][-1]['role'], 'BOT')
+                self.assertEqual(reply['messages'][-1]['text'], 'За 2 дня')
+        followup = self.send('Уточняю вопрос владельцу').json()
+        self.assertEqual(followup['status'], 'ACTIVE')
+        self.assertEqual(followup['messages'][-1]['role'], 'VISITOR')
+        self.assertFalse(AIJob.objects.exists())
+        provider.assert_not_called()
+
+    @patch('cards.ai_assistant.get_provider')
     def test_keywords_work_after_ollama_failure_without_another_request(self, provider):
         self.assistant()
         provider.return_value.generate_response.side_effect = AIUnavailable()
