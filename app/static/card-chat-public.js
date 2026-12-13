@@ -3,6 +3,13 @@
   const root = document.querySelector('[data-public-chat]'), C = window.VisioooChat;
   if (!root || !C) return;
   const find = s => root.querySelector(s), endpoint = root.dataset.publicChat;
+  const identity = C.visitorIdentity ? C.visitorIdentity(root.dataset.chatAccount || endpoint) : {headers: () => ({}), remember() {}};
+  async function request(url, body) {
+    const result = await C.request(url, body, {headers: identity.headers()});
+    const {visitorRecoveryToken, ...data} = result;
+    identity.remember(visitorRecoveryToken);
+    return data;
+  }
   const chatWindow = find('.vchat-window'), launcher = find('[data-chat-launcher]'), heading = find('.vchat-heading'), log = find('[data-chat-messages]');
   const form = find('[data-chat-compose]'), text = form.querySelector('textarea'), send = form.querySelector('button');
   const error = find('[data-chat-error]'), name = find('[data-chat-name]'), notice = find('[data-chat-notice]');
@@ -22,7 +29,8 @@
     markRead();
   }
   function accept(data, prepending = false) {
-    if (state && data.lastSeq < state.lastSeq) return;
+    if (state && state.id === data.id && data.lastSeq < state.lastSeq) return;
+    if (state && state.id !== data.id) readSeq = 0;
     if (state && state.id === data.id) {
       const first = data.messages[0]?.seq || Infinity;
       const previous = state.messages.filter(m => m.seq < first);
@@ -36,7 +44,7 @@
     if (!state?.id || root.hidden || !expanded || document.hidden || !log.getClientRects().length || log.scrollHeight-log.scrollTop-log.clientHeight > 60 || state.lastSeq <= readSeq) return;
     const seq = state.lastSeq, previous = readSeq; readSeq = seq;
     try {
-      await C.request(endpoint + '/read', {seq});
+      await request(endpoint + '/read', {seq});
       if (state?.lastSeq === seq && state.unreadCount) { state.unreadCount = 0; render(); }
     } catch { readSeq = previous; }
   }
@@ -44,7 +52,7 @@
     if (polling || busy || document.hidden || (!expanded && Date.now()-lastPoll < 8000)) return;
     polling = true; lastPoll = Date.now();
     try {
-      const data = await C.request(C.pollUrl(endpoint,state));
+      const data = await request(C.pollUrl(endpoint,state));
       if (!busy) { root.hidden = false; if (!data.unchanged) accept(data); C.refreshDates(log);markRead(); scheduleViewport(); if (!pending) C.error(error, ''); }
     } catch (e) {
       if (e.status === 404) root.hidden = true;
@@ -55,7 +63,7 @@
     if (!state?.messages.length || busy || olderLoading) return;
     olderLoading = true;
     try {
-      const data = await C.request(endpoint + '?before=' + state.messages[0].seq);
+      const data = await request(endpoint + '?before=' + state.messages[0].seq);
       const seqs = new Set(state.messages.map(m => m.seq));
       state = {...state, messages:[...data.messages.filter(m => !seqs.has(m.seq)),...state.messages],hasOlder:data.hasOlder}; render(true);
     } catch (e) { C.error(error,e.message); }
@@ -67,7 +75,7 @@
     pending ||= {message:text.value.trim(), name:name.value.trim(), requestId:C.uuid()};
     busy = true; text.readOnly = true; name.disabled = true; send.disabled = true; C.error(error,'');
     sendStatus('sending');send.setAttribute('aria-label','Отправляем сообщение');
-    try { accept(await C.request(endpoint,pending)); text.value = ''; pending = null; log.scrollTop = log.scrollHeight;sendStatus('sent'); markRead(); }
+    try { accept(await request(endpoint,pending)); text.value = ''; pending = null; log.scrollTop = log.scrollHeight;sendStatus('sent'); markRead(); }
     catch (e) {
       if (e.status && e.status < 500 && e.status !== 429) pending = null;
       sendStatus(pending?'pending':'');C.error(error,e.message);

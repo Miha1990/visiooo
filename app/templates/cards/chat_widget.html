@@ -1,7 +1,7 @@
 {% load static %}
 {% if card.workspace.chat_available %}
 <link rel="stylesheet" href="{% static 'card-chat.css' %}">
-<section class="vchat-widget is-collapsed" data-public-chat="{% url 'card_chat_public' card.public_id %}" hidden aria-label="Чат визитки">
+<section class="vchat-widget is-collapsed" data-public-chat="{% url 'card_chat_public' card.public_id %}" data-chat-account="{{ card.workspace_id }}" hidden aria-label="Чат визитки">
   <button class="vchat-launcher" data-chat-launcher type="button" aria-label="Открыть чат" aria-expanded="false" aria-controls="vchat-window">
     <svg class="vchat-launcher-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M26 14.5c0 6-4.5 10-10.5 10-1.6 0-3.1-.3-4.4-.8L5 27l1.5-6.1A9.5 9.5 0 0 1 4 14.5C4 8.7 8.8 5 15 5s11 3.7 11 9.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="15" r="1.5" fill="currentColor"/><circle cx="15.5" cy="15" r="1.5" fill="currentColor"/><circle cx="21" cy="15" r="1.5" fill="currentColor"/></svg>
     <span class="vchat-unread" data-chat-unread hidden></span>
@@ -18,5 +18,5 @@
   </div>
   </div>
 </section>
-<script src="{% static 'card-chat-common.js' %}" defer></script><script src="{% static 'card-chat-public.js' %}" defer></script>
+<script src="{% static 'card-chat-common.js' %}" defer></script><script src="{% static 'card-chat-identity.js' %}" defer></script><script src="{% static 'card-chat-public.js' %}" defer></script>
 {% endif %}

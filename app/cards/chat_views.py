@@ -1,7 +1,6 @@
 """Account chat endpoints; the separate add-on entitlement is checked on every request."""
 import json
 import hashlib
-import secrets
 import uuid
 from functools import wraps
 from io import BytesIO
@@ -21,12 +20,10 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from .chatbot import chatbot_reply, message_text, validate_chatbot
 from .chat_models import default_chatbot
+from .chat_identity import COOKIE, MAX_AGE, visitor_identity, recovered_token, recovery_credential, max_or_csrf, max_visitor_token
 from .models import Card, CardChatSettings, CardChatThread, CardChatMessage, CardChatImage
 from .services import own_card, public_card, workspace_for, Conflict
 from workspaces.models import Workspace
-
-COOKIE = 'visiooo_chat_visitor'
-
 
 def api(view):
     @wraps(view)
@@ -78,16 +75,13 @@ def bot_for(workspace):
     return record.config if record else default_chatbot()
 
 
-def visitor(request):
-    token = request.COOKIES.get(COOKIE, '')
-    if len(token) != 64 or any(c not in '0123456789abcdef' for c in token):
-        token = secrets.token_hex(32)
-    return token, salted_hmac('card-chat-visitor', token, algorithm='sha256').hexdigest()
+def visitor(request, workspace=None):
+    return visitor_identity(request, workspace)
 
 
-def visitor_response(request, data, token):
-    response = JsonResponse(data)
-    response.set_cookie(COOKIE, token, max_age=90*86400, httponly=True,
+def visitor_response(request, data, token, workspace):
+    response = JsonResponse({**data, 'visitorRecoveryToken': recovery_credential(request, workspace, token)})
+    response.set_cookie(COOKIE, token, max_age=MAX_AGE, httponly=True,
                         secure=request.is_secure(), samesite='Lax')
     return response
 
@@ -217,6 +211,7 @@ def preview(request):
     return JsonResponse(chatbot_reply(validate_chatbot(data.get('config'),workspace),data.get('message'),allow_ai=False))
 
 
+@max_or_csrf
 @require_http_methods(['GET','POST'])
 @ensure_csrf_cookie
 @api
@@ -230,7 +225,7 @@ def public_chat(request, public_id):
         bot = {**bot, 'title': assistant.config['name'], 'welcome': assistant.config['welcome']}
     if not bot['enabled']:
         raise Http404
-    token, identity = visitor(request)
+    token, identity = visitor(request, workspace)
     if request.method == 'GET':
         thread = CardChatThread.objects.filter(workspace=workspace,visitor_hash=identity).first()
         before = request.GET.get('before')
@@ -238,7 +233,8 @@ def public_chat(request, public_id):
             raise ValidationError('Проверьте номер сообщения.')
         data = polled_thread_data(request,thread,before=int(before) if before else None,bot=bot)
     else:
-        if request.COOKIES.get(COOKIE) != token:
+        if (request.COOKIES.get(COOKIE) != token and recovered_token(request, workspace) != token
+                and max_visitor_token(request) != token):
             raise ValidationError('Разрешите cookie и откройте чат ещё раз.')
         limited = throttle(request,workspace)
         if limited is not None:
@@ -312,9 +308,10 @@ def public_chat(request, public_id):
             data = thread_data(thread)
     if not data.get('unchanged'):
         data['bot'] = {key:bot[key] for key in ('title','welcome')}
-    return visitor_response(request,data,token)
+    return visitor_response(request,data,token,workspace)
 
 
+@max_or_csrf
 @require_POST
 @api
 def public_read(request, public_id):
@@ -322,7 +319,7 @@ def public_read(request, public_id):
     workspace = card.workspace
     if not bot_for(workspace)['enabled']:
         raise Http404
-    _, identity = visitor(request)
+    _, identity = visitor(request, workspace)
     data = payload(request)
     seq = number(data,'seq')
     with transaction.atomic():

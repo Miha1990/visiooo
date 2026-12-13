@@ -10,11 +10,15 @@
   async function request(url, body, options = {}) {
     const csrf = document.cookie.split('; ').find(s => s.startsWith('csrftoken='))?.split('=')[1] || '';
     const response = await fetch(url, {credentials: 'same-origin', cache: 'no-store', ...options,
-      ...(body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(csrf)}, body: JSON.stringify(body)})});
+      ...(body === undefined ? {} : {method: 'POST', headers: {...options.headers, 'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(csrf)}, body: JSON.stringify(body)})});
     let data;
     try { data = await response.json(); } catch { data = {}; }
     if (!response.ok) {
-      const error = new Error(data.error || (response.status === 404 ? 'Чат сейчас недоступен.' : 'Не удалось выполнить запрос. Повторите попытку.'));
+      const fallback = response.status === 403
+        ? 'Не удалось подтвердить сеанс чата (HTTP 403). Закройте визитку и откройте её заново.'
+        : response.status === 404 ? 'Чат сейчас недоступен.'
+        : `Не удалось выполнить запрос (HTTP ${response.status}). Повторите попытку.`;
+      const error = new Error(data.error || fallback);
       error.status = response.status;
       throw error;
     }
